@@ -29,7 +29,7 @@ export const TOPICS: Topic[] = [
   t('m-partnership', 'maths', 'Partnership', 'medium', 'quick', 'added', 'Pure ratio application.', 'Named in §9A. ' + syl),
   t('m-pipes', 'maths', 'Pipes & cisterns', 'medium', 'moderate', 'added', 'Same method as time & work.', 'Named in §9A. ' + syl),
   t('m-boats', 'maths', 'Boats & streams', 'medium', 'moderate', 'added', 'Two-formula topic.', 'Named in §9A. ' + syl),
-  t('m-di', 'maths', 'Data interpretation', 'medium-high', 'moderate', 'added', 'Percentage and ratio on tables/charts.', 'Named in §9A. Content pending: needs tables/charts to be authored and checked.'),
+  t('m-di', 'maths', 'Data interpretation', 'medium-high', 'moderate', 'added', 'Percentage and ratio on tables/charts.', 'Named in §9A. Text-based tables and pie-chart questions added; picture charts still need authoring and checked.'),
   t('m-stats', 'maths', 'Basic statistics', 'medium-high', 'quick', 'added', 'Mean, median, mode are direct marks.', 'Named in §9A (pack items M21, M22).'),
   t('m-units', 'maths', 'Unit conversions', 'medium-high', 'quick', 'added', 'Direct marks and prevents slips in mensuration.', 'Named in §9A. ' + syl),
 

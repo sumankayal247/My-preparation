@@ -48,5 +48,6 @@ Row-level security means each user can read and write only their own row. Never 
 
 * All questions are **original practice** items (many seeded from the revision pack in `RRB_NTPC_Graduate_CBT1_High_Probability_Revision.md`). No past-paper year, shift or official answer key is claimed.
 * Current-affairs cards came from the revision pack and were web-checked on 21 Dec 2026 (Budget, Skyroot Vikram-1, GSLV-F18/NVS-03, NaMo Green Rail, Asian Games, Padma, chess). They carry event and source dates: still confirm against PIB close to the exam.
-* Topics with no authored cards yet (data interpretation, non-verbal reasoning) show as **Content pending** instead of pretending to be covered.
+* Data interpretation and non-verbal reasoning now have text-based cards only (tables, folding, counting, dice). Picture-based figure questions (mirror images, embedded figures) still need authored diagrams, so those sub-skills are not covered.
+* The 2026-12-21 expansion (112 lessons and 208 questions, many tagged as reasoning “Trick:” shortcuts) was written from knowledge. All Maths answers were machine-checked and the General Awareness facts were checked on the web, but read the explanations and report any card that looks wrong with the ⚑ button.
 * `Report a problem with this card` hides a card for good.

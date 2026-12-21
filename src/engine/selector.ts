@@ -147,7 +147,13 @@ export function selectNext(state: AppState, content: Content, now: number, rng: 
     if (STRONG.includes(p.status)) strong.push(k)
   }
   const touchedTopics = new Set<string>()
-  for (const k of conceptList) if (cp(state, k).introduced) for (const c of content.questionsByConcept.get(k) ?? content.teachingByConcept.get(k) ?? []) touchedTopics.add(c.topicId)
+  const introducedPerTopic = new Map<string, number>() // spreads new material across topics as a topic gets deep
+  for (const k of conceptList) {
+    if (!cp(state, k).introduced) continue
+    const first = (content.questionsByConcept.get(k) ?? content.teachingByConcept.get(k) ?? [])[0]
+    for (const c of content.questionsByConcept.get(k) ?? content.teachingByConcept.get(k) ?? []) touchedTopics.add(c.topicId)
+    if (first) introducedPerTopic.set(first.topicId, (introducedPerTopic.get(first.topicId) ?? 0) + 1)
+  }
 
   // Cooldown: a concept shown in the last few cards is left to its scheduled check, not the weak/due pools.
   const cooling = new Set(state.feed.history.slice(-CONFIG.repairGap.min + 1).flatMap((h) => content.byId.get(h.cardId)?.conceptIds ?? []))
@@ -212,7 +218,8 @@ export function selectNext(state: AppState, content: Content, now: number, rng: 
       const teachFirst = (pool === 'new' || (pool === 'explore' && !strong.includes(k))) && !twoTeachingInARow
       const card = teachFirst ? (pickTeaching(state, content, k, rng) ?? pickQuestion(state, content, k, rng)) : (pickQuestion(state, content, k, rng) ?? pickTeaching(state, content, k, rng))
       if (!card) continue
-      scored.push({ k, card, score: pr.score + variety(state, content, card) + rng() * 2, why: describePriority(pr) })
+      const spread = pool === 'new' || pool === 'explore' ? -Math.min(introducedPerTopic.get(card.topicId) ?? 0, 5) * CONFIG.topicSpreadPenalty : 0
+      scored.push({ k, card, score: pr.score + variety(state, content, card) + spread + rng() * 2, why: describePriority(pr) })
     }
     const best = pickWeighted(scored, rng, 4)
     if (!best) return undefined

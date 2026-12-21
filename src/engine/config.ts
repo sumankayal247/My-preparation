@@ -40,6 +40,9 @@ export const CONFIG = {
   historyLimit: 150,
   attemptLimit: 4000,
 
+  /** New material: score penalty per concept already introduced in the same topic (keeps coverage broad). */
+  topicSpreadPenalty: 3,
+
   /** Lightning rounds. */
   lightning: { easy: 12, medium: 15, hard: 20 } as Record<string, number>,
 

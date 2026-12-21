@@ -90,3 +90,18 @@ export function teach(id: string, topicId: string, type: 'fact' | 'formula' | 'e
 export function order(id: string, topicId: string, concepts: string | string[], prompt: string, items: string[], explanation: string, o: QOpts = {}): Card {
   return { ...base(id, 'mcq', topicId, concepts, o, 'original-practice'), variant: 'order', prompt, orderItems: items, explanation, learningObjective: o.obj ?? `Put the steps in order: ${prompt.slice(0, 60)}` }
 }
+
+/** [prompt, correct answer, three wrong answers, explanation, options] */
+export type QSpec = [string, string, [string, string, string], string, QOpts?]
+
+/**
+ * A lesson plus the fresh questions that test it (teach, then test).
+ * Question ids are `${id}-q1`, `${id}-q2`, ...; all share the lesson's concept.
+ */
+export function lesson(id: string, topicId: string, type: 'fact' | 'formula' | 'explain', concept: string, title: string, hook: string, body: string, qs: QSpec[], objective: string, o: TOpts = {}): Card[] {
+  const qids = qs.map((_, i) => `${id}-q${i + 1}`)
+  return [
+    teach(id, topicId, type, concept, title, hook, body, qids, objective, o),
+    ...qs.map((s, i) => q(qids[i], topicId, concept, s[0], s[1], s[2], s[3], s[4])),
+  ]
+}

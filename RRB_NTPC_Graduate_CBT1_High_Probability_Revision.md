@@ -759,9 +759,9 @@ The app's coverage matrix goes beyond the 9A starting list. These groups were ad
 | Maths | Ages | Medium-high | Short ratio problems | Quick | 9A candidate; original practice |
 | Maths | Mixture & alligation, Partnership, Pipes & cisterns, Boats & streams | Medium | Same templates as ratio / time-work | Moderate | 9A candidates; original practice |
 | Maths | Basic statistics (mean, median, mode), Unit conversions | Medium-high | Direct one-step marks; pack items M21, M22 | Quick | 9A candidates; original practice |
-| Maths | Data interpretation | Medium-high | Percentage/ratio on tables | Moderate | **Content pending**: needs checked tables and charts |
+| Maths | Data interpretation | Medium-high | Percentage/ratio on tables | Moderate | Text-table and pie-chart cards added (2026-12-21); picture charts still pending |
 | Reasoning | Alphabet tests, Statement & conclusion, Calendar, Clock | Medium-high | Position arithmetic and one-formula topics (pack item R20 for calendar) | Quick / moderate | 9A candidates; original practice |
-| Reasoning | Non-verbal (mirror/water image, paper folding, embedded and figure series) | Medium-high | Pattern questions | Moderate | **Content pending**: needs checked diagrams |
+| Reasoning | Non-verbal (mirror/water image, paper folding, embedded and figure series) | Medium-high | Pattern questions | Moderate | Text-based cards added (fold, count, dice; 2026-12-21). Picture figures still pending: needs checked diagrams |
 | GA | Sports, Awards, Books & authors, Environment, Railway awareness | Medium to medium-high | Direct one-liners; railway context | Quick | 9A list; static facts written from standard references, spot-check before relying |
 | GA | Current affairs 2026 (budget, space, sports, Padma) | Very high | Substantial GA component | Moderate | Copied from section 6 of this pack with its PIB links; **not re-verified**, flagged *needs review* in the app |
 
