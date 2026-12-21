@@ -134,12 +134,13 @@ function useStartTime(serial: number) {
 }
 
 /** MCQ, Lightning Round, Memory Test, and the order variant. */
-export function QuestionCard({ card, store, entry }: { card: Card; store: Store; entry: HistoryEntry }) {
+export function QuestionCard({ card, store, entry, preview = false }: { card: Card; store: Store; entry: HistoryEntry; preview?: boolean }) {
   const result = entry.result
   const isOrder = card.variant === 'order'
   const isRecall = card.type === 'recall'
   const lightning = card.type === 'lightning'
-  const timed = lightning && store.state.settings.timerOn
+  const timerSetting = lightning && store.state.settings.timerOn
+  const timed = timerSetting && !preview // a neighbouring (preview) card never runs its clock
   const limit = card.timeLimitSeconds ?? CONFIG.lightning.medium
   const start = useStartTime(entry.serial)
 
@@ -193,7 +194,7 @@ export function QuestionCard({ card, store, entry }: { card: Card; store: Store;
     <div className="card-body question">
       {lightning && (
         <div className={`timer ${timed && left <= 5 && !answered ? 'low' : ''}`} role="timer" aria-live="off">
-          <span>{timed ? (answered ? '⚡ Lightning round' : `⚡ ${Math.max(left, 0)}s`) : '⚡ Untimed practice'}</span>
+          <span>{timerSetting ? (answered ? '⚡ Lightning round' : `⚡ ${preview ? limit : Math.max(left, 0)}s`) : '⚡ Untimed practice'}</span>
           {timed && !answered && (
             <button className="pause-mini" onClick={() => store.pause(true)} aria-label="Pause the timer">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
@@ -286,14 +287,14 @@ export function QuestionCard({ card, store, entry }: { card: Card; store: Store;
   )
 }
 
-export function CardView({ store, entry }: { store: Store; entry: HistoryEntry }) {
+export function CardView({ store, entry, preview = false }: { store: Store; entry: HistoryEntry; preview?: boolean }) {
   const card = content.byId.get(entry.cardId)
   if (!card) return <div className="card-body"><p>This card is no longer available.</p></div>
   const isQ = QUESTION_TYPES.includes(card.type)
   return (
     <>
       <Header card={card} store={store} />
-      {isQ ? <div className="scroll scroll-y"><QuestionCard card={card} store={store} entry={entry} /></div> : <TeachCard card={card} store={store} entry={entry} />}
+      {isQ ? <div className="scroll scroll-y"><QuestionCard card={card} store={store} entry={entry} preview={preview} /></div> : <TeachCard card={card} store={store} entry={entry} />}
     </>
   )
 }

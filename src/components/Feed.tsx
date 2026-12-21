@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { content } from '../data'
-import { classifySwipe, isDrag, makeWheel, type Nav } from '../engine/gestures'
+import { decideSwipe, isDrag, makeWheel, type Nav } from '../engine/gestures'
+import { selectFocused, selectNext, type Selection } from '../engine/selector'
 import { atEnd, currentEntry } from '../engine/state'
+import { seeded } from '../engine/time'
 import type { Store } from '../hooks/useStore'
-import { QUESTION_TYPES } from '../types'
+import { QUESTION_TYPES, type HistoryEntry } from '../types'
 import { CardView } from './Cards'
+
+const GAP = 14 // px between stacked cards
+const ANIM_MS = 340
 
 /** The nearest element that can scroll on its own (a flash-card slide or the question body). */
 const scroller = (t: EventTarget | null, root: HTMLElement | null): HTMLElement | null => {
@@ -13,28 +18,79 @@ const scroller = (t: EventTarget | null, root: HTMLElement | null): HTMLElement 
 }
 
 export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit: () => void; onNav: (s: 'progress' | 'repair' | 'settings') => void; queueSize: number }) {
-  const [menu, setMenu] = useState(false)
   const { state } = store
+  const [menu, setMenu] = useState(false)
+  const [drag, setDrag] = useState(0) // px the whole stack is dragged (follows the finger)
+  const [anim, setAnim] = useState(false) // css transition on while settling
+  const busy = useRef(false)
+  const pager = useRef<HTMLDivElement>(null)
+  const gesture = useRef<{ x: number; y: number; t: number; target: EventTarget | null; mode: 'idle' | 'pager' | 'native'; dir: Nav } | null>(null)
+  const suppressClick = useRef(0)
+  const wheel = useRef(makeWheel())
+
   const entry = currentEntry(state)!
   const card = content.byId.get(entry.cardId)
   const isQ = !!card && QUESTION_TYPES.includes(card.type)
   const guarded = isQ && !entry.result // an unanswered question needs a deliberate swipe
-  const panel = useRef<HTMLDivElement>(null)
-  const touch = useRef<{ x: number; y: number; target: EventTarget | null } | null>(null)
-  const suppressClick = useRef(0)
-  const wheel = useRef(makeWheel())
   const blocked = state.paused || store.showCheckpoint || menu
+  const canPrev = state.feed.pos > 0
+  const reduced = state.settings.reducedMotion || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 
-  const go = (n: Nav) => {
-    if (blocked || n === 'none') return
-    n === 'next' ? store.next() : store.prev()
+  // Peek: decide the next card now so it can slide in under your finger. Committing uses the same choice.
+  const nextEntry = useMemo<(HistoryEntry & { sel?: Selection }) | undefined>(() => {
+    if (!atEnd(state)) return state.feed.history[state.feed.pos + 1]
+    const rng = seeded(state.feed.counter * 7919 + 13)
+    const now = Date.now()
+    const sel = (store.focus && selectFocused(state, content, store.focus, now, rng)) || selectNext(state, content, now, rng)
+    return { serial: state.feed.counter + 1, cardId: sel.cardId, pool: sel.pool, reason: sel.reason, sel }
+  }, [state, store.focus])
+  const prevEntry = canPrev ? state.feed.history[state.feed.pos - 1] : undefined
+
+  const latest = useRef({ guarded, blocked, canPrev, nextEntry, reduced })
+  latest.current = { guarded, blocked, canPrev, nextEntry, reduced }
+
+  const height = () => (pager.current?.clientHeight ?? 700) + GAP
+
+  const settle = (dir: Nav) => {
+    const L = latest.current
+    if (busy.current || L.blocked) return
+    if (dir === 'none' || (dir === 'prev' && !L.canPrev)) {
+      if (drag !== 0) springBack()
+      return
+    }
+    const finish = () => {
+      setAnim(false)
+      setDrag(0)
+      busy.current = false
+      if (dir === 'next') store.next(L.nextEntry?.sel ?? (L.nextEntry ? { cardId: L.nextEntry.cardId, pool: 'scheduled', reason: L.nextEntry.reason } : null))
+      else store.prev()
+    }
+    if (L.reduced) return void finish()
+    busy.current = true
+    setAnim(true)
+    setDrag(dir === 'next' ? -height() : height())
+    setTimeout(finish, ANIM_MS)
   }
-  const goRef = useRef(go)
-  goRef.current = go
+  const settleRef = useRef(settle)
+  settleRef.current = settle
 
-  /** Only navigate when the inner scroller is at its edge, so reading a long card never flips it. */
+  const springBack = () => {
+    if (latest.current.reduced) return setDrag(0)
+    busy.current = true
+    setAnim(true)
+    setDrag(0)
+    setTimeout(() => {
+      setAnim(false)
+      busy.current = false
+    }, ANIM_MS)
+  }
+  const springRef = useRef(springBack)
+  springRef.current = springBack
+
+  /** Only start a page-drag when the inner scroller is at its edge, so reading a long card never flips it. */
   const atEdge = (n: Nav, target: EventTarget | null) => {
-    const sc = scroller(target, panel.current)
+    const cur = pager.current?.querySelector('[data-current=true]') as HTMLElement | null
+    const sc = scroller(target, cur)
     if (!sc) return true
     if (n === 'next') return sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 3
     return sc.scrollTop <= 2
@@ -44,10 +100,10 @@ export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === 'ArrowDown' || e.key === 'PageDown') (e.preventDefault(), goRef.current('next'))
-      if (e.key === 'ArrowUp' || e.key === 'PageUp') (e.preventDefault(), goRef.current('prev'))
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') (e.preventDefault(), settleRef.current('next'))
+      if (e.key === 'ArrowUp' || e.key === 'PageUp') (e.preventDefault(), settleRef.current('prev'))
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        const tr = document.querySelector('.slides') as HTMLElement | null
+        const tr = document.querySelector('[data-current=true] .slides') as HTMLElement | null
         if (tr) tr.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * tr.clientWidth, behavior: 'smooth' })
       }
     }
@@ -55,35 +111,72 @@ export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Native touch + wheel listeners (touchmove must be non-passive so the page-drag can own the gesture).
   useEffect(() => {
-    const el = panel.current
+    const el = pager.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return // horizontal scroll belongs to the flash cards
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
       const dir: Nav = e.deltaY > 0 ? 'next' : 'prev'
       if (!atEdge(dir, e.target)) return
-      const n = wheel.current(e.deltaY, performance.now(), guarded)
-      if (n !== 'none') goRef.current(n)
+      const n = wheel.current(e.deltaY, performance.now(), latest.current.guarded)
+      if (n !== 'none') settleRef.current(n)
+    }
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || busy.current || latest.current.blocked) return (gesture.current = null)
+      const t = e.touches[0]
+      gesture.current = { x: t.clientX, y: t.clientY, t: performance.now(), target: e.target, mode: 'idle', dir: 'none' }
+    }
+    const onMove = (e: TouchEvent) => {
+      const g = gesture.current
+      if (!g) return
+      const t = e.touches[0]
+      const dx = t.clientX - g.x
+      const dy = t.clientY - g.y
+      if (g.mode === 'idle') {
+        if (Math.hypot(dx, dy) < 8) return
+        if (Math.abs(dy) > Math.abs(dx) * 1.3) {
+          g.dir = dy < 0 ? 'next' : 'prev'
+          const allowed = g.dir === 'next' || latest.current.canPrev
+          g.mode = allowed && atEdge(g.dir, g.target) ? 'pager' : 'native'
+        } else g.mode = 'native'
+      }
+      if (g.mode !== 'pager') return
+      if (e.cancelable) e.preventDefault()
+      const resist = latest.current.guarded && g.dir === 'next' ? 0.6 : 1 // unanswered questions feel "heavier"
+      setDrag(dy * resist)
+    }
+    const onEnd = (e: TouchEvent) => {
+      const g = gesture.current
+      gesture.current = null
+      if (!g) return
+      const t = e.changedTouches[0]
+      const dx = t.clientX - g.x
+      const dy = t.clientY - g.y
+      if (isDrag(dx, dy)) suppressClick.current = performance.now() + 400 // the click after a drag must not select anything
+      if (g.mode !== 'pager') return
+      const n = decideSwipe(dx, dy, performance.now() - g.t, latest.current.guarded)
+      if (n === 'none') springRef.current()
+      else settleRef.current(n)
+    }
+    const onCancel = () => {
+      if (gesture.current?.mode === 'pager') springRef.current()
+      gesture.current = null
     }
     el.addEventListener('wheel', onWheel, { passive: true })
-    return () => el.removeEventListener('wheel', onWheel)
-  })
+    el.addEventListener('touchstart', onStart, { passive: true })
+    el.addEventListener('touchmove', onMove, { passive: false })
+    el.addEventListener('touchend', onEnd)
+    el.addEventListener('touchcancel', onCancel)
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('touchstart', onStart)
+      el.removeEventListener('touchmove', onMove)
+      el.removeEventListener('touchend', onEnd)
+      el.removeEventListener('touchcancel', onCancel)
+    }
+  }, [])
 
-  const onTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0]
-    touch.current = { x: t.clientX, y: t.clientY, target: e.target }
-  }
-  const onTouchEnd = (e: React.TouchEvent) => {
-    const s = touch.current
-    touch.current = null
-    if (!s) return
-    const t = e.changedTouches[0]
-    const dx = t.clientX - s.x
-    const dy = t.clientY - s.y
-    if (isDrag(dx, dy)) suppressClick.current = performance.now() + 400 // the click after a drag must not select anything
-    const n = classifySwipe(dx, dy, guarded)
-    if (n !== 'none' && atEdge(n, s.target)) go(n)
-  }
   const onClickCapture = (e: React.MouseEvent) => {
     if (performance.now() < suppressClick.current) {
       e.stopPropagation()
@@ -92,25 +185,28 @@ export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit
   }
   /** Gentle 3D tilt for mouse users only. */
   const onPointerMove = (e: React.PointerEvent) => {
-    if (e.pointerType !== 'mouse' || state.settings.reducedMotion) return
-    const el = panel.current
+    if (e.pointerType !== 'mouse' || reduced || busy.current) return
+    const el = pager.current?.querySelector('[data-current=true] .panel') as HTMLElement | null
     if (!el) return
     const r = el.getBoundingClientRect()
     el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 5}deg`)
     el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 4}deg`)
   }
-  const onPointerLeave = () => {
-    panel.current?.style.setProperty('--ry', '0deg')
-    panel.current?.style.setProperty('--rx', '0deg')
-  }
 
   const answered = !!entry.result
   const nextLabel = isQ ? (answered ? 'Continue' : 'Skip') : 'Next'
-  const canPrev = state.feed.pos > 0
   const trail = state.attempts.filter((a) => a.sessionId === state.session.id).slice(-10)
 
+  const layers: { e: HistoryEntry; rel: -1 | 0 | 1 }[] = []
+  if (prevEntry) layers.push({ e: prevEntry, rel: -1 })
+  layers.push({ e: entry, rel: 0 })
+  if (nextEntry) layers.push({ e: nextEntry, rel: 1 })
+  const subject = card?.subjectId
+  // While dragging towards a neighbour, tint the glow with that card's subject.
+  const glowCard = drag < -4 && nextEntry ? content.byId.get(nextEntry.cardId) : drag > 4 && prevEntry ? content.byId.get(prevEntry.cardId) : card
+
   return (
-    <section className="feed" aria-label="Learning feed" data-subject={card?.subjectId}>
+    <section className="feed" aria-label="Learning feed" data-subject={glowCard?.subjectId ?? subject}>
       {store.focus && (
         <div className="focus-bar">
           <span>Focused: {store.focus.label}</span>
@@ -125,31 +221,33 @@ export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit
           {trail.map((a, i) => <i key={a.at + ':' + i} className={a.outcome} />)}
         </div>
       )}
-      <div className="deck">
-        <div
-          key={entry.serial}
-          ref={panel}
-          className={`panel ${state.settings.reducedMotion ? 'still' : ''}`}
-          data-testid="card-panel"
-          onTouchStart={onTouchStart}
-          onTouchEnd={onTouchEnd}
-          onClickCapture={onClickCapture}
-          onPointerMove={onPointerMove}
-          onPointerLeave={onPointerLeave}
-        >
-          <CardView store={store} entry={entry} />
-        </div>
+
+      <div className="pager" ref={pager} onClickCapture={onClickCapture} onPointerMove={onPointerMove}>
+        {layers.map(({ e, rel }) => (
+          <div
+            key={e.serial}
+            className="layer"
+            data-current={rel === 0}
+            aria-hidden={rel !== 0}
+            inert={rel !== 0}
+            style={{ transform: `translate3d(0, calc(${rel} * (100% + ${GAP}px) + ${drag}px), 0)`, transition: anim ? `transform ${ANIM_MS}ms cubic-bezier(.22,.9,.28,1)` : 'none' }}
+          >
+            <div className="panel" data-testid={rel === 0 ? 'card-panel' : undefined}>
+              <CardView store={store} entry={e} preview={rel !== 0} />
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Phones: a slim hint instead of nav buttons. Desktop: full navigation. */}
-      <button className="swipe-hint" onClick={() => store.next()} disabled={blocked} aria-label={nextLabel + ' card'}>
+      <button className="swipe-hint" onClick={() => settle('next')} disabled={blocked} aria-label={nextLabel + ' card'}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 15 6-6 6 6" /></svg>
         {answered || !isQ ? 'Swipe up for next' : 'Swipe up to skip'}
       </button>
       <nav className="feed-nav" aria-label="Card navigation">
-        <button onClick={() => store.prev()} disabled={!canPrev || blocked} aria-label="Previous card">↑ Previous</button>
+        <button onClick={() => settle('prev')} disabled={!canPrev || blocked} aria-label="Previous card">↑ Previous</button>
         <span className="pos" aria-label={`Card number ${state.feed.counter}`}>#{state.feed.counter}{!atEnd(state) ? ' (earlier)' : ''}</span>
-        <button className={`primary ${answered || !isQ ? 'pulse' : ''}`} onClick={() => store.next()} disabled={blocked} aria-label={nextLabel + ' card'}>{nextLabel} ↓</button>
+        <button className={`primary ${answered || !isQ ? 'pulse' : ''}`} onClick={() => settle('next')} disabled={blocked} aria-label={nextLabel + ' card'}>{nextLabel} ↓</button>
       </nav>
 
       {state.paused && (

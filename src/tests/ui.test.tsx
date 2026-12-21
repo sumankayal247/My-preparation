@@ -7,6 +7,9 @@ function touch(el: Element, type: 'touchstart' | 'touchend', y: number) {
   const t = { identifier: 1, target: el, clientX: 150, clientY: y } as unknown as Touch
   fireEvent(el, new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] }))
 }
+/** Card queries look only at the current card; the neighbouring cards are inert previews. */
+const q = (sel: string) => document.querySelector('[data-current=true] ' + sel)
+const qa = (sel: string) => document.querySelectorAll('[data-current=true] ' + sel)
 const saved = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
 
 /** Walk the feed with the visible Next/Skip button until a question card is on screen. */
@@ -16,44 +19,48 @@ function step() {
   fireEvent.click(screen.getAllByRole('button', { name: /next card|skip card|continue card/i })[0])
 }
 function toQuestion() {
-  for (let i = 0; i < 60 && !document.querySelector('.question .opt'); i++) step()
-  expect(document.querySelector('.question .opt')).toBeTruthy()
+  for (let i = 0; i < 60 && !q('.question .opt'); i++) step()
+  expect(q('.question .opt')).toBeTruthy()
 }
 
 describe('feed UI', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    // jsdom: ask for reduced motion so page turns are instant (real browsers animate)
+    window.matchMedia = ((query: string) => ({ matches: /reduce/.test(query), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia
+  })
   afterEach(cleanup)
 
   it('opens straight on a Percentage lesson card, with no setup', () => {
     render(<App />)
     expect(screen.getAllByText(/Percentage/).length).toBeGreaterThan(0)
-    expect(document.querySelector('.card-body.teach')).toBeTruthy()
+    expect(q('.card-body.teach')).toBeTruthy()
   })
 
   it('a swipe or drag never selects an answer, and a small swipe does not skip an unanswered question', () => {
     render(<App />)
     toQuestion()
     const panel = screen.getByTestId('card-panel')
-    const opt = document.querySelector('.opt') as HTMLElement
-    const prompt = document.querySelector('.prompt')!.textContent
+    const opt = q('.opt') as HTMLElement
+    const prompt = q('.prompt')!.textContent
     touch(opt, 'touchstart', 500)
     touch(opt, 'touchend', 440) // 60px drag, then the browser's click
     fireEvent.click(opt)
-    expect(document.querySelector('.opt.picked')).toBeNull()
+    expect(q('.opt.picked')).toBeNull()
     touch(panel, 'touchstart', 600)
     touch(panel, 'touchend', 500) // 100px < guarded threshold
-    expect(document.querySelector('.prompt')!.textContent).toBe(prompt)
+    expect(q('.prompt')!.textContent).toBe(prompt)
     expect(saved().attempts).toHaveLength(0)
   })
 
   it('tapping an option does not submit; only a confidence button locks the answer', () => {
     render(<App />)
     toQuestion()
-    fireEvent.click(document.querySelectorAll('.opt')[0])
+    fireEvent.click(qa('.opt')[0])
     expect(saved().attempts ?? []).toHaveLength(0)
-    expect(document.querySelector('.feedback')).toBeNull()
+    expect(q('.feedback')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Unsure' }))
-    expect(document.querySelector('.feedback')).toBeTruthy()
+    expect(q('.feedback')).toBeTruthy()
     expect(saved().attempts).toHaveLength(1)
     expect(saved().attempts[0].confidence).toBe('unsure')
   })
@@ -71,7 +78,7 @@ describe('feed UI', () => {
     render(<App />)
     for (let i = 0; i < 40; i++) step()
     expect(saved().feed.counter).toBeGreaterThanOrEqual(30)
-    expect(document.querySelector('.panel')).toBeTruthy()
+    expect(q('.panel')).toBeTruthy()
   })
 
   it('every visible tab opens its screen', () => {
@@ -88,21 +95,20 @@ describe('feed UI', () => {
     render(<App />)
     expect(screen.queryByText(/written for this app/i)).toBeNull()
     expect(screen.queryByText(/Report a problem with this card/i)).toBeNull()
-    expect(screen.getByLabelText(/Report a problem with this card/i)).toBeTruthy() // small flag icon instead
-    const slides = document.querySelectorAll('.slides .slide')
+    expect(screen.getAllByLabelText(/Report a problem with this card/i).length).toBeGreaterThan(0) // small flag icon instead
+    const slides = qa('.slides .slide')
     expect(slides.length).toBeGreaterThanOrEqual(3)
-    expect(document.querySelectorAll('.dots button').length).toBe(slides.length)
+    expect(qa('.dots button').length).toBe(slides.length)
   })
 
   it('there is no pause control except inside a running lightning timer', () => {
     render(<App />)
     expect(screen.queryByRole('button', { name: /pause/i })).toBeNull()
-    for (let i = 0; i < 80 && !document.querySelector('.timer .pause-mini'); i++) {
-      const q = document.querySelector('.question')
-      if (q && !document.querySelector('.timer')) expect(screen.queryByRole('button', { name: /pause/i })).toBeNull()
+    for (let i = 0; i < 80 && !q('.timer .pause-mini'); i++) {
+      if (q('.question') && !q('.timer')) expect(screen.queryByRole('button', { name: /pause/i })).toBeNull()
       step()
     }
-    const pause = document.querySelector('.timer .pause-mini') as HTMLElement
+    const pause = q('.timer .pause-mini') as HTMLElement
     expect(pause).toBeTruthy()
     fireEvent.click(pause)
     expect(screen.getByRole('dialog', { name: 'Paused' })).toBeTruthy()

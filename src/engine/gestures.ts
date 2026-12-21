@@ -30,3 +30,17 @@ export function makeWheel() {
     return nav
   }
 }
+
+/**
+ * Decide what a finished drag means. A long drag or a quick flick commits; anything else springs back.
+ * Guarded cards (unanswered questions) need a longer drag or a firmer flick so a stray touch never skips them.
+ */
+export function decideSwipe(dx: number, dy: number, dtMs: number, guarded: boolean): Nav {
+  if (Math.abs(dy) < Math.abs(dx) * 1.3) return 'none'
+  const dist = Math.abs(dy)
+  const speed = dist / Math.max(dtMs, 1)
+  const far = guarded ? CONFIG.gesture.guardedSwipePx : CONFIG.gesture.swipePx + 20
+  const flick = speed > 0.6 && dist > (guarded ? 100 : 40)
+  if (dist < far && !flick) return 'none'
+  return dy < 0 ? 'next' : 'prev'
+}

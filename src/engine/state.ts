@@ -4,7 +4,7 @@ import { QUESTION_TYPES, TEACHING_TYPES } from '../types'
 import { CONFIG } from './config'
 import { applyResult, markIntroduced, newConcept } from './concepts'
 import type { Content } from './content'
-import { selectFocused, selectNext, type Focus } from './selector'
+import { selectFocused, selectNext, type Focus, type Selection } from './selector'
 import { randInt, type Rng } from './time'
 
 export const STATE_VERSION = 1
@@ -36,8 +36,8 @@ export function currentEntry(s: AppState) {
 }
 
 /** Serve a brand-new card at the end of the feed. */
-export function serveNew(s: AppState, content: Content, now: number, rng: Rng, focus?: Focus | null): AppState {
-  const sel = (focus && selectFocused(s, content, focus, now, rng)) || selectNext(s, content, now, rng)
+export function serveNew(s: AppState, content: Content, now: number, rng: Rng, focus?: Focus | null, forced?: Selection | null): AppState {
+  const sel = (forced && content.byId.has(forced.cardId) ? forced : null) ?? (focus && selectFocused(s, content, focus, now, rng)) ?? selectNext(s, content, now, rng)
   const card = content.byId.get(sel.cardId)!
   const counter = s.feed.counter + 1
   let next: AppState = { ...s }
@@ -95,10 +95,10 @@ function skipIfUnanswered(s: AppState, content: Content, now: number): AppState 
   return recordAttempt(s, content, { outcome: 'skipped', durationMs: 0 }, now, () => 0.5)
 }
 
-export function goNext(s: AppState, content: Content, now: number, rng: Rng, focus?: Focus | null): AppState {
+export function goNext(s: AppState, content: Content, now: number, rng: Rng, focus?: Focus | null, forced?: Selection | null): AppState {
   let n = skipIfUnanswered(s, content, now)
   if (!atEnd(n)) return { ...n, feed: { ...n.feed, pos: n.feed.pos + 1 } }
-  n = serveNew(n, content, now, rng, focus)
+  n = serveNew(n, content, now, rng, focus, forced)
   return n
 }
 

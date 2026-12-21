@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { content } from '../data'
 import { atEnd, currentEntry, dismissCheckpoint, goNext, goPrev, initState, needsCheckpoint, recordAttempt, serveNew, setFamiliarity, startNewSession, toggleIn, type AnswerInput } from '../engine/state'
-import type { Focus } from '../engine/selector'
+import type { Focus, Selection } from '../engine/selector'
 import { seeded } from '../engine/time'
 import { load, reset as resetStorage, save } from '../storage/persist'
 import type { AppState, Settings } from '../types'
@@ -32,7 +32,7 @@ export function useStore() {
 
   const update = useCallback((fn: (s: AppState) => AppState) => setState((p) => fn(p)), [])
 
-  const next = useCallback(() => update((s) => goNext(s, content, Date.now(), rng.current, focusRef.current)), [update])
+  const next = useCallback((forced?: Selection | null) => update((s) => goNext(s, content, Date.now(), rng.current, focusRef.current, forced)), [update])
   const prev = useCallback(() => update((s) => goPrev(s)), [update])
   const answer = useCallback((a: AnswerInput) => update((s) => recordAttempt(s, content, a, Date.now(), rng.current)), [update])
   const familiar = useCallback((id: string, f: 'got-it' | 'unsure' | 'test-later') => update((s) => setFamiliarity(s, content, id, f, rng.current)), [update])
