@@ -24,7 +24,7 @@ export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit
   const [anim, setAnim] = useState(false) // css transition on while settling
   const busy = useRef(false)
   const pager = useRef<HTMLDivElement>(null)
-  const gesture = useRef<{ x: number; y: number; t: number; target: EventTarget | null; mode: 'idle' | 'pager' | 'native'; dir: Nav } | null>(null)
+  const gesture = useRef<{ x: number; y: number; t: number; target: EventTarget | null; mode: 'idle' | 'pager' | 'native' | 'slides'; dir: Nav; sc?: HTMLElement; sl0?: number; lastDx?: number } | null>(null)
   const suppressClick = useRef(0)
   const wheel = useRef(makeWheel())
 
@@ -140,7 +140,22 @@ export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit
           g.dir = dy < 0 ? 'next' : 'prev'
           const allowed = g.dir === 'next' || latest.current.canPrev
           g.mode = allowed && atEdge(g.dir, g.target) ? 'pager' : 'native'
-        } else g.mode = 'native' // horizontal: the flash-card carousel scrolls natively
+        } else {
+          // horizontal: if the finger is on a flash-card carousel, drive it ourselves (reliable on every phone browser)
+          const sc = g.target instanceof Element ? (g.target.closest('.slides') as HTMLElement | null) : null
+          if (sc) {
+            g.mode = 'slides'
+            g.sc = sc
+            g.sl0 = sc.scrollLeft
+            sc.style.scrollSnapType = 'none'
+          } else g.mode = 'native'
+        }
+      }
+      if (g.mode === 'slides' && g.sc) {
+        if (e.cancelable) e.preventDefault()
+        g.lastDx = dx
+        g.sc.scrollLeft = (g.sl0 ?? 0) - dx
+        return
       }
       if (g.mode !== 'pager') return
       if (e.cancelable) e.preventDefault()
@@ -155,12 +170,28 @@ export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit
       const dx = t.clientX - g.x
       const dy = t.clientY - g.y
       if (isDrag(dx, dy)) suppressClick.current = performance.now() + 400 // the click after a drag must not select anything
+      if (g.mode === 'slides' && g.sc) {
+        const sc = g.sc
+        const w = sc.clientWidth || 1
+        const speed = Math.abs(dx) / Math.max(performance.now() - g.t, 1)
+        let idx = Math.round((g.sl0 ?? 0) / w)
+        if (Math.abs(dx) > w * 0.25 || (speed > 0.4 && Math.abs(dx) > 30)) idx += dx < 0 ? 1 : -1
+        idx = Math.max(0, Math.min(sc.children.length - 1, idx))
+        sc.style.scrollSnapType = ''
+        sc.scrollTo({ left: idx * w, behavior: latest.current.reduced ? 'auto' : 'smooth' })
+        return
+      }
       if (g.mode !== 'pager') return
       const n = decideSwipe(dx, dy, performance.now() - g.t, latest.current.guarded)
       if (n === 'none') springRef.current()
       else settleRef.current(n)
     }
     const onCancel = () => {
+      const g = gesture.current
+      if (g?.mode === 'slides' && g.sc) {
+        g.sc.style.scrollSnapType = ''
+        g.sc.scrollTo({ left: Math.round(g.sc.scrollLeft / (g.sc.clientWidth || 1)) * (g.sc.clientWidth || 1), behavior: 'smooth' })
+      }
       if (gesture.current?.mode === 'pager') springRef.current()
       gesture.current = null
     }
