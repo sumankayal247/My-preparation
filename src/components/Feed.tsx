@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { content } from '../data'
-import { decideSwipe, isDrag, makeWheel, type Nav } from '../engine/gestures'
+import { decideSwipe, isDrag, lockAxis, makeWheel, type Nav } from '../engine/gestures'
 import { selectFocused, selectNext, type Selection } from '../engine/selector'
 import { atEnd, currentEntry } from '../engine/state'
 import { seeded } from '../engine/time'
@@ -134,12 +134,13 @@ export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit
       const dx = t.clientX - g.x
       const dy = t.clientY - g.y
       if (g.mode === 'idle') {
-        if (Math.hypot(dx, dy) < 8) return
-        if (Math.abs(dy) > Math.abs(dx) * 1.3) {
+        const axis = lockAxis(dx, dy)
+        if (axis === 'undecided') return
+        if (axis === 'vertical') {
           g.dir = dy < 0 ? 'next' : 'prev'
           const allowed = g.dir === 'next' || latest.current.canPrev
           g.mode = allowed && atEdge(g.dir, g.target) ? 'pager' : 'native'
-        } else g.mode = 'native'
+        } else g.mode = 'native' // horizontal: the flash-card carousel scrolls natively
       }
       if (g.mode !== 'pager') return
       if (e.cancelable) e.preventDefault()

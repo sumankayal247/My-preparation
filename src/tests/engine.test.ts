@@ -8,7 +8,7 @@ import { currentEntry, dismissCheckpoint, goNext, initState, needsCheckpoint, re
 import { seeded } from '../engine/time'
 import type { AppState, Card, Confidence } from '../types'
 import { QUESTION_TYPES } from '../types'
-import { classifySwipe, isDrag, makeWheel } from '../engine/gestures'
+import { classifySwipe, isDrag, lockAxis, makeWheel } from '../engine/gestures'
 import { importJson, exportJson, load, sanitize, save, STORAGE_KEY } from '../storage/persist'
 
 const T0 = new Date('2026-12-21T09:00:00').getTime()
@@ -299,5 +299,15 @@ describe('gestures', () => {
     expect(w(100, 10, false)).toBe('next')
     expect(w(200, 100, false)).toBe('none')
     expect(w(200, 2000, false)).toBe('next')
+  })
+})
+
+describe('axis lock', () => {
+  it('only clearly vertical drags are captured; horizontal and diagonal ones stay with the browser', () => {
+    expect(lockAxis(3, 6)).toBe('undecided')
+    expect(lockAxis(10, -40)).toBe('vertical')
+    expect(lockAxis(-40, 10)).toBe('horizontal')
+    expect(lockAxis(25, -30)).toBe('horizontal') // a slanted start must not block carousel swipes
+    expect(lockAxis(-60, 5)).toBe('horizontal')
   })
 })

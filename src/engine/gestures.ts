@@ -44,3 +44,14 @@ export function decideSwipe(dx: number, dy: number, dtMs: number, guarded: boole
   if (dist < far && !flick) return 'none'
   return dy < 0 ? 'next' : 'prev'
 }
+
+/**
+ * Lock a touch to an axis once the finger has moved enough to tell. Anything not clearly vertical is
+ * left to the browser, so horizontal flash-card swipes and diagonal starts are never captured.
+ */
+export function lockAxis(dx: number, dy: number): 'undecided' | 'vertical' | 'horizontal' {
+  const ax = Math.abs(dx)
+  const ay = Math.abs(dy)
+  if (Math.max(ax, ay) < 12) return 'undecided'
+  return ay > ax * 2 ? 'vertical' : 'horizontal'
+}
