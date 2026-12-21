@@ -18,8 +18,15 @@ export default function App() {
   const queueSize = useMemo(() => repairQueue(store.state, content, Date.now()).length, [store.state])
 
   // Pause the clock when the page is hidden so lightning rounds never run unseen.
+  // The only thing that can be paused is a running lightning-round timer.
+  const timerRunning = useMemo(() => {
+    const e = store.state.feed.history[store.state.feed.pos]
+    const c = e && content.byId.get(e.cardId)
+    return !!c && c.type === 'lightning' && !e.result && store.state.settings.timerOn
+  }, [store.state])
+
   useEffect(() => {
-    const onHide = () => document.visibilityState === 'hidden' && !store.state.paused && screen === 'feed' && store.pause(true)
+    const onHide = () => document.visibilityState === 'hidden' && timerRunning && !store.state.paused && screen === 'feed' && store.pause(true)
     document.addEventListener('visibilitychange', onHide)
     return () => document.removeEventListener('visibilitychange', onHide)
   })
@@ -40,16 +47,16 @@ export default function App() {
     { id: 'feed', label: 'Feed' }, { id: 'progress', label: 'Progress' }, { id: 'repair', label: 'Repair' }, { id: 'settings', label: 'Settings' },
   ]
   const go = (s: Screen) => {
-    if (screen === 'feed' && s !== 'feed') store.pause(true)
+    if (screen === 'feed' && s !== 'feed' && timerRunning) store.pause(true)
     setScreen(s)
   }
 
   return (
     <CloudContext.Provider value={{ signedIn, setSignedIn, status: cloud.status, error: cloud.error, last: cloud.last, sync: cloud.sync }}>
-      <div className="app">
+      <div className="app" data-screen={screen}>
         <main>
-          {screen === 'feed' && <Feed store={store} onExit={() => setScreen('summary')} />}
-          {screen === 'progress' && <Progress store={store} go={() => (store.pause(false), setScreen('feed'))} />}
+          {screen === 'feed' && <Feed store={store} onExit={() => setScreen('summary')} onNav={(s) => setScreen(s)} queueSize={queueSize} />}
+          {screen === 'progress' && <Progress store={store} go={() => (store.pause(false), setScreen('feed'))} onSummary={() => setScreen('summary')} />}
           {screen === 'repair' && <Repair store={store} go={(s) => (s === 'feed' && store.pause(false), setScreen(s))} />}
           {screen === 'settings' && <Settings store={store} />}
           {screen === 'summary' && <Summary store={store} go={(s) => setScreen(s)} />}

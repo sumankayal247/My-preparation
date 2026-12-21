@@ -9,7 +9,7 @@ import { exportJson, importJson } from '../storage/persist'
 import { SUBJECTS, type SubjectId } from '../types'
 import { CloudPanel } from './CloudPanel'
 
-export function Progress({ store, go }: { store: Store; go: (s: 'feed') => void }) {
+export function Progress({ store, go, onSummary }: { store: Store; go: (s: 'feed') => void; onSummary: () => void }) {
   const now = Date.now()
   const stats = useMemo(() => topicStats(store.state, content, now), [store.state]) // eslint-disable-line react-hooks/exhaustive-deps
   const left = daysLeft(store.state.settings.examDate, now)
@@ -17,7 +17,7 @@ export function Progress({ store, go }: { store: Store; go: (s: 'feed') => void 
   const read = Object.values(store.state.cards).filter((c) => c.exposures > 0).length
   return (
     <div className="screen">
-      <h1>Progress</h1>
+      <div className="trow"><h1>Progress</h1><button onClick={onSummary}>Session summary</button></div>
       <p className="lead">{left} day{left === 1 ? '' : 's'} to the exam · {read} of {CARDS.length} cards seen · {store.state.attempts.filter((a) => a.outcome !== 'skipped').length} answers recorded</p>
       <p className="hint">Statuses come only from your answers. Seeing a card is exposure, not mastery, and a topic needs at least 3 answers before it gets any verdict.</p>
       {SUBJECTS.map((sub) => {

@@ -1,5 +1,5 @@
 // Offline-first service worker. Static app shell: stale-while-revalidate. Supabase calls are never cached.
-const CACHE = 'ntpc-swipe-v1'
+const CACHE = 'ntpc-swipe-v2'
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icons/icon-192.png'])).then(() => self.skipWaiting()))
 })

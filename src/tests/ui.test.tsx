@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
 import { STORAGE_KEY } from '../storage/persist'
@@ -10,9 +10,14 @@ function touch(el: Element, type: 'touchstart' | 'touchend', y: number) {
 const saved = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
 
 /** Walk the feed with the visible Next/Skip button until a question card is on screen. */
+function step() {
+  const cp = document.querySelector('[aria-label=Checkpoint]')
+  if (cp) fireEvent.click(within(cp as HTMLElement).getByRole('button', { name: 'Continue' }))
+  fireEvent.click(screen.getAllByRole('button', { name: /next card|skip card|continue card/i })[0])
+}
 function toQuestion() {
-  for (let i = 0; i < 30 && !document.querySelector('.question'); i++) fireEvent.click(screen.getByRole('button', { name: /next card|skip card|continue card/i }))
-  expect(document.querySelector('.question')).toBeTruthy()
+  for (let i = 0; i < 60 && !document.querySelector('.question .opt'); i++) step()
+  expect(document.querySelector('.question .opt')).toBeTruthy()
 }
 
 describe('feed UI', () => {
@@ -56,7 +61,7 @@ describe('feed UI', () => {
   it('skipping via the button records an unassessed skip, not a wrong answer', () => {
     render(<App />)
     toQuestion()
-    fireEvent.click(screen.getByRole('button', { name: /skip card/i }))
+    fireEvent.click(screen.getAllByRole('button', { name: /skip card/i })[0])
     const a = saved().attempts
     expect(a.at(-1).outcome).toBe('skipped')
     expect(Object.values<{ incorrect: number }>(saved().concepts).every((c) => c.incorrect === 0)).toBe(true)
@@ -64,11 +69,7 @@ describe('feed UI', () => {
 
   it('the feed has no end: 40 swipes later it is still serving cards, and checkpoints dismiss', () => {
     render(<App />)
-    for (let i = 0; i < 40; i++) {
-      const cp = screen.queryByRole('button', { name: 'Continue' })
-      if (cp && document.querySelector('[aria-label=Checkpoint]')) fireEvent.click(cp)
-      fireEvent.click(screen.getByRole('button', { name: /next card|skip card|continue card/i }))
-    }
+    for (let i = 0; i < 40; i++) step()
     expect(saved().feed.counter).toBeGreaterThanOrEqual(30)
     expect(document.querySelector('.panel')).toBeTruthy()
   })
@@ -81,5 +82,38 @@ describe('feed UI', () => {
     fireEvent.click(screen.getByRole('button', { name: /Settings/ }))
     expect(screen.getByText('Reset all progress…')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Sign in/ })).toBeTruthy()
+  })
+
+  it('cards have no source footer; a formula lesson is a set of horizontal flash cards', () => {
+    render(<App />)
+    expect(screen.queryByText(/written for this app/i)).toBeNull()
+    expect(screen.queryByText(/Report a problem with this card/i)).toBeNull()
+    expect(screen.getByLabelText(/Report a problem with this card/i)).toBeTruthy() // small flag icon instead
+    const slides = document.querySelectorAll('.slides .slide')
+    expect(slides.length).toBeGreaterThanOrEqual(3)
+    expect(document.querySelectorAll('.dots button').length).toBe(slides.length)
+  })
+
+  it('there is no pause control except inside a running lightning timer', () => {
+    render(<App />)
+    expect(screen.queryByRole('button', { name: /pause/i })).toBeNull()
+    for (let i = 0; i < 80 && !document.querySelector('.timer .pause-mini'); i++) {
+      const q = document.querySelector('.question')
+      if (q && !document.querySelector('.timer')) expect(screen.queryByRole('button', { name: /pause/i })).toBeNull()
+      step()
+    }
+    const pause = document.querySelector('.timer .pause-mini') as HTMLElement
+    expect(pause).toBeTruthy()
+    fireEvent.click(pause)
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    expect(screen.queryByRole('dialog', { name: 'Paused' })).toBeNull()
+  })
+
+  it('the menu button reaches Progress, Repair and Settings (the tab bar is hidden on phones)', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Progress' }))
+    expect(screen.getByText(/to the exam/)).toBeTruthy()
   })
 })

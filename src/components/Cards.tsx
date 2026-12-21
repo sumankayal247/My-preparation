@@ -6,79 +6,121 @@ import type { Store } from '../hooks/useStore'
 import { QUESTION_TYPES, SUBJECTS, type Card, type Confidence, type HistoryEntry } from '../types'
 import { blip, shuffled } from './util'
 
-const TYPE_LABEL: Record<string, string> = { fact: 'Fact Drop', formula: 'Formula Flash', explain: 'Mini Explain', mcq: 'Question', lightning: 'Lightning Round', recall: 'Memory Test' }
-const VARIANT_LABEL: Record<string, string> = { 'spot-error': 'Spot the error', statements: 'Statement-based', compare: 'Compare', order: 'Arrange in order', 'missing-step': 'Missing step' }
-const SOURCE_LABEL: Record<string, string> = { 'original-practice': 'Original practice', 'learning-note': 'Learning note', 'official-pyq': 'Official PYQ', 'published-question': 'Published question' }
+const TYPE_LABEL: Record<string, string> = { fact: 'Fact Drop', formula: 'Formula Flash', explain: 'Mini Explain', mcq: 'Question', lightning: 'Lightning', recall: 'Memory Test' }
+const VARIANT_LABEL: Record<string, string> = { 'spot-error': 'Spot the error', statements: 'Statements', compare: 'Compare', order: 'Arrange', 'missing-step': 'Missing step' }
 
 export function Header({ card, store }: { card: Card; store: Store }) {
   const subject = SUBJECTS.find((s) => s.id === card.subjectId)!
   const topic = content.topicById.get(card.topicId)
   const saved = store.state.bookmarks.includes(card.id)
+  const flagged = store.state.flagged.includes(card.id)
   return (
     <header className="card-head">
       <div className="chips">
         <span className={`chip type t-${card.type}`}>{TYPE_LABEL[card.type]}</span>
         {card.variant && card.variant !== 'standard' && <span className="chip variant">{VARIANT_LABEL[card.variant]}</span>}
-        <span className={`chip subj s-${card.subjectId}`}>{subject.short}</span>
+        <span className="chip subj">{subject.short}</span>
         <span className="chip topic">{topic?.name}</span>
+        {card.verification === 'needs-review' && <span className="chip verify" title={card.note}>⚠ verify{card.eventDate ? ` · ${card.eventDate}` : ''}</span>}
       </div>
       <div className="head-actions">
         <button className={`icon ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label={saved ? 'Remove bookmark' : 'Save for later'} onClick={() => store.bookmark(card.id)}>
-          {saved ? '★' : '☆'}
+          <svg width="22" height="22" viewBox="0 0 24 24" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+        </button>
+        <button className={`icon flag ${flagged ? 'on' : ''}`} aria-pressed={flagged} aria-label={flagged ? 'Undo report: this card is hidden' : 'Report a problem with this card'} title={flagged ? 'Reported: hidden from now on (tap to undo)' : 'Report a problem'} onClick={() => store.flag(card.id)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill={flagged ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden><path d="M5 21V4M5 4h12l-2 4 2 4H5" /></svg>
         </button>
       </div>
     </header>
   )
 }
 
-export function Footer({ card, store }: { card: Card; store: Store }) {
-  const flagged = store.state.flagged.includes(card.id)
-  return (
-    <footer className="card-foot">
-      <span className="src">
-        {SOURCE_LABEL[card.sourceType]} · {card.sourceTitle}
-        {card.eventDate ? ` · Event: ${card.eventDate}` : ''}
-      </span>
-      {card.verification === 'needs-review' && <span className="warn">⚠ Needs review: {card.note ?? 'verify before relying on it'}</span>}
-      <button className="linkish" onClick={() => store.flag(card.id)}>{flagged ? 'Flagged: will not be shown again (tap to undo)' : 'Report a problem with this card'}</button>
-    </footer>
-  )
-}
+interface Slide { key: string; label: string; node: React.ReactNode }
 
-/** Fact / Formula / Mini Explain. */
-export function TeachCard({ card, store, entry }: { card: Card; store: Store; entry: HistoryEntry }) {
+/** Fact / Formula / Mini Explain as horizontal flash cards: one idea per slide, no long vertical scroll. */
+export function TeachCard({ card, store }: { card: Card; store: Store; entry: HistoryEntry }) {
   const progress = store.state.cards[card.id]
   const sched = store.state.scheduled.find((x) => card.conceptIds.includes(x.conceptId) && x.kind === 'test')
   const away = sched ? Math.max(1, sched.dueAtIndex - store.state.feed.counter) : null
   const done = progress?.familiarity
-  void entry
-  return (
-    <div className="card-body teach">
-      <h2 className="hook">{card.title ?? card.prompt}</h2>
-      {card.type !== 'fact' || card.title ? <p className="lead">{card.prompt}</p> : null}
-      {card.formula && <div className="formula" aria-label="Formula">{card.formula}</div>}
-      {card.body && <p className="text">{card.body}</p>}
-      {card.variables && (
-        <ul className="vars">
-          {card.variables.map((v) => <li key={v}>{v}</li>)}
-        </ul>
-      )}
-      {card.whenToUse && <div className="note use"><b>When to use:</b> {card.whenToUse}</div>}
-      {card.commonMistake && <div className="note mistake"><b>Common mistake:</b> {card.commonMistake}</div>}
-      {card.workedExample && <div className="note example"><b>Example:</b> {card.workedExample}</div>}
-      {card.mnemonic && <div className="note mnemonic"><b>Remember:</b> {card.mnemonic}</div>}
-      {card.compare && (
+  const track = useRef<HTMLDivElement>(null)
+  const [idx, setIdx] = useState(0)
+
+  const slides: Slide[] = []
+  slides.push({
+    key: 'idea', label: 'The idea',
+    node: (
+      <>
+        <h2 className="hook">{card.title ?? card.prompt}</h2>
+        {card.title && <p className="lead">{card.prompt}</p>}
+        {card.body && <p className="text">{card.body}</p>}
+      </>
+    ),
+  })
+  if (card.formula || card.variables || card.whenToUse) {
+    slides.push({
+      key: 'formula', label: 'Formula',
+      node: (
+        <>
+          {card.formula && <div className="formula" aria-label="Formula">{card.formula}</div>}
+          {card.variables && <ul className="vars">{card.variables.map((v) => <li key={v}>{v}</li>)}</ul>}
+          {card.whenToUse && <div className="note use"><b>When to use</b>{card.whenToUse}</div>}
+        </>
+      ),
+    })
+  }
+  if (card.compare) {
+    slides.push({
+      key: 'compare', label: 'Compare',
+      node: (
         <table className="compare">
           <thead><tr><th>{card.compare.headers[0]}</th><th>{card.compare.headers[1]}</th></tr></thead>
           <tbody>{card.compare.rows.map((r) => <tr key={r[0]}><td>{r[0]}</td><td>{r[1]}</td></tr>)}</tbody>
         </table>
+      ),
+    })
+  }
+  if (card.workedExample) slides.push({ key: 'example', label: 'Example', node: <div className="note example big"><b>Worked example</b>{card.workedExample}</div> })
+  if (card.commonMistake || card.mnemonic) {
+    slides.push({
+      key: 'watch', label: 'Remember',
+      node: (
+        <>
+          {card.commonMistake && <div className="note mistake big"><b>Common mistake</b>{card.commonMistake}</div>}
+          {card.mnemonic && <div className="note mnemonic big"><b>Memory hook</b>{card.mnemonic}</div>}
+        </>
+      ),
+    })
+  }
+
+  const onScroll = () => {
+    const el = track.current
+    if (el) setIdx(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)))
+  }
+  const goTo = (i: number) => track.current?.scrollTo({ left: i * track.current.clientWidth, behavior: store.state.settings.reducedMotion ? 'auto' : 'smooth' })
+
+  return (
+    <div className="card-body teach">
+      <div className="slides" ref={track} onScroll={onScroll} data-testid="slides">
+        {slides.map((sl) => (
+          <section key={sl.key} className="slide" aria-label={sl.label}>
+            <div className="slide-label">{sl.label}</div>
+            {sl.node}
+          </section>
+        ))}
+      </div>
+      {slides.length > 1 && (
+        <div className="dots" role="tablist" aria-label="Flash card slides">
+          {slides.map((sl, i) => <button key={sl.key} role="tab" aria-selected={i === idx} aria-label={`${sl.label} (${i + 1} of ${slides.length})`} className={i === idx ? 'on' : ''} onClick={() => goTo(i)} />)}
+          {idx === 0 && <span className="swipe-side">swipe ← →</span>}
+        </div>
       )}
       <div className="familiar" role="group" aria-label="How well do you know this?">
         <button className={done === 'got-it' ? 'sel' : ''} onClick={() => store.familiar(card.id, 'got-it')}>Got it</button>
         <button className={done === 'unsure' ? 'sel' : ''} onClick={() => store.familiar(card.id, 'unsure')}>Unsure</button>
         <button className={done === 'test-later' ? 'sel' : ''} onClick={() => store.familiar(card.id, 'test-later')}>Test me later</button>
       </div>
-      <p className="hint">“Got it” is only a self-report. A check on this comes up {away ? `in about ${away} card${away > 1 ? 's' : ''}` : 'soon'} and that is what counts.</p>
+      <p className="hint tight">“Got it” is only a self-report. A check on this comes up {away ? `in ~${away} card${away > 1 ? 's' : ''}` : 'soon'}, and that is what counts.</p>
     </div>
   )
 }
@@ -151,7 +193,12 @@ export function QuestionCard({ card, store, entry }: { card: Card; store: Store;
     <div className="card-body question">
       {lightning && (
         <div className={`timer ${timed && left <= 5 && !answered ? 'low' : ''}`} role="timer" aria-live="off">
-          {timed ? (answered ? 'Lightning' : `⚡ ${Math.max(left, 0)}s`) : '⚡ Untimed practice'}
+          <span>{timed ? (answered ? '⚡ Lightning round' : `⚡ ${Math.max(left, 0)}s`) : '⚡ Untimed practice'}</span>
+          {timed && !answered && (
+            <button className="pause-mini" onClick={() => store.pause(true)} aria-label="Pause the timer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
+            </button>
+          )}
           {timed && !answered && <i style={{ width: `${(Math.max(left, 0) / limit) * 100}%` }} />}
         </div>
       )}
@@ -246,8 +293,7 @@ export function CardView({ store, entry }: { store: Store; entry: HistoryEntry }
   return (
     <>
       <Header card={card} store={store} />
-      <div className="scroll">{isQ ? <QuestionCard card={card} store={store} entry={entry} /> : <TeachCard card={card} store={store} entry={entry} />}</div>
-      <Footer card={card} store={store} />
+      {isQ ? <div className="scroll scroll-y"><QuestionCard card={card} store={store} entry={entry} /></div> : <TeachCard card={card} store={store} entry={entry} />}
     </>
   )
 }
