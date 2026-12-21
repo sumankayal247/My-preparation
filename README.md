@@ -1,5 +1,9 @@
 # NTPC: Swipe to Master
 
+### 👉 Open the app: **https://sumankayal247.github.io/My-preparation/**
+
+On your phone, open that link, then install it (Android: Chrome menu → *Install app*; iPhone: Safari Share → *Add to Home Screen*).
+
 An adaptive, Reels-style revision feed for **RRB NTPC Graduate CBT-1** (target exam: 30 Dec 2026, configurable in Settings).
 One card fills the screen; swipe up for the next one, forever. The app quietly works out what you need next.
 
