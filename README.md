@@ -47,6 +47,6 @@ Row-level security means each user can read and write only their own row. Never 
 ## Content honesty
 
 * All questions are **original practice** items (many seeded from the revision pack in `RRB_NTPC_Graduate_CBT1_High_Probability_Revision.md`). No past-paper year, shift or official answer key is claimed.
-* Current-affairs cards come from the revision pack, carry event/source dates and are marked **needs review**: re-check them against the cited PIB releases.
+* Current-affairs cards came from the revision pack and were web-checked on 21 Dec 2026 (Budget, Skyroot Vikram-1, GSLV-F18/NVS-03, NaMo Green Rail, Asian Games, Padma, chess). They carry event and source dates: still confirm against PIB close to the exam.
 * Topics with no authored cards yet (data interpretation, non-verbal reasoning) show as **Content pending** instead of pretending to be covered.
 * `Report a problem with this card` hides a card for good.
