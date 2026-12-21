@@ -20,6 +20,9 @@ const read = <T,>(k: string): T | null => {
   }
 }
 
+/** Public project address (not a secret). The publishable key is pasted by the user in Settings. */
+export const DEFAULT_URL = 'https://ejyrnpaygzathgsqhnbv.supabase.co'
+
 export function getConfig(): CloudConfig | null {
   const c = read<CloudConfig>(CFG)
   if (c?.url && c?.anonKey) return c
@@ -48,7 +51,8 @@ export const looksLikeSupabaseUrl = validUrl
 async function call(cfg: CloudConfig, path: string, init: RequestInit & { token?: string } = {}) {
   const res = await fetch(cfg.url + path, {
     ...init,
-    headers: { apikey: cfg.anonKey, Authorization: `Bearer ${init.token ?? cfg.anonKey}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    // New-style publishable keys (sb_publishable_...) are not JWTs: send them as apikey only, never as a Bearer token.
+    headers: { apikey: cfg.anonKey, ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}), 'Content-Type': 'application/json', ...(init.headers ?? {}) },
   })
   const text = await res.text()
   let body: any = null

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState } from 'react'
 import type { SyncStatus } from '../hooks/useCloudSync'
-import { getConfig, getSession, looksLikeSupabaseUrl, saveConfig, signIn, signOut, signUp } from '../sync/cloud'
+import { DEFAULT_URL, getConfig, getSession, looksLikeSupabaseUrl, saveConfig, signIn, signOut, signUp } from '../sync/cloud'
 import type { Store } from '../hooks/useStore'
 
 export interface CloudCtl { signedIn: boolean; setSignedIn: (v: boolean) => void; status: SyncStatus; error: string; last: number | null; sync: () => void }
@@ -12,7 +12,7 @@ export function CloudPanel({ store }: { store: Store }) {
   const ctl = useContext(CloudContext)
   const cfg = getConfig()
   const session = getSession()
-  const [url, setUrl] = useState(cfg?.url ?? '')
+  const [url, setUrl] = useState(cfg?.url ?? DEFAULT_URL)
   const [key, setKey] = useState(cfg?.anonKey ?? '')
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
@@ -60,7 +60,7 @@ export function CloudPanel({ store }: { store: Store }) {
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); void act() }}>
           <label className="field">Project URL<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://xxxx.supabase.co" inputMode="url" autoCapitalize="off" /></label>
-          <label className="field">Anon / publishable key<input value={key} onChange={(e) => setKey(e.target.value)} placeholder="public key" autoCapitalize="off" /></label>
+          <label className="field">Anon / publishable key<input value={key} onChange={(e) => setKey(e.target.value)} placeholder="sb_publishable_…" autoCapitalize="off" /></label>
           {mode === 'up' && <label className="field">Your name<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" /></label>}
           <label className="field">Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></label>
           <label className="field">Password<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} required /></label>
