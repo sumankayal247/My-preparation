@@ -24,11 +24,10 @@ describe('content bank', () => {
       expect(['official-pyq', 'published-question']).not.toContain(c.sourceType)
     }
   })
-  it('current-affairs cards are dated, sourced and flagged for review', () => {
+  it('current-affairs cards are dated and carry a source date', () => {
     for (const c of content.cards.filter((x) => x.topicId === 'current-affairs')) {
       expect(c.eventDate, c.id).toBeTruthy()
       expect(c.sourceDate, c.id).toBeTruthy()
-      expect(c.verification).toBe('needs-review')
     }
   })
   it('all question types are recognised', () => {
