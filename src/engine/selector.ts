@@ -3,7 +3,7 @@ import type { AppState, Card, ConceptProgress } from '../types'
 
 import { CONFIG, PRIORITY_WEIGHTS as W } from './config'
 import { QUESTION_TYPES } from '../types'
-import { newConcept, STRONG, WEAK } from './concepts'
+import { newConcept, repairInfo, STRONG, WEAK } from './concepts'
 import type { Content } from './content'
 import { conceptPriority, describePriority } from './priority'
 import { daysLeft, type Rng } from './time'
@@ -238,6 +238,14 @@ export function selectNext(state: AppState, content: Content, now: number, rng: 
 export interface Focus {
   label: string
   conceptIds: string[]
+  /** Repair feed: a concept drops out as soon as it no longer needs repair. */
+  repair?: boolean
+}
+
+/** Concepts still in play for this focus. */
+export function focusConcepts(state: AppState, focus: Focus, now: number): string[] {
+  const ids = [...new Set(focus.conceptIds)]
+  return focus.repair ? ids.filter((k) => repairInfo(cp(state, k), now)) : ids
 }
 
 /**
@@ -259,7 +267,7 @@ export function selectFocused(state: AppState, content: Content, focus: Focus, n
 
   const fresh: { card: Card; k: string; score: number; taught: boolean }[] = []
   const answered = new Map<string, Card>()
-  for (const k of new Set(focus.conceptIds)) {
+  for (const k of focusConcepts(state, focus, now)) {
     const questions = (content.questionsByConcept.get(k) ?? []).filter((c) => eligible(state, c))
     const first = questions[0] ?? content.teachingByConcept.get(k)?.[0]
     const p = cp(state, k)

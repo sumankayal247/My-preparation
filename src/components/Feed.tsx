@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { content } from '../data'
 import { decideSwipe, isDrag, lockAxis, makeWheel, type Nav } from '../engine/gestures'
-import { selectFocused, selectNext, type Selection } from '../engine/selector'
+import { focusConcepts, selectFocused, selectNext, type Selection } from '../engine/selector'
 import { atEnd, currentEntry } from '../engine/state'
 import { seeded } from '../engine/time'
 import type { Store } from '../hooks/useStore'
@@ -44,6 +44,7 @@ export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit
     const sel = (store.focus && selectFocused(state, content, store.focus, now, rng)) || selectNext(state, content, now, rng)
     return { serial: state.feed.counter + 1, cardId: sel.cardId, pool: sel.pool, reason: sel.reason, sel }
   }, [state, store.focus])
+  const focusLeft = useMemo(() => (store.focus?.repair ? focusConcepts(state, store.focus, Date.now()).length : null), [state, store.focus])
   const prevEntry = canPrev ? state.feed.history[state.feed.pos - 1] : undefined
 
   const latest = useRef({ guarded, blocked, canPrev, nextEntry, reduced })
@@ -241,7 +242,7 @@ export function Feed({ store, onExit, onNav, queueSize }: { store: Store; onExit
     <section className="feed" aria-label="Learning feed" data-subject={glowCard?.subjectId ?? subject}>
       {store.focus && (
         <div className="focus-bar">
-          <span>Focused: {store.focus.label}</span>
+          <span>{focusLeft === null ? `Focused: ${store.focus.label}` : focusLeft > 0 ? `${store.focus.label}: ${focusLeft} left` : `${store.focus.label} cleared. Showing the mixed feed.`}</span>
           <button onClick={() => store.startFocus(null)}>Back to the mixed feed</button>
         </div>
       )}

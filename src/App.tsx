@@ -3,7 +3,7 @@ import { CloudContext } from './components/CloudPanel'
 import { Feed } from './components/Feed'
 import { Progress, Repair, Settings, Summary } from './components/Screens'
 import { content } from './data'
-import { repairQueue } from './engine/stats'
+import { needsRepair } from './engine/stats'
 import { useCloudSync } from './hooks/useCloudSync'
 import { useStore } from './hooks/useStore'
 import { getSession } from './sync/cloud'
@@ -15,7 +15,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('feed')
   const [signedIn, setSignedIn] = useState(() => !!getSession())
   const cloud = useCloudSync(store, signedIn)
-  const queueSize = useMemo(() => repairQueue(store.state, content, Date.now()).length, [store.state])
+  const queueSize = useMemo(() => needsRepair(store.state, content, Date.now()).length, [store.state])
 
   // Pause the clock when the page is hidden so lightning rounds never run unseen.
   // The only thing that can be paused is a running lightning-round timer.

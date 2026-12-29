@@ -65,23 +65,23 @@ export function Repair({ store, go }: { store: Store; go: (s: 'feed') => void })
   const [kind, setKind] = useState<'all' | 'missed' | 'shaky' | 'due'>('all')
   const now = Date.now()
   const all = useMemo(() => repairQueue(store.state, content, now), [store.state]) // eslint-disable-line react-hooks/exhaustive-deps
-  const list = all.filter((r) => (subject === 'all' || r.subjectId === subject) && (kind === 'all' || r.kind === kind))
+  const list = all.filter((r) => (subject === 'all' || r.subjectId === subject) && (kind === 'all' ? r.kind !== 'due' : r.kind === kind))
   const saved = store.state.bookmarks.map((id) => content.byId.get(id)).filter(Boolean)
   return (
     <div className="screen">
       <h1>Repair queue</h1>
-      <p className="lead">Missed, guessed, unsure and due concepts, with the reason each one is here.</p>
+      <p className="lead">Topics to fix, with the reason. One leaves the list when you answer it correctly as Sure, or as Unsure twice in a row.</p>
       <div className="filters">
         <select aria-label="Subject filter" value={subject} onChange={(e) => setSubject(e.target.value as 'all' | SubjectId)}>
           <option value="all">All subjects</option>
           {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.short}</option>)}
         </select>
         <select aria-label="Reason filter" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-          <option value="all">All reasons</option><option value="missed">Missed</option><option value="shaky">Guessed / unsure</option><option value="due">Review due</option>
+          <option value="all">Needs repair</option><option value="missed">Missed</option><option value="shaky">Guessed / unsure</option><option value="due">Routine review due</option>
         </select>
-        <button className="primary" disabled={!list.length} onClick={() => { store.startFocus({ label: 'Repair queue', conceptIds: list.map((l) => l.conceptId) }); go('feed') }}>Start repair feed ({list.length})</button>
+        <button className="primary" disabled={!list.length} onClick={() => { store.startFocus({ label: 'Repair queue', conceptIds: list.map((l) => l.conceptId), repair: true }); go('feed') }}>Start repair feed ({list.length})</button>
       </div>
-      {list.length === 0 && <p className="empty">Nothing here yet. Answer a few questions in the feed and weak spots will appear.</p>}
+      {list.length === 0 && <p className="empty">Nothing to repair right now. Weak spots appear here as you answer in the feed.</p>}
       <ul className="topics">
         {list.map((r) => (
           <li key={r.conceptId}>
@@ -118,7 +118,7 @@ export function Summary({ store, go }: { store: Store; go: (s: 'feed' | 'repair'
       </div>
       {sum.needs.length > 0 && <p><b>Needs attention:</b> {sum.needs.join(', ')}</p>}
       {sum.better.length > 0 && <p><b>Going well:</b> {sum.better.join(', ')}</p>}
-      <p><b>Waiting for you:</b> {sum.repairCount} concept{sum.repairCount === 1 ? '' : 's'} in the repair queue{sum.dueCount ? `, ${sum.dueCount} due` : ''}.</p>
+      <p><b>Waiting for you:</b> {sum.repairCount} concept{sum.repairCount === 1 ? '' : 's'} in the repair queue{sum.dueCount ? `, plus ${sum.dueCount} routine review${sum.dueCount === 1 ? '' : 's'} due` : ''}.</p>
       <p className="hint">{sum.repairCount > 0 ? `Suggested next: a short repair feed${sum.firstRepair.length ? ` (${sum.firstRepair.join(', ')})` : ''}, then back to the mixed feed.` : 'Suggested next: keep swiping the mixed feed to find new weak spots.'}</p>
       <div className="row">
         <button className="primary" onClick={() => { store.newSession(); go('feed') }}>Back to the feed</button>

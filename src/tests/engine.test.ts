@@ -5,6 +5,7 @@ import { applyResult, markIntroduced, newConcept, repairInfo } from '../engine/c
 import { conceptPriority } from '../engine/priority'
 import { selectFocused, selectNext } from '../engine/selector'
 import { currentEntry, dismissCheckpoint, goNext, initState, needsCheckpoint, recordAttempt, serveNew, setFamiliarity } from '../engine/state'
+import { needsRepair, repairQueue } from '../engine/stats'
 import { seeded } from '../engine/time'
 import type { AppState, Card, Confidence } from '../types'
 import { QUESTION_TYPES } from '../types'
@@ -374,5 +375,42 @@ describe('focused practice', () => {
       expect(selectFocused(s, content, small, T0 + i * 1000, r)).toBeTruthy()
       s = goNext(s, content, T0 + i * 1000, r, small)
     }
+  })
+})
+
+describe('repair queue updates as you answer', () => {
+  type Step = 'wrong' | Confidence
+  const after = (steps: Step[]) => steps.reduce((c, x, i) => applyResult(c, x === 'wrong' ? { outcome: 'incorrect', cardId: `q${i}`, now: T0 + i } : { outcome: 'correct', confidence: x, cardId: `q${i}`, now: T0 + i }, EXAM), markIntroduced(newConcept()))
+  const listed = (steps: Step[]) => repairInfo(after(steps), T0 + 100) !== null
+
+  it.each<[Step[], boolean]>([
+    [['wrong'], true],
+    [['wrong', 'sure'], false],
+    [['wrong', 'unsure'], true],
+    [['wrong', 'unsure', 'unsure'], false],
+    [['wrong', 'unsure', 'guessed'], true],
+    [['guessed', 'guessed'], true],
+    [['wrong', 'sure', 'wrong'], true],
+  ])('%j -> listed: %s', (steps, expected) => expect(listed(steps)).toBe(expected))
+
+  it('a concept answered correctly does not come back as repair work when its routine review is due', () => {
+    const s: AppState = { ...initState(T0), concepts: { 'pct.of': after(['wrong', 'sure']) } }
+    expect(repairQueue(s, content, T0 + 2 * DAY).map((r) => r.kind)).toEqual(['due'])
+    expect(needsRepair(s, content, T0 + 2 * DAY)).toEqual([])
+  })
+
+  it('the repair feed drops a concept once it is fixed, then ends', () => {
+    const ids = [...new Set(content.cards.filter((c) => c.topicId === 'm-percentage' && QUESTION_TYPES.includes(c.type)).flatMap((c) => c.conceptIds))]
+    let s: AppState = { ...initState(T0), concepts: Object.fromEntries(ids.map((k) => [k, after(['wrong'])])) }
+    const focus = { label: 'Repair queue', conceptIds: ids, repair: true }
+    const r = rng()
+    s = serveNew(s, content, T0 + 1000, r, focus)
+    for (let i = 0; i < 40 && needsRepair(s, content, T0 + 1000).length; i++) {
+      const c = content.byId.get(currentEntry(s).cardId)!
+      if (QUESTION_TYPES.includes(c.type)) s = answer(s, 'correct', 'sure', T0 + 1000, r)
+      s = goNext(s, content, T0 + 1000, r, focus)
+    }
+    expect(needsRepair(s, content, T0 + 1000)).toEqual([])
+    expect(selectFocused(s, content, focus, T0 + 1000, r)).toBeUndefined()
   })
 })

@@ -11,6 +11,8 @@ export function newConcept(): ConceptProgress {
   }
 }
 
+const GUESS = 'Correct, but a guess'
+
 export const WEAK: ConceptStatus[] = ['not-learned', 'needs-repair']
 export const STRONG: ConceptStatus[] = ['reliable', 'mastered']
 
@@ -82,8 +84,13 @@ export function applyResult(cp: ConceptProgress, r: Result, examDate: string): C
     }
     const weakish: ConceptStatus[] = ['untested', 'introduced', 'not-learned', 'needs-repair']
     c.status = weakish.includes(cp.status) ? 'needs-repair' : 'improving'
-    c.repairReason = r.confidence === 'guessed' ? 'Correct, but a guess' : 'Correct, but unsure'
+    c.repairReason = r.confidence === 'guessed' ? GUESS : 'Correct, but unsure'
     c.nextReviewAt = r.now // early review
+    if (settled(c)) {
+      // Unsure but right twice in a row: off the repair queue, normal spaced review from here.
+      c.status = 'improving'
+      c.nextReviewAt = r.now + intervalForStep(1, r.now, examDate)
+    }
     return c
   }
 
@@ -106,11 +113,18 @@ export function applyResult(cp: ConceptProgress, r: Result, examDate: string): C
   return c
 }
 
+/** Correct twice in a row without full confidence, the latest not a guess: enough to leave the repair queue. */
+function settled(cp: ConceptProgress): boolean {
+  const last = cp.recent.slice(-2)
+  return last.length === 2 && last.every((x) => x === 'cu') && cp.repairReason !== GUESS
+}
+
 /** Why is this concept in the repair queue (if it is)? */
 export function repairInfo(cp: ConceptProgress, now: number): { reason: string; kind: 'missed' | 'shaky' | 'due' } | null {
-  if (WEAK.includes(cp.status)) return { reason: cp.repairReason ?? 'Not learned yet', kind: 'missed' }
+  const ok = settled(cp)
+  if (!ok && WEAK.includes(cp.status)) return { reason: cp.repairReason ?? 'Not learned yet', kind: 'missed' }
   const last = cp.recent[cp.recent.length - 1]
-  if (last === 'cu') return { reason: cp.repairReason ?? 'Correct but unsure', kind: 'shaky' }
+  if (!ok && last === 'cu') return { reason: cp.repairReason ?? 'Correct but unsure', kind: 'shaky' }
   if (cp.introduced && cp.attempts > 0 && cp.nextReviewAt !== undefined && cp.nextReviewAt <= now) return { reason: 'Review is due', kind: 'due' }
   return null
 }

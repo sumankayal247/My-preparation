@@ -66,6 +66,7 @@ export interface RepairItem {
   attempts: number
 }
 
+/** Concepts that need repair now (missed or shaky), plus routine 'due' reviews; see needsRepair. */
 export function repairQueue(state: AppState, content: Content, now: number): RepairItem[] {
   const out: RepairItem[] = []
   for (const k of content.concepts) {
@@ -81,6 +82,11 @@ export function repairQueue(state: AppState, content: Content, now: number): Rep
   return out.sort((a, b) => rank[a.kind] - rank[b.kind])
 }
 
+/** The real to-do list. Routine reviews are left out: the mixed feed brings those back by itself. */
+export function needsRepair(state: AppState, content: Content, now: number): RepairItem[] {
+  return repairQueue(state, content, now).filter((r) => r.kind !== 'due')
+}
+
 export function sessionSummary(state: AppState, content: Content, now: number) {
   const mine = state.attempts.filter((a) => a.sessionId === state.session.id)
   const byTopic = new Map<string, { right: number; wrong: number }>()
@@ -93,6 +99,7 @@ export function sessionSummary(state: AppState, content: Content, now: number) {
   const name = (id: string) => content.topicById.get(id)?.name ?? id
   const needs = [...byTopic].filter(([, v]) => v.wrong > 0 && v.wrong >= v.right).map(([id]) => name(id))
   const better = [...byTopic].filter(([, v]) => v.right > 0 && v.wrong === 0).map(([id]) => name(id))
-  const queue = repairQueue(state, content, now)
-  return { stats: state.session, fromAttempts: mine.length, needs, better, repairCount: queue.length, dueCount: queue.filter((q) => q.kind === 'due').length, firstRepair: queue.slice(0, 3).map((q) => name(q.topicId)) }
+  const queue = needsRepair(state, content, now)
+  const dueCount = repairQueue(state, content, now).length - queue.length
+  return { stats: state.session, fromAttempts: mine.length, needs, better, repairCount: queue.length, dueCount, firstRepair: queue.slice(0, 3).map((q) => name(q.topicId)) }
 }

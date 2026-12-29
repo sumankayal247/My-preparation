@@ -140,4 +140,24 @@ describe('feed UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to the mixed feed' }))
     expect(screen.queryByText(/^Focused:/)).toBeNull()
   })
+
+  it('a wrong answer adds to Repair and fixing it removes it, live in the repair feed', () => {
+    render(<App />)
+    const respond = (right: boolean) => {
+      const card = content.byId.get(saved().feed.history[saved().feed.pos].cardId)!
+      const text = card.options!.find((o) => (o.id === card.correctOptionId) === right)!.text
+      fireEvent.click([...qa('.opt')].find((o) => o.textContent!.includes(text))!)
+      fireEvent.click(screen.getByRole('button', { name: 'Sure' }))
+    }
+    toQuestion()
+    respond(false)
+    fireEvent.click(screen.getByRole('button', { name: /^Repair/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start repair feed (1)' }))
+    expect(screen.getByText('Repair queue: 1 left')).toBeTruthy()
+    toQuestion()
+    respond(true)
+    expect(screen.getByText(/Repair queue cleared/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Repair/ }))
+    expect(screen.getByText(/Nothing to repair right now/)).toBeTruthy()
+  })
 })
