@@ -240,18 +240,45 @@ export interface Focus {
   conceptIds: string[]
 }
 
-/** Focused practice (a topic or the repair queue): same no-repeat and different-question rules, narrower pool. */
+/**
+ * Focused practice (a section, a topic or the repair queue). Never loops on answered questions:
+ * unanswered material first, missed questions return now and then, and questions already answered
+ * correctly return only once nothing new is left, least recently answered first.
+ */
 export function selectFocused(state: AppState, content: Content, focus: Focus, now: number, rng: Rng): Selection | undefined {
-  const set = new Set(focus.conceptIds)
-  const scored: { card: Card; score: number }[] = []
-  const cool = new Set(state.feed.history.slice(-3).map((h) => h.cardId))
-  for (const k of set) {
-    const pr = conceptPriority(state.concepts[k], content.topicById.get(content.byId.get((content.questionsByConcept.get(k) ?? content.teachingByConcept.get(k) ?? [])[0]?.id ?? '')?.topicId ?? ''), now)
-    const attempted = (state.concepts[k]?.attempts ?? 0) > 0
-    const taught = state.concepts[k]?.introduced
-    const card = !taught && !attempted ? (pickTeaching(state, content, k, rng) ?? pickQuestion(state, content, k, rng)) : pickQuestion(state, content, k, rng)
-    if (card && !cool.has(card.id)) scored.push({ card, score: pr.score + variety(state, content, card) + rng() * 3 })
+  const pick = (c: Card | undefined): Selection | undefined => c && { cardId: c.id, pool: 'weak', reason: `Focused practice: ${focus.label}` }
+  const history = state.feed.history
+  const justShown = recentIds(state, 3)
+  const recent = recentIds(state, CONFIG.recentCardWindow)
+  const cooling = new Set(history.slice(-CONFIG.repairGap.min + 1).flatMap((h) => content.byId.get(h.cardId)?.conceptIds ?? []))
+  // Same variety rule as the mixed feed: after two lessons in a row, ask a question (one already taught, if possible).
+  const lastTwo = history.slice(-2).map((h) => content.byId.get(h.cardId))
+  const askNow = lastTwo.length === 2 && lastTwo.every((c) => c && !QUESTION_TYPES.includes(c.type))
+  const lastAnswer = new Map<string, { at: number; ok: boolean }>()
+  for (const a of state.attempts) if (a.outcome !== 'skipped') lastAnswer.set(a.cardId, { at: a.at, ok: a.outcome === 'correct' })
+
+  const fresh: { card: Card; k: string; score: number; taught: boolean }[] = []
+  const answered = new Map<string, Card>()
+  for (const k of new Set(focus.conceptIds)) {
+    const questions = (content.questionsByConcept.get(k) ?? []).filter((c) => eligible(state, c))
+    const first = questions[0] ?? content.teachingByConcept.get(k)?.[0]
+    const p = cp(state, k)
+    const pr = conceptPriority(state.concepts[k], first && content.topicById.get(first.topicId), now).score
+    const lesson = !p.introduced && p.attempts === 0 && !askNow ? pickTeaching(state, content, k, rng) : undefined
+    for (const c of questions) if (lastAnswer.has(c.id)) answered.set(c.id, c)
+    for (const card of lesson ? [lesson] : questions.filter((c) => !lastAnswer.has(c.id))) {
+      if (recent.has(card.id)) continue
+      // seen but skipped: let untouched cards go first
+      const seen = Math.min(state.cards[card.id]?.exposures ?? 0, 3) * CONFIG.focusSeenPenalty
+      fresh.push({ card, k, score: pr - seen + variety(state, content, card) + rng() * 3, taught: p.introduced && p.attempts === 0 })
+    }
   }
-  const best = pickWeighted(scored, rng, 4)
-  return best ? { cardId: best.card.id, pool: 'weak', reason: `Focused practice: ${focus.label}` } : undefined
+
+  const missed = [...answered.values()].filter((c) => !lastAnswer.get(c.id)!.ok && !recent.has(c.id))
+  const oldest = (cards: Card[]) => [...cards].sort((a, b) => lastAnswer.get(a.id)!.at - lastAnswer.get(b.id)!.at)[0]
+  if (missed.length && !askNow && rng() < CONFIG.focusMissedShare) return pick(oldest(missed))
+
+  const preferred = askNow ? fresh.filter((x) => x.taught) : fresh.filter((x) => !cooling.has(x.k))
+  const best = pickWeighted(preferred.length ? preferred : fresh, rng, 4)
+  return pick(best?.card ?? oldest([...answered.values()].filter((c) => !justShown.has(c.id))))
 }

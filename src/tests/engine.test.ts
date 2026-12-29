@@ -3,7 +3,7 @@ import { content } from '../data'
 import { CONFIG, DAY, MIN } from '../engine/config'
 import { applyResult, markIntroduced, newConcept, repairInfo } from '../engine/concepts'
 import { conceptPriority } from '../engine/priority'
-import { selectNext } from '../engine/selector'
+import { selectFocused, selectNext } from '../engine/selector'
 import { currentEntry, dismissCheckpoint, goNext, initState, needsCheckpoint, recordAttempt, serveNew, setFamiliarity } from '../engine/state'
 import { seeded } from '../engine/time'
 import type { AppState, Card, Confidence } from '../types'
@@ -309,5 +309,70 @@ describe('axis lock', () => {
     expect(lockAxis(-40, 10)).toBe('horizontal')
     expect(lockAxis(25, -30)).toBe('horizontal') // a slanted start must not block carousel swipes
     expect(lockAxis(-60, 5)).toBe('horizontal')
+  })
+})
+
+describe('focused practice', () => {
+  const conceptIds = [...new Set(content.cards.filter((c) => c.subjectId === 'maths').flatMap((c) => c.conceptIds))]
+  const focus = { label: 'Mathematics', conceptIds }
+  const bank = content.cards.filter((c) => c.subjectId === 'maths' && QUESTION_TYPES.includes(c.type)).length
+
+  it.each([1, 0.7, 0.3])('at accuracy %s a correct question never returns while unanswered ones remain', (accuracy) => {
+    const r = seeded(5)
+    let now = T0
+    let s = serveNew(initState(now), content, now, r, focus)
+    const correct = new Set<string>()
+    const answered = new Set<string>()
+    let asked = 0
+    for (let i = 0; i < 1500 && answered.size < bank; i++) {
+      const c = content.byId.get(currentEntry(s).cardId)!
+      expect(c.subjectId).toBe('maths')
+      if (QUESTION_TYPES.includes(c.type)) {
+        asked++
+        expect(correct.has(c.id)).toBe(false)
+        const ok = r() < accuracy
+        if (ok) correct.add(c.id)
+        answered.add(c.id)
+        s = answer(s, ok ? 'correct' : 'incorrect', 'sure', now, r)
+      }
+      now += 30_000
+      s = goNext(s, content, now, r, focus)
+    }
+    expect(answered.size).toBe(bank) // the whole section gets covered
+    expect(asked).toBeLessThan(bank * 1.5)
+  })
+
+  it('a missed question comes back, but not right away', () => {
+    const r = seeded(9)
+    let now = T0
+    let s = serveNew(initState(now), content, now, r, focus)
+    const shownAt = new Map<string, number>()
+    let returned = 0
+    for (let i = 0; i < 120; i++) {
+      const c = content.byId.get(currentEntry(s).cardId)!
+      if (QUESTION_TYPES.includes(c.type)) {
+        const prev = shownAt.get(c.id)
+        if (prev !== undefined) {
+          returned++
+          expect(i - prev).toBeGreaterThanOrEqual(CONFIG.recentCardWindow)
+        }
+        shownAt.set(c.id, i)
+        s = answer(s, 'incorrect', 'sure', now, r)
+      }
+      now += 30_000
+      s = goNext(s, content, now, r, focus)
+    }
+    expect(returned).toBeGreaterThan(0)
+  })
+
+  it('a very small scope still yields a card once everything in it is answered', () => {
+    const small = { label: 'Percentage', conceptIds: [...new Set(content.cards.filter((c) => c.topicId === 'm-percentage').flatMap((c) => c.conceptIds))] }
+    const r = seeded(2)
+    let s = serveNew(initState(T0), content, T0, r, small)
+    for (let i = 0; i < 80; i++) {
+      if (QUESTION_TYPES.includes(content.byId.get(currentEntry(s).cardId)!.type)) s = answer(s, 'correct', 'sure', T0 + i * 1000, r)
+      expect(selectFocused(s, content, small, T0 + i * 1000, r)).toBeTruthy()
+      s = goNext(s, content, T0 + i * 1000, r, small)
+    }
   })
 })

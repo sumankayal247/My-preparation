@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
+import { content } from '../data'
 import { STORAGE_KEY } from '../storage/persist'
+import { QUESTION_TYPES, SUBJECTS, type Card } from '../types'
 
 function touch(el: Element, type: 'touchstart' | 'touchend', y: number) {
   const t = { identifier: 1, target: el, clientX: 150, clientY: y } as unknown as Touch
@@ -121,5 +123,21 @@ describe('feed UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Progress' }))
     expect(screen.getByText(/to the exam/)).toBeTruthy()
+  })
+
+  it.each(SUBJECTS)('Practise beside $name on Progress serves only that section', ({ id, name }) => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /Progress/ }))
+    fireEvent.click(screen.getByRole('button', { name: `Practise ${name}` }))
+    expect(screen.getByText(`Focused: ${name}`)).toBeTruthy()
+    const start = saved().feed.history.length - 1
+    for (let i = 0; i < 40; i++) step()
+    const served = saved().feed.history.slice(start).map((h: { cardId: string }) => content.byId.get(h.cardId)!)
+    expect(served.length).toBeGreaterThan(30)
+    expect(new Set(served.map((c: Card) => c.subjectId))).toEqual(new Set([id]))
+    // never more than two lessons in a row before a question
+    for (let i = 2; i < served.length; i++) expect(served.slice(i - 2, i + 1).some((c: Card) => QUESTION_TYPES.includes(c.type))).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the mixed feed' }))
+    expect(screen.queryByText(/^Focused:/)).toBeNull()
   })
 })

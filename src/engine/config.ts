@@ -43,6 +43,10 @@ export const CONFIG = {
   /** New material: score penalty per concept already introduced in the same topic (keeps coverage broad). */
   topicSpreadPenalty: 3,
 
+  /** Focused practice: how often a missed question may return, and the penalty per earlier showing of an unanswered card. */
+  focusMissedShare: 0.2,
+  focusSeenPenalty: 20,
+
   /** Lightning rounds. */
   lightning: { easy: 12, medium: 15, hard: 20 } as Record<string, number>,
 

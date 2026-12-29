@@ -24,7 +24,10 @@ export function Progress({ store, go, onSummary }: { store: Store; go: (s: 'feed
         const sum = subjectSummary(stats, sub.id as SubjectId)
         return (
           <section key={sub.id} className="block">
-            <h2>{sub.name} <small>{sum.attempts} answers · {sum.untested} topics untested</small></h2>
+            <div className="trow">
+              <h2>{sub.name} <small>{sum.attempts} answers · {sum.untested} topics untested</small></h2>
+              <button aria-label={`Practise ${sub.name}`} onClick={() => { store.startFocus({ label: sub.name, conceptIds: [...new Set(sum.topics.flatMap((t) => t.concepts))] }); go('feed') }}>Practise this</button>
+            </div>
             <ul className="topics">
               {sum.topics.map((t) => {
                 const n = cardsPerTopic(t.topic.id)
