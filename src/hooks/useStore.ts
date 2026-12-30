@@ -41,7 +41,7 @@ export function useStore() {
     if (!content.byId.has(id)) return
     setFocus(null)
     focusRef.current = null
-    update((s) => serveNew(s, content, Date.now(), rng.current, null, { cardId: id, pool: 'saved', reason: 'Opened from saved cards' }))
+    update((s) => serveNew(s, content, Date.now(), rng.current, null, { cardId: id, pool: 'fallback', reason: 'Opened from saved cards' }))
   }, [update])
   const flag = useCallback((id: string) => update((s) => ({ ...s, flagged: toggleIn(s.flagged, id) })), [update])
   const setSettings = useCallback((p: Partial<Settings>) => update((s) => ({ ...s, settings: { ...s.settings, ...p } })), [update])
