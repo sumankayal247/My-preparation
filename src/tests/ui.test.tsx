@@ -93,6 +93,20 @@ describe('feed UI', () => {
     expect(screen.getByRole('button', { name: /Sign in/ })).toBeTruthy()
   })
 
+
+  it('opens a saved card from Repair without removing its bookmark or changing recorded answers', () => {
+    render(<App />)
+    const cardId = saved().feed.history[saved().feed.pos].cardId
+    fireEvent.click(screen.getByRole('button', { name: 'Save for later' }))
+    const before = saved()
+    fireEvent.click(screen.getByRole('button', { name: /^Repair/ }))
+    fireEvent.click(screen.getByRole('button', { name: content.byId.get(cardId)!.title ?? content.byId.get(cardId)!.prompt.slice(0, 80) }))
+    expect(saved().feed.history[saved().feed.pos].cardId).toBe(cardId)
+    expect(saved().bookmarks).toEqual(before.bookmarks)
+    expect(saved().attempts).toEqual(before.attempts)
+    expect(q('.card-body.teach')).toBeTruthy()
+  })
+
   it('cards have no source footer; a formula lesson is a set of horizontal flash cards', () => {
     render(<App />)
     expect(screen.queryByText(/written for this app/i)).toBeNull()
