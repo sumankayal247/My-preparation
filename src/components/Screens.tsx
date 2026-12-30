@@ -97,7 +97,7 @@ export function Repair({ store, go }: { store: Store; go: (s: 'feed') => void })
       </ul>
       {saved.length > 0 && (
         <section className="block"><h2>Saved for later</h2>
-          <ul className="topics">{saved.map((c) => <li key={c!.id}><div className="trow"><b>{c!.title ?? c!.prompt.slice(0, 80)}</b><button className="linkish" onClick={() => store.bookmark(c!.id)}>Remove</button></div></li>)}</ul>
+          <ul className="topics">{saved.map((c) => <li key={c!.id}><div className="trow"><button className="linkish" onClick={() => { store.openCard(c!.id); go('feed') }}>{c!.title ?? c!.prompt.slice(0, 80)}</button><button className="linkish" onClick={() => store.bookmark(c!.id)}>Remove</button></div></li>)}</ul>
         </section>
       )}
     </div>
