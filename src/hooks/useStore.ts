@@ -37,6 +37,12 @@ export function useStore() {
   const answer = useCallback((a: AnswerInput) => update((s) => recordAttempt(s, content, a, Date.now(), rng.current)), [update])
   const familiar = useCallback((id: string, f: 'got-it' | 'unsure' | 'test-later') => update((s) => setFamiliarity(s, content, id, f, rng.current)), [update])
   const bookmark = useCallback((id: string) => update((s) => ({ ...s, bookmarks: toggleIn(s.bookmarks, id) })), [update])
+  const openCard = useCallback((id: string) => {
+    if (!content.byId.has(id)) return
+    setFocus(null)
+    focusRef.current = null
+    update((s) => serveNew(s, content, Date.now(), rng.current, null, { cardId: id, pool: 'saved', reason: 'Opened from saved cards' }))
+  }, [update])
   const flag = useCallback((id: string) => update((s) => ({ ...s, flagged: toggleIn(s.flagged, id) })), [update])
   const setSettings = useCallback((p: Partial<Settings>) => update((s) => ({ ...s, settings: { ...s.settings, ...p } })), [update])
   const pause = useCallback((v: boolean) => update((s) => ({ ...s, paused: v })), [update])
@@ -55,6 +61,6 @@ export function useStore() {
     setState(serveNew(initState(now), content, now, rng.current))
   }, [])
 
-  return { state, focus, next, prev, answer, familiar, bookmark, flag, setSettings, pause, checkpointDone, newSession, replace, startFocus, resetAll, showCheckpoint: needsCheckpoint(state) && atEnd(state) && !state.paused }
+  return { state, focus, next, prev, answer, familiar, bookmark, openCard, flag, setSettings, pause, checkpointDone, newSession, replace, startFocus, resetAll, showCheckpoint: needsCheckpoint(state) && atEnd(state) && !state.paused }
 }
 export type Store = ReturnType<typeof useStore>
