@@ -42,6 +42,7 @@ remotes.UsePower.OnServerEvent:Fire(a)
 check("no second use during cooldown", sa.power.readyAt == readyAt)
 
 sb.data.step = 4
+sa.data.stage, sb.data.stage = 3, 3 -- below that nobody can be robbed
 warp(b, Vector3.new(-160, 3, 0))
 task.wait(math.max(0, 14))
 check("egg came back", eggNear(MEADOW) ~= nil)

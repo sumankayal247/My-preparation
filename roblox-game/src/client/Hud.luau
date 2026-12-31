@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Build = require(ReplicatedStorage.Shared.Build)
 local Combat = require(ReplicatedStorage.Shared.Combat)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Journey = require(ReplicatedStorage.Shared.Journey)
 local Zones = require(ReplicatedStorage.Shared.Zones)
@@ -91,7 +92,7 @@ function Hud.toast(message, sound)
 	if sound then
 		play(sound)
 	end
-	task.delay(4, function()
+	task.delay(5.5, function()
 		if toastId == mine then
 			toast.Visible = false
 		end
@@ -174,6 +175,9 @@ function Hud.cooldown(left, whole)
 		coolFull = math.max(left, 0.1)
 	end
 	wasReady = false
+end
+function Hud.canSpecial()
+	return os.clock() >= coolEnds
 end
 function Hud.dodged()
 	dodgeEnds = os.clock() + Combat.DODGE_COOLDOWN
@@ -450,7 +454,8 @@ make("UIListLayout", list, { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrde
 
 local shown, latest, stamp -- which panel is open, the last data, and when it came
 local rows = 0
-local function row(title, note, share, button, color, onPress)
+-- sure: the button asks once more before it acts
+local function row(title, note, share, button, color, onPress, sure)
 	rows += 1
 	local item = round(make("Frame", list, { Size = UDim2.new(1, -8, 0, 46), BackgroundColor3 = color or rgb(240, 234, 222), LayoutOrder = rows, BorderSizePixel = 0 }))
 	local width = button and -150 or -24
@@ -464,9 +469,31 @@ local function row(title, note, share, button, color, onPress)
 	if button then
 		local b = round(make("TextButton", item, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(122, 34), BackgroundColor3 = onPress and GREEN or rgb(200, 196, 190), Font = Enum.Font.FredokaOne, TextSize = 16, TextColor3 = PAPER, Text = button, AutoButtonColor = onPress ~= nil }))
 		if onPress then
-			b.Activated:Connect(onPress)
+			local asked = 0
+			b.Activated:Connect(function()
+				if not sure or os.clock() - asked < 3 then
+					onPress()
+					return
+				end
+				asked = os.clock()
+				b.Text, b.BackgroundColor3 = "Sure?", rgb(255, 140, 60)
+				task.delay(3, function()
+					if b.Parent then
+						b.Text, b.BackgroundColor3 = button, GREEN
+					end
+				end)
+			end)
 		end
 	end
+end
+
+-- longer reading in full-size letters, over as many lines as it needs
+local function reading(title, body)
+	rows += 1
+	local lines = math.ceil(#body / 52)
+	local item = round(make("Frame", list, { Size = UDim2.new(1, -8, 0, 32 + lines * 18), BackgroundColor3 = rgb(240, 234, 222), LayoutOrder = rows, BorderSizePixel = 0 }))
+	text(item, { Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, -24, 0, 19), TextXAlignment = Enum.TextXAlignment.Left, Text = title })
+	text(item, { Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -24, 0, lines * 18), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextScaled = false, TextSize = 15, Text = body, TextColor3 = rgb(95, 100, 125) })
 end
 
 local function clock(seconds)
@@ -492,7 +519,7 @@ local PANELS = {
 		local need = Journey.hunts(data.stage)
 		panelTitle.Text = `{(Journey.realm(realm))} · Stage {data.stage}`
 		local power, advised = Journey.power(data, Config), Journey.advised(data.stage)
-		row(`Power {Journey.short(power)}  ·  Level {data.level}`, `Stage {data.stage} advises {Journey.short(advised)}` .. (power < advised and ". Train or hunt more!" or ". You're ready!"), power / advised, nil, power < advised and rgb(255, 226, 214) or rgb(218, 244, 212))
+		row(`Power {Journey.short(power)}  ·  Level {data.level}`, `This stage needs {Journey.short(advised)} power` .. (power < advised and ". Train or hunt more!" or ". You're ready!"), power / advised, nil, power < advised and rgb(255, 226, 214) or rgb(218, 244, 212))
 		row(data.hunts < need and `Hunt in {Zones.List[zone].title}` or `Defeat {info.boss}`, data.hunts < need and `{data.hunts} of {need} wild beasts, then {info.boss}` or "It waits in the burning circle", data.hunts / need, "Show me", nil, function()
 			Hud.open(nil)
 			Hud.onGuide()
@@ -506,19 +533,22 @@ local PANELS = {
 		row(`Rook's daily bounty: defeat {Journey.BOUNTY}`, have >= Journey.BOUNTY and "Done! A new one tomorrow" or `{have}/{Journey.BOUNTY}   reward a boss egg`, have / Journey.BOUNTY, nil, rgb(226, 232, 250))
 		local luck = math.min(1 + 0.25 * (realm - 1), 5)
 		row(`Luck x{luck} for Legendary and up`, `An Epic or better is certain within {math.max(Journey.PITY - data.dry, 0) + 1} eggs`)
-		row("Special forms", "Golden 1 in 100 (x2) · Void 1 in 1,000 (x4) · Prismatic 1 in 10,000 (x10)")
+		reading("Special forms", "Golden 1 in 100 (x2) · Void 1 in 1,000 (x4) · Prismatic 1 in 10,000 (x10)")
+		row("Daily gifts", Hud.dailyReady() and "Today's gift is waiting" or "Come back tomorrow for the next", nil, "Open", nil, function()
+			Hud.open("daily")
+		end)
 	end,
 	train = function(data)
 		panelTitle.Text = "Fen, the Trainer"
-		row(`Power {Journey.short(Journey.power(data, Config))}`, `Your next stage advises {Journey.short(Journey.advised(data.stage))}`)
+		row(`Power {Journey.short(Journey.power(data, Config))}`, `Your stage needs {Journey.short(Journey.advised(data.stage))}`)
 		trainRow(data)
 	end,
 	hero = function(data)
 		local points = Combat.points(data)
 		panelTitle.Text = `Level {data.level} hero`
-		row(`❤ {Combat.health(data)}   ⚔ {Journey.short(Journey.power(data, Config))}`, points > 0 and `{points} talent points to spend` or "Every level gives one talent point", nil, next(data.talents) and "Reset" or nil, points > 0 and rgb(255, 238, 180) or rgb(218, 244, 212), next(data.talents) and function()
+		row(`❤ {Combat.health(data)}   ⚔ {Journey.short(Journey.power(data, Config))}`, points > 0 and `{points} free upgrades to pick` or "Every level gives one free upgrade", nil, next(data.talents) and "Reset" or nil, points > 0 and rgb(255, 238, 180) or rgb(218, 244, 212), next(data.talents) and function()
 			Hud.onSkill("forget")
-		end or nil)
+		end or nil, true)
 		local move = Combat.Moves[data.equipped]
 		local element = Combat.Elements[move.element]
 		local index = table.find(Combat.Ring, move.element)
@@ -526,9 +556,9 @@ local PANELS = {
 		row(`{element.icon} {move.name}  rank {Combat.rank(data.level)}`, `{move.text}. Strong against {Combat.Elements[beats].icon}, weak against {Combat.Elements[loses].icon}`, nil, nil, element.color:Lerp(PAPER, 0.65))
 		for _, id in Combat.TalentOrder do
 			local info, have = Combat.Talents[id], data.talents[id] or 0
-			row(`{info.icon} {info.title} {have}`, info.text .. " each", nil, have >= info.most and "Full" or "+1", nil, points > 0 and have < info.most and function()
+			row(`{info.icon} {info.title} {have}`, info.text .. " each", nil, have >= info.most and "Full" or points >= 5 and "+5" or "+1", nil, points > 0 and have < info.most and function()
 				play("ready")
-				Hud.onSkill("learn", id)
+				Hud.onSkill("learn", points >= 5 and id .. "5" or id)
 			end or nil)
 		end
 		for _, id in Combat.GearOrder do
@@ -551,12 +581,14 @@ local PANELS = {
 				table.insert(odds, `{Combat.Tiers[tier]} {percent}%`)
 			end
 		end
-		row("Boss gear odds", table.concat(odds, " · "))
+		reading("Boss gear odds", table.concat(odds, " · "))
 	end,
 	shop = function(data)
 		panelTitle.Text = "Mira, the Trader"
+		local base = Rules.base(data, Config)
+		local eggs = {}
 		for _, item in Journey.Shop do
-			local price = Journey.price(data.stage, item)
+			local price = Journey.price(data.stage, item, base)
 			local boost = item.kind and Journey.Boosts[item.kind]
 			local left = item.kind and data.boosts[item.kind]
 			local odds, weights, sum = {}, item.egg and Journey.odds(data, item.egg, Config) or {}, 0
@@ -564,18 +596,33 @@ local PANELS = {
 				sum += weight
 			end
 			for name, weight in weights do -- this player's real chances, luck included
-				if Config.Tiers[Config.Creatures[name].tier].order >= 5 then
-					table.insert(odds, string.format("%s %.3g%%", name, weight / sum * 100))
-				end
+				table.insert(odds, { weight, string.format("%s %.3g%%", name, weight / sum * 100) })
 			end
-			table.sort(odds)
-			row(boost and `{boost.icon} {boost.title}` or `🥚 {item.title}`, boost and `{item.minutes} minutes` .. (left and `, {left // 60 + 1} left now` or "") or `{item.note}. {table.concat(odds, ", ")}`, nil, `💰 {Journey.short(price)}`, nil, data.coins >= price and function()
+			table.sort(odds, function(a, b)
+				return a[1] > b[1] or (a[1] == b[1] and a[2] < b[2])
+			end)
+			for i, entry in odds do
+				odds[i] = entry[2]
+			end
+			if item.egg then
+				table.insert(eggs, { `{item.title}: your chances`, table.concat(odds, " · ") })
+			end
+			row(boost and `{boost.icon} {boost.title}` or `🥚 {item.title}`, boost and `{item.minutes} minutes` .. (left and `, {left // 60 + 1} left now` or "") or `{item.note}. Chances are listed below`, nil, `💰 {Journey.short(price)}`, nil, data.coins >= price and function()
 				Hud.onShop(item.id)
-			end or nil)
+			end or nil, true)
+		end
+		for _, egg in eggs do
+			reading(egg[1], egg[2])
 		end
 	end,
 	daily = function(data)
 		panelTitle.Text = "Daily gifts"
+		local away = player:GetAttribute("AwayCoins")
+		if away then
+			panelTitle.Text = "Welcome back!"
+			local gone = math.min(player:GetAttribute("AwayTime"), Journey.AWAY_MOST) // 60
+			row(`Your beasts earned 💰{Journey.short(away)}`, `while you were away ({gone >= 60 and `{gone // 60} h {gone % 60} min` or `{gone} min`}, up to 4 h)`, nil, nil, rgb(218, 244, 212))
+		end
 		local taken = data.dailyDay >= today()
 		local nextGift = data.gifts % 7 + 1
 		for day, gift in Journey.Daily do
@@ -603,6 +650,9 @@ local function fill()
 end
 
 function Hud.open(name)
+	if shown == "daily" and name ~= "daily" then
+		player:SetAttribute("AwayCoins", nil) -- seen once is enough
+	end
 	shown = name
 	panel.Visible = name ~= nil
 	if name then
@@ -660,7 +710,7 @@ task.spawn(function()
 				end
 			end
 			local ends = ReplicatedStorage:GetAttribute("EventEnds")
-			if ReplicatedStorage:GetAttribute("Event") and ends then
+			if ReplicatedStorage:GetAttribute("Event") and ends and latest.stage >= 2 then
 				table.insert(line, `{ReplicatedStorage:GetAttribute("EventTitle")} {clock(math.max(ends - workspace:GetServerTimeNow(), 0))}`)
 			end
 			status.Text = table.concat(line, "  ")

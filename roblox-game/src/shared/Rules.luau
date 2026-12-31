@@ -36,7 +36,7 @@ function Rules.newData(config)
 	return {
 		coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0,
 		level = 1, xp = 0, train = 0, stage = 1, hunts = 0, dry = 0, forms = {}, quests = {},
-		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {},
+		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0,
 	}
 end
 
@@ -44,12 +44,17 @@ function Rules.addCreature(data, name)
 	data.creatures[name] = (data.creatures[name] or 0) + 1
 end
 
-function Rules.income(data, config)
+-- what the home earns a second, without boosts and talents
+function Rules.base(data, config)
 	local total = 0
 	for name, level in data.creatures do
-		total += config.Creatures[name].income * level * config.Forms[data.forms[name] or 1].multiplier
+		total += config.Creatures[name].income * Journey.copies(level) * config.Forms[data.forms[name] or 1].multiplier
 	end
-	return total * Rules.house(data.house, config).multiplier * Journey.realmIncome(data.stage) * Journey.boost(data, "coins")
+	return total * Rules.house(data.house, config).multiplier * Journey.realmIncome(data.stage)
+end
+
+function Rules.income(data, config)
+	return Rules.base(data, config) * Journey.boost(data, "coins") * Combat.fortune(data)
 end
 
 -- coins from work: they count for the ranking even after being spent
@@ -147,6 +152,7 @@ function Rules.sanitize(saved, config)
 			end
 		end
 	end
+	data.seen = whole(saved.seen, 0, 1e11, 0)
 	data.dailyDay = whole(saved.dailyDay, 0, 1e6, 0)
 	data.gifts = whole(saved.gifts, 0, 1e6, 0)
 	data.bountyDay = whole(saved.bountyDay, 0, 1e6, 0)
@@ -206,8 +212,8 @@ function Rules.canSteal(victim, thief, now, victimZ, thiefZ, config, border)
 		and now >= (victim.immuneUntil or 0)
 		and victimZ < border
 		and thiefZ < border
-		and victim.data.step >= 3 -- players still in the tutorial are left alone
-		and thief.data.step >= 3
+		and victim.data.stage >= 3 -- newcomers are left alone, and can't steal either
+		and thief.data.stage >= 3
 		and now >= ((victim.robbedBy or {})[thief] or 0)
 end
 

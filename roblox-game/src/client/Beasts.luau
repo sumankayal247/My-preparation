@@ -199,6 +199,11 @@ local function stepCompanions(dt, eye, guardian)
 		if not pet then
 			local rig = Beasts.new(name, Config.Creatures[name].scale, nil, form)
 			Build.aura(rig.model, name)
+			if other ~= Players.LocalPlayer then -- others see what you have, in the color of its tier
+				local info = Config.Creatures[name]
+				Build.label(rig.model.PrimaryPart, `{Config.Forms[form or 1].name} {name}`, 2 + 3 * info.scale, Config.Tiers[info.tier].color)
+				rig.model.PrimaryPart.Label.Size = UDim2.new(5, 30, 0.9, 6)
+			end
 			local at = root.Position
 			pet = { rig = rig, form = form, at = Vector3.new(at.X, 0, at.Z), y = at.Y - 3, floor = at.Y - 3, yaw = 0, speed = 0, act = other:GetAttribute("Act") }
 			companions[other] = pet

@@ -52,7 +52,7 @@ Paraphrased user requirements:
 
 Session rules:
 - Work only on branch `claude/festive-planck-a9ntxu` of `sumankayal247/my-preparation`; commit and push there. No pull request unless asked.
-- Never ask for keys in chat. No subagents unless asked.
+- Never ask for keys in chat. No subagents unless asked (asked once, for the money plan and the age-group playtests; both done).
 
 ## 5. Corrections log
 | # | Claude did | The user wanted |
@@ -84,11 +84,15 @@ Session rules:
 
 ## 8. Data & facts (exact)
 - Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
-- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 14, sent as Published.
+- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 23, sent as Published (players still can't join: the game is private).
 - API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
 
-- Beasts, tiers, egg odds, special forms: `Config.luau` is the truth (12 beasts; commons are small and cute, each tier up is bigger and fiercer; good ones are very rare on purpose).
-- Endless journey (`Journey.luau`): 8 areas = 1 realm, one boss each; then the next realm, forever. Advised power 10 × 1.155^(stage−1) × (1+(stage−1)/8)^3. Simulated pace: realm 1 about 20 minutes, stage 100 about 10 hours.
+- Beasts, tiers, egg odds, special forms: `Config.luau` is the truth (12 beasts; commons are small and cute, each tier up is fiercer; good ones are very rare on purpose). User rule: below Epic always smaller than the player; Epic and up may differ, never huge. Real heights 1.8 to 4.0 studs below Epic, 4.1 to 8.1 above; checked by `tests/cloud/models.luau`.
+- Endless journey (`Journey.luau`): 8 areas = 1 realm, one boss each; then the next realm, forever. Advised power: `Journey.advised`. Simulated non-stop pace (`tools/pace.luau`): realm 1 about 14 minutes, stage 100 about 4.5 to 5 hours. Being too strong helps at most ×2 (`MOST_EDGE`).
+- Combat (`Combat.luau` is the truth): 5 elements in a ring, 12 special moves, dodge, combos, boss guard breaks, talents (1 point a level), gear Fang/Shell/Charm in 8 tiers with a forge.
+- Economy: shop prices rise with home income so eggs cannot pay for themselves; copies past 10 count less; wins pay at least 3 s of home income; half income while away, up to 4 h; boss egg every 4th stage, cave egg otherwise.
+- Newcomers: no knock-outs below level 3 in stage 1; no egg stealing before stage 3.
+- Money plan (not built): sell looks, not strength. Quick Powers pass 149, Welcome Pack 79, 3 plot themes 149 each, beast outfits 129, private servers 100 a month. Never sell coins, eggs, luck or damage for Robux.
 - Special forms: Golden 1% ×2, Void 0.1% ×4, Prismatic 0.01% ×10. Epic or better is certain after 40 eggs without one.
 - Events every 150 s, 75 s long: Coin Rain, Blood Moon, Titan Invasion, Lucky Eggs. Day of 14 minutes; at night foes hit harder and pay ×1.5.
 - Townsfolk: Mira (shop), Rook (quests, daily bounty), Fen (training). Daily gifts: 7-day cycle of ×2 coins / XP / damage for 30 or 60 minutes and eggs.
@@ -108,14 +112,16 @@ Session rules:
 | Item | Status | Version / location | Notes |
 |---|---|---|---|
 | Game code | Working, private | `roblox-game/src/` | Not played by a real person |
-| Beasts, Guardian, eggs, dead trees, spires | Done | `roblox-game/tools/beasts.py`, packed in `src/shared/Meshes.rbxm` (53 models) | Jointed pieces moved by `Motion.luau`: walk, run, jump, attack, idle |
+| Beasts, Guardian, eggs, dead trees, spires | Done | `roblox-game/tools/beasts.py`, packed in `src/shared/Meshes.rbxm` (54 models) | Jointed pieces moved by `Motion.luau`: walk, run, jump, attack, idle |
 | Tiers | Done for beasts and eggs | `Config.Tiers`, order 1–8 | Mythical and up is announced to the server |
 | Equipped beast follows its player; auras from Rare up; darker air deeper in the wild | Done | `src/client/Effects.luau`, `Build.aura` | Never seen in the real game |
 | Sounds and music | Uploaded | IDs in `src/shared/Config.luau` | Checked by numbers, never listened to |
 | Zones, sky, weather, podium, live ranking, fights, bosses, quests, shop, daily gifts, events | Done | `src/` | Never seen in the real game |
-| Live tests | Pass on version 14 | `tests/cloud/` | Server 38, journey 38; client 0 errors; models placed correctly |
+| Live tests | Pass on version 22 | `tests/cloud/` | Server 38, journey 50; client 0 errors; models placed correctly |
 | Phone performance | Not measured | | |
-| Weapons | Not started | | Not designed |
+| Weapons | Gear tiers done (Fang, Shell, Charm) | `Combat.luau` | No weapons a player holds yet |
+| Painted textures, 12 special-move effects, battle sounds and music | Done | `tools/paint.py`, `src/client/Moves.luau`, `tools/make_battle_sounds.py` | Seen in offline previews only; sounds never listened to |
+| Playtests by six age-group agents | Done on version 19; main findings fixed | `tests/cloud/play.luau` | Simulated, not real people |
 | Cooldown pass, avatar item shop | Not started | | |
 | Design notes and abuse protections | Current | `docs/superpowers/specs/2026-12-31-critter-clash-design.md` | |
 
@@ -126,8 +132,8 @@ How to work:
 - Known traps: Roblox turns imported models half a turn, and `pack_meshes.py` undoes it. Pieces named Glow, Roof and Trim are coloured by the game. The houses look white in previews only.
 
 ## 11. Next steps
-1. **Next action:** get the user's playtest feedback on version 14 (Studio → File → Open from Roblox → My Game → Play) and fix what they find.
-2. Design weapons with the user, then build them with the 8 tiers.
+1. **Next action:** get the user's playtest feedback on version 23 (Studio → File → Open from Roblox → My Game → Play) and fix what they find.
+2. Build the cosmetic shop (save field, pass checks on join, live prices). Then: friend duels, build choices at levels 10 and 20, carrying boss eggs home.
 3. Cooldown pass: user creates it on Roblox, then set `CooldownPassId`.
 4. Shop with avatar items.
 5. Before opening to players: user sets max players to 12, renames the game, and completes the content questionnaire and audience settings.

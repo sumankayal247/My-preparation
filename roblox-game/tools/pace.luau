@@ -18,7 +18,7 @@ local function run(seed)
 	local function pay(stage, worth)
 		local more = plain and 1 or Combat.coins(d)
 		local xpMore = plain and 1 or Combat.gearBonus(d, "charm")
-		Rules.gain(d, Journey.coins(stage) * worth * more)
+		Rules.gain(d, Journey.prize(stage, Rules.base(d, Config)) * worth * more)
 		Journey.addXp(d, Journey.xp(stage) * worth * xpMore)
 	end
 	local function pass(seconds)
@@ -61,7 +61,7 @@ local function run(seed)
 			Combat.found(d, Combat.GearOrder[math.random(3)], Combat.rollTier(math.random(), Combat.GearOdds[kind]))
 		end
 	end
-	local marks = { [3] = 1, [9] = 1, [17] = 1, [33] = 1, [57] = 1, [100] = 1 }
+	local marks = { [2] = 1, [3] = 1, [5] = 1, [9] = 1, [13] = 1, [17] = 1, [25] = 1, [33] = 1, [45] = 1, [57] = 1, [75] = 1, [100] = 1 }
 	while d.stage < 100 and t < 400 * 3600 do
 		local _, zone = Journey.place(d.stage)
 		local stage = d.stage
@@ -72,9 +72,12 @@ local function run(seed)
 			pass(bossTime + 12)
 			pay(stage, 35)
 			drop("boss", Combat.GearChance.boss)
+			local egg = Rules.hatch(Journey.odds(d, Journey.bossEgg(stage), Config), math.random())
+			Journey.hatched(d, egg, Journey.form(math.random(), 1, Config), Config)
+			if Journey.beastPower(d, egg, Config) > Journey.beastPower(d, d.equipped, Config) then d.equipped = egg end
 			Journey.conquer(d, zone)
 			if marks[d.stage] then
-				table.insert(lines, string.format("stage %d %.1f min (lv %d, edge %.2f)", d.stage, t / 60, d.level, Journey.edge(Journey.power(d, Config), d.stage)))
+				table.insert(lines, string.format("stage %d %.1f min (lv %d, has x%.2f of the advised power)", d.stage, t / 60, d.level, Journey.power(d, Config) / Journey.advised(d.stage)))
 			end
 		else
 			pass(Journey.HITS / edge / dps() + TRAVEL)

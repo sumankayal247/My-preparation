@@ -36,8 +36,13 @@ for name, info in Config.Creatures do
 	for _, p in m:GetChildren() do feet = math.min(feet, p.Position.Y - p.Size.Y / 2) end
 	local ok = m.PrimaryPart and (m:FindFirstChild("Head_Glow") or name == "Nibbin" or name == "Mothkin") and math.abs(feet) < 0.6
 	for _, b in require(shared_.Rigs)[name].bones do if not m:FindFirstChild(b[1]) and not m:FindFirstChild(b[1] .. "_Glow") then ok = false print("missing bone", b[1]) end end
+	-- the owner's rule: below Epic always smaller than a player (about 5 studs tall), above it never huge
+	local tier = Config.Tiers[info.tier].order
+	local most = tier < Config.Tiers.Epic.order and 4.9 or 9
+	local tall = size.Y * info.scale -- built here at full size
+	if tall > most then ok = false print("too tall", name, info.tier, tall) end
 	if not ok then bad += 1 end
-	print(ok and "ok  " or "BAD ", name, "size", size, "feet", feet)
+	print(ok and "ok  " or "BAD ", name, "tall in game", tall, "size", size, "feet", feet)
 	Build.aura(m, name)
 	m:Destroy()
 end

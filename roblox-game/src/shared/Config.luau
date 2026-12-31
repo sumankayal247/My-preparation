@@ -42,7 +42,7 @@ return {
 		Demigod = { attack = 120, order = 7, color = rgb(60, 245, 225) },
 		God = { attack = 220, order = 8, color = rgb(255, 245, 170) },
 	},
-	AnnounceTier = 6, -- hatching this tier or better is told to the whole server
+	AnnounceTier = 5, -- hatching this tier or better is told to the whole server
 	-- below Epic a pet is always smaller than its player; a wild one is never tiny
 	WildSize = 0.85,
 	-- small and friendly at the bottom, bigger and more frightening every tier up

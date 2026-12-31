@@ -35,12 +35,14 @@ local REALMS = {
 	{ "Void Realm", rgb(226, 206, 255) },
 }
 
--- balanced with tools/pace.luau: played without a break, the first realm takes about 15 minutes and stage 100 five to six hours
-local GROWTH = 1.16 -- how much tougher each stage is, on top of a slow curve
+-- balanced with tools/pace.luau: played without a break, the first realm takes about 14 minutes and stage 100 four and a half to five hours
+local EASE = { 1, 0.56, 0.66, 0.78 } -- a gentle start
+local GROWTH = 1.077 -- how much tougher each stage is, on top of a slow curve
 local COINS = 1.21 -- how much more it pays
 local XP = 1.16
 Journey.HITS = 5 -- to beat a wild beast with exactly the advised power
-Journey.BOSS_HITS = 55
+Journey.BOSS_HITS = 70
+Journey.MOST_EDGE = 2 -- being far too strong only helps this much, so every fight stays a fight
 
 function Journey.place(stage)
 	return (stage - 1) // 8 + 1, Journey.Order[(stage - 1) % 8 + 1]
@@ -58,13 +60,18 @@ function Journey.stageIn(stage, zone)
 end
 
 function Journey.advised(stage)
-	return 10 * GROWTH ^ (stage - 1) * (1 + (stage - 1) / 8) ^ 3.9
+	return 10 * GROWTH ^ (stage - 1) * (1 + (stage - 1) / 4.93) ^ 5.54 * (EASE[stage] or 0.88)
+end
+
+-- copies of a beast: ten count in full, later ones less and less
+function Journey.copies(n)
+	return n <= 10 and n or 10 + math.sqrt(n - 10)
 end
 
 function Journey.beastPower(data, name, config)
 	local info = config.Creatures[name]
 	local form = config.Forms[data.forms[name] or 1]
-	return config.Tiers[info.tier].attack * (1 + 0.1 * (data.creatures[name] - 1)) * form.multiplier
+	return config.Tiers[info.tier].attack * (1 + 0.1 * (Journey.copies(data.creatures[name]) - 1)) * form.multiplier
 end
 
 function Journey.power(data, config)
@@ -73,7 +80,7 @@ end
 
 -- compared with the advised power; kept in bounds so no fight is instant or hopeless
 function Journey.edge(power, stage)
-	return math.clamp(power / Journey.advised(stage), 0.05, 5)
+	return math.clamp(power / Journey.advised(stage), 0.05, Journey.MOST_EDGE)
 end
 
 function Journey.coins(stage)
@@ -129,6 +136,22 @@ function Journey.hunted(data, zone)
 		return true
 	end
 	return false
+end
+
+-- a win is worth at least this many seconds of the home's work, so fighting always pays
+function Journey.prize(stage, income)
+	return math.max(Journey.coins(stage), math.ceil(income * 3))
+end
+
+-- the egg a beaten boss leaves: a boss egg every fourth stage, a cave egg otherwise
+function Journey.bossEgg(stage)
+	return stage % 4 == 0 and "Boss" or "Cave"
+end
+
+-- the home keeps working at half speed while its owner is away, for up to four hours
+Journey.AWAY_MOST = 4 * 3600
+function Journey.away(seconds, income)
+	return seconds < 60 and 0 or math.floor(math.min(seconds, Journey.AWAY_MOST) * income * 0.5)
 end
 
 -- returns true when beating this boss moved the player on
@@ -199,24 +222,25 @@ function Journey.claimDaily(data, today)
 	return gift
 end
 
--- what the trader sells; prices follow the buyer's stage, so they always mean something
+-- what the trader sells; prices follow the buyer's stage, or what their home earns in `income`
+-- seconds when that is more, so buying eggs can never pay for itself at once
 Journey.Shop = {
-	{ id = "xp30", kind = "xp", minutes = 30, price = 70 },
-	{ id = "power30", kind = "power", minutes = 30, price = 70 },
-	{ id = "coins30", kind = "coins", minutes = 30, price = 100 },
-	{ id = "egg", egg = "Cave", price = 150, title = "Cave egg", note = "Hatches at once" },
-	{ id = "bossegg", egg = "Boss", price = 600, title = "Boss egg", note = "Epic or better" },
+	{ id = "xp30", kind = "xp", minutes = 30, price = 70, income = 300 },
+	{ id = "power30", kind = "power", minutes = 30, price = 70, income = 300 },
+	{ id = "coins30", kind = "coins", minutes = 30, price = 100, income = 600 },
+	{ id = "egg", egg = "Cave", price = 150, income = 180, title = "Cave egg", note = "Hatches at once" },
+	{ id = "bossegg", egg = "Boss", price = 600, income = 900, title = "Boss egg", note = "Epic or better" },
 }
 
-function Journey.price(stage, item)
-	return Journey.coins(stage) * item.price
+function Journey.price(stage, item, income)
+	return math.ceil(math.max(Journey.coins(stage) * item.price, income * item.income))
 end
 
 -- returns the item when it was paid for
-function Journey.buy(data, id)
+function Journey.buy(data, id, income)
 	for _, item in Journey.Shop do
 		if item.id == id then
-			local price = Journey.price(data.stage, item)
+			local price = Journey.price(data.stage, item, income)
 			if data.coins < price or (item.kind and (data.boosts[item.kind] or 0) + item.minutes * 60 > MOST_BOOST) then
 				return nil
 			end

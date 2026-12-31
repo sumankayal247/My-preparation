@@ -81,8 +81,8 @@ Combat.TalentOrder = { "might", "vigor", "swift", "fortune" }
 Combat.Talents = {
 	might = { icon = "⚔", title = "Might", text = "+3% damage", most = 4000 },
 	vigor = { icon = "❤", title = "Vigor", text = "+4% health", most = 4000 },
-	swift = { icon = "💨", title = "Swift", text = "special 1.5% sooner", most = 25 },
-	fortune = { icon = "🍀", title = "Fortune", text = "+2% coins", most = 50 },
+	swift = { icon = "💨", title = "Swift", text = "special 4% sooner", most = 10 },
+	fortune = { icon = "🍀", title = "Fortune", text = "+2% coins, at home too", most = 50 },
 }
 
 function Combat.points(data)
@@ -174,10 +174,13 @@ function Combat.health(data)
 	return math.floor(100 * (1 + 0.04 * (data.talents.vigor or 0)) * Combat.gearBonus(data, "shell"))
 end
 function Combat.cooldown(data)
-	return Combat.SPECIAL_COOLDOWN * (1 - 0.015 * (data.talents.swift or 0))
+	return Combat.SPECIAL_COOLDOWN * (1 - 0.04 * (data.talents.swift or 0))
+end
+function Combat.fortune(data)
+	return 1 + 0.02 * (data.talents.fortune or 0)
 end
 function Combat.coins(data)
-	return (1 + 0.02 * (data.talents.fortune or 0)) * Combat.gearBonus(data, "charm")
+	return Combat.fortune(data) * Combat.gearBonus(data, "charm")
 end
 
 return Combat

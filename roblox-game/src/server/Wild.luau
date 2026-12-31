@@ -8,12 +8,14 @@ local Build = require(Shared.Build)
 local Combat = require(Shared.Combat)
 local Config = require(Shared.Config)
 local Journey = require(Shared.Journey)
+local Rules = require(Shared.Rules)
 local World = require(Shared.World)
 local Zones = require(Shared.Zones)
 
 local Wild = { foes = {}, event = nil, chests = {}, coins = {} }
 local FLAT = Vector3.new(1, 0, 1)
 local EGG = { Meadow = "Meadow", Blossom = "Meadow", Marsh = "Meadow", Frost = "Cave", Hollow = "Cave", Canyon = "Cave", Ember = "Tower", Moor = "Tower" }
+local TALL = 9 -- nobody fights from higher above a foe than this, plus its size
 local ctx -- what Main lends us: sessions, rootOf, hidden, tell, fight, reward, quest, hatch, act, sync
 local people = {} -- { player, s, root, humanoid, at } for everyone who can fight this step
 
@@ -111,7 +113,15 @@ local function hurtPlayer(person, foe, amount)
 	ctx.fight(person.player, "hurt", foe.at, s.combo)
 	local edge = Journey.edge(Journey.power(s.data, Config), stageFor(foe, s.data))
 	s.hurtAt = os.clock()
-	person.humanoid:TakeDamage(math.clamp(amount / edge, amount * 0.3, amount * 2.2))
+	local harm = math.clamp(amount / edge, amount * 0.4, amount * 2.2)
+	if s.data.level < 3 and s.data.stage == 1 and person.humanoid.Health - harm < 1 then
+		-- beginners are never knocked out: their beast steps in
+		person.humanoid.Health = 1
+		s.safe = now + 4
+		ctx.tell(person.player, "Your beast saved you! Step back and heal.", "caught")
+		return
+	end
+	person.humanoid:TakeDamage(harm)
 	if person.humanoid.Health <= 0 then
 		ctx.tell(person.player, `{foe.title} knocked you out. Train, or hunt more to level up!`, "caught")
 	end
@@ -140,7 +150,8 @@ local function fell(foe)
 		if event and event.name == "BloodMoon" then
 			worth *= 2
 		end
-		ctx.reward(player, Journey.coins(stage) * worth, Journey.xp(stage) * worth, foe.at)
+		local base = Rules.base(s.data, Config)
+		ctx.reward(player, Journey.prize(stage, base) * worth, Journey.xp(stage) * worth, foe.at)
 		local strong = foe.boss or foe.alpha
 		if math.random() < Combat.GearChance[foe.invader and "titan" or foe.boss and "boss" or foe.alpha and "alpha" or "wild"] then
 			ctx.gear(player, stage, Combat.GearOdds[strong and "boss" or "wild"])
@@ -160,7 +171,7 @@ local function fell(foe)
 				ctx.fight(player, "stage", foe.title, s.data.stage)
 			end
 			if won or math.random() < 0.12 then
-				ctx.hatch(player, "Boss")
+				ctx.hatch(player, won and Journey.bossEgg(stage) or "Boss")
 			end
 		else
 			ctx.quest(player, "hunt")
@@ -242,10 +253,10 @@ local function land(person, foe, bites, kind, now)
 	end
 end
 
-local function nearestFoe(position, reach)
+local function nearestFoe(position, reach, height)
 	local best, nearest
 	for _, foe in Wild.foes do
-		if not foe.dead then
+		if not foe.dead and height < foe.at.Y + TALL + foe.scale * 2 then
 			local distance = (foe.at * FLAT - position).Magnitude - foe.scale * 1.6
 			if distance < reach and (not nearest or distance < nearest) then
 				best, nearest = foe, distance
@@ -261,7 +272,7 @@ local function bite(person, now)
 	if now < (s.nextBite or 0) then
 		return
 	end
-	local best = nearestFoe(person.at, Config.BiteRange)
+	local best = nearestFoe(person.at, Config.BiteRange, person.root.Position.Y)
 	if not best then
 		return
 	end
@@ -281,11 +292,11 @@ end
 -- the player's own button: their beast's special move at the nearest foe
 function Wild.special(player)
 	local person, now = personOf(player), os.clock()
-	if not person or person.s.data.step < 3 or person.s.carrying or person.root.Position.Y > 24 or now < (person.s.specialReady or 0) then
+	if not person or person.s.data.step < 3 or person.s.carrying or now < (person.s.specialReady or 0) then
 		return
 	end
 	local s = person.s
-	local target = nearestFoe(person.at, Combat.SPECIAL_REACH)
+	local target = nearestFoe(person.at, Combat.SPECIAL_REACH, person.root.Position.Y)
 	if not target then
 		return
 	end

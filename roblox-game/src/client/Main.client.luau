@@ -54,11 +54,36 @@ local function showGuide(new)
 	end
 	local finished = step == 3 and new == 4
 	step = new
-	Hud.guide(GUIDE[new] or (finished and "Now hunt the cursed beasts! Your goal is at the top left") or nil)
+	Hud.guide(GUIDE[new] or (finished and "Now hunt wild beasts! Your goal is at the top left") or nil)
 	if finished then
 		task.delay(7, function()
-			Hud.guide(nil)
+			if step == 4 then
+				Hud.guide(nil)
+			end
 		end)
+	end
+end
+
+-- two more lessons, each given at the moment it's needed and gone once done
+local lessons = { special = "Tap 💥 for your beast's SPECIAL move!", dodge = "Red circle! Tap 💨 to DODGE away" }
+local lesson
+local function teach(name)
+	if data and data.stage <= 2 and data.level < 12 and step == 4 and lessons[name] and not lesson then
+		lesson = name
+		Hud.guide(lessons[name])
+		task.delay(12, function()
+			if lesson == name then
+				lesson = nil
+				Hud.guide(nil)
+			end
+		end)
+	end
+end
+local function learned(name)
+	lessons[name] = nil
+	if lesson == name then
+		lesson = nil
+		Hud.guide(nil)
 	end
 end
 
@@ -192,7 +217,8 @@ end, false, Enum.KeyCode.Q, Enum.KeyCode.ButtonX)
 local Fights = require(script.Parent.Fights)
 local Moves = require(script.Parent.Moves)
 local function useSpecial()
-	if Fights.near then
+	if Fights.near and Hud.canSpecial() then
+		learned("special")
 		Skill:FireServer("special")
 	end
 end
@@ -204,6 +230,7 @@ local function useDodge()
 		return
 	end
 	Hud.dodged()
+	learned("dodge")
 	Skill:FireServer("dodge")
 	play("dodge")
 	local way = humanoid.MoveDirection
@@ -241,6 +268,9 @@ RunService.Heartbeat:Connect(function()
 	Hud.showPower(running and activeName or info.power, info.color, activeUntil - now, Config.PowerDuration, readyAt - now, coolTotal)
 
 	Hud.fighting(Fights.near and data.step >= 3, data.equipped)
+	if Fights.near and Hud.canSpecial() then
+		teach("special")
+	end
 
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -275,8 +305,13 @@ task.spawn(function()
 		task.wait(0.1)
 	end
 	Scene.opening()
-	if data and data.step >= 4 and Hud.dailyReady() then
+	if data and data.step >= 4 and (Hud.dailyReady() or player:GetAttribute("AwayCoins")) then
 		Hud.open("daily")
 	end
 end)
-remote("Fight").OnClientEvent:Connect(Fights.on)
+remote("Fight").OnClientEvent:Connect(function(kind, ...)
+	if kind == "danger" or kind == "line" then
+		teach("dodge")
+	end
+	Fights.on(kind, ...)
+end)

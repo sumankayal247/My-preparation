@@ -120,7 +120,7 @@ local function quest(player, kind)
 		local coins, xp = Journey.questReward(s.data.stage, kind)
 		local root = rootOf(player)
 		reward(player, coins, xp, root and root.Position or Vector3.zero)
-		Notice:FireClient(player, `Quest done: {Journey.questText(done)}`, "upgrade")
+		Notice:FireClient(player, `Quest done! +{Journey.short(coins)} coins, +{Journey.short(xp)} XP`, "upgrade")
 	end
 end
 
@@ -334,7 +334,7 @@ end
 
 -- drops anything beyond ten requests a second from one player
 local function allowed(player, stamp)
-	stamp = stamp or "lastRequest"
+	stamp = "last_" .. (stamp or "request") -- its own name, or "special" would overwrite the strong bite
 	local s = sessions[player]
 	if not s or not s.ready then
 		return nil
@@ -401,7 +401,14 @@ local SKILLS = {
 	special = Wild.special,
 	dodge = Wild.dodge,
 	learn = function(player, s, id)
-		if type(id) == "string" and Combat.learn(s.data, id) then
+		-- "might5" spends up to five points at once
+		local many = type(id) == "string" and id:sub(-1) == "5"
+		id = many and id:sub(1, -2) or id
+		local learned = false
+		for _ = 1, many and 5 or 1 do
+			learned = type(id) == "string" and Combat.learn(s.data, id) or learned
+		end
+		if learned then
 			refresh(player)
 			sync(player)
 		end
@@ -451,7 +458,7 @@ Shop.OnServerEvent:Connect(function(player, action)
 	if not root or (root.Position - World.Npcs.shop.position).Magnitude > 30 then
 		return
 	end
-	local item = Journey.buy(s.data, action)
+	local item = Journey.buy(s.data, action, Rules.base(s.data, Config))
 	if not item then
 		Notice:FireClient(player, "You can't buy that right now.")
 		return
@@ -539,6 +546,16 @@ local function join(player)
 		return
 	end
 	Journey.fillQuests(s.data, whole)
+	if s.loaded and s.data.seen > 0 then
+		local gone = os.time() - s.data.seen
+		local earned = Journey.away(gone, Rules.base(s.data, Config))
+		if earned > 0 then
+			Rules.gain(s.data, earned)
+			player:SetAttribute("AwayCoins", earned)
+			player:SetAttribute("AwayTime", gone)
+		end
+	end
+	s.data.seen = os.time()
 	s.ready = true
 
 	local stats = Instance.new("Folder")

@@ -99,7 +99,7 @@ local function showPlace(place, i, entry)
 			local info = Config.Creatures[entry.beast]
 			local marker = Build.part(workspace, Vector3.one, place.cf, info.color, { transparency = 1, solid = false, shadow = false, name = "Winner" })
 			marker:SetAttribute("Beast", entry.beast)
-			marker:SetAttribute("Grow", 1.15)
+			marker:SetAttribute("Grow", 1)
 			marker:SetAttribute("Form", entry.form)
 			place.label = Build.label(marker, "", 4 + 5.2 * info.scale ^ 2, MEDALS[i])
 			place.label.Parent.Size = UDim2.new(11, 40, 2.4, 10)

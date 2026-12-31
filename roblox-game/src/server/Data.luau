@@ -49,6 +49,7 @@ function Data.save(player, data, release)
 				return nil -- another server owns this player now
 			end
 			local copy = table.clone(data)
+			copy.seen = os.time()
 			copy.lock = if release then nil else { server = SERVER, time = os.time() }
 			return copy
 		end)

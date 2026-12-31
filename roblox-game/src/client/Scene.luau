@@ -304,7 +304,7 @@ function Scene.opening()
 	end)
 	Scene.filming = true
 	camera.CameraType = Enum.CameraType.Scriptable
-	local started, length = os.clock(), 8
+	local started, length = os.clock(), (player:GetAttribute("Level") or 1) > 1 and 4 or 8 -- shorter for those who know it
 	while os.clock() - started < length and not skipped do
 		local t = (os.clock() - started) / length
 		t = t * t * (3 - 2 * t)

@@ -57,6 +57,9 @@ check("a special lands", wait(2, function() -- on whichever foe wandered nearest
 	return false
 end))
 check("nature poisons", prey.dead or prey.marker:GetAttribute("Status") == "poison")
+sa.special = nil
+for _ = 1, 4 do task.wait(0.15) remotes.Skill.OnServerEvent:Fire(a, "special") end
+check("mashing the special doesn't strengthen bites", sa.special == nil)
 local ready = sa.specialReady
 task.wait(0.2)
 remotes.Skill.OnServerEvent:Fire(a, "special")
@@ -91,6 +94,7 @@ check("boss marks the ground before striking", wait(8, function()
 end))
 for _ = 1, 8 do if sa.dodgeReady == nil or os.clock() > sa.dodgeReady then remotes.Skill.OnServerEvent:Fire(a, "dodge") end task.wait(0.2) end
 check("dodging gives a moment of safety", sa.dodgeReady ~= nil)
+boss.health, sa.safe = 0.3, os.clock() + 90 -- most of the fight is skipped, and this bot never steps aside
 check("boss falls", wait(25, function() return boss.dead end), boss.health)
 check("no new stage without the hunts", sa.data.stage == 1, sa.data.stage)
 warp(a, game_.plots[sa.plot].center + up)
@@ -98,6 +102,14 @@ boss.dead -= 100
 task.wait(0.4)
 check("boss returns", not boss.dead and boss.health == 1)
 sa.data.hunts = Journey.hunts(1)
+boss.health = 0.4
+warp(a, boss.at + Vector3.new(0, 18, 0))
+sa.nextBite, sa.specialReady = 0, 0
+task.wait(1)
+remotes.Skill.OnServerEvent:Fire(a, "special")
+task.wait(0.8)
+check("nobody fights from the sky", boss.health == 1 or boss.health == 0.4, boss.health)
+boss.health = 0.4
 warp(a, boss.at + up)
 warp(b, boss.at + up + Vector3.new(4, 0, 0))
 check("boss falls again", wait(25, function() return boss.dead end), boss.health)
@@ -110,8 +122,17 @@ warp(b, game_.plots[sb.plot].center + up)
 sa.data.stage, sa.data.hunts, sa.data.train = 8, 99, 200
 local last = foeIn("Moor", true)
 warp(a, last.at + up)
+last.health = 0.3
 check("last boss of the realm falls", wait(25, function() return last.dead end), last.health)
 check("the next realm begins", sa.data.stage == 9 and Journey.place(sa.data.stage) == 2, sa.data.stage)
+
+-- a beginner is saved at the last moment
+sb.data.stage, sb.data.level, sb.data.train = 1, 1, 0
+local first = foeIn("Meadow", false)
+b.Character.Humanoid.Health = 3
+sb.safe = 0
+warp(b, first.at + up)
+check("beginners are never knocked out", wait(9, function() return b.Character.Humanoid.Health == 1 end) and wait(1, function() return sb.safe > os.clock() end), b.Character.Humanoid.Health)
 
 -- dodging, knock-outs and invisibility
 sb.data.stage, sb.data.train = 60, 0
@@ -165,6 +186,10 @@ local left = sa.data.boosts.xp
 task.wait(2.2)
 check("boosts run down", sa.data.boosts.xp < left)
 
+-- away from home
+fakePlayers.PlayerRemoving:Fire(b)
+task.wait(1)
+check("the save remembers when", sb.data.seen > 0)
 -- events
 for i, info in Wild.Events do
 	Wild.begin(i)
@@ -180,6 +205,7 @@ for i, info in Wild.Events do
 		sa.data.train = 200
 		sa.safe = os.clock() + 60 -- this bot never steps aside
 		warp(a, titan.at + Vector3.new(0, 3, 0))
+		titan.health = 0.15
 		check("titan can be beaten", titan.invader and wait(40, function() return titan.dead end), `{titan.health} player health {a.Character.Humanoid.Health} apart {(titan.at - at(a)).Magnitude}`)
 	else
 		task.wait(0.3)

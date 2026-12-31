@@ -58,7 +58,7 @@ assert(t.step == 4 and Rules.sanitize(t, Config).step == 4, "shown once")
 
 -- stealing protections
 local function pair()
-	return { carrying = "Meadow", data = { step = 4 } }, { data = { step = 4 } }
+	return { carrying = "Meadow", data = { step = 4, stage = 3 } }, { data = { step = 4, stage = 3 } }
 end
 local victim, thief = pair()
 local function steal(now, victimZ, thiefZ)
@@ -71,7 +71,7 @@ victim.immuneUntil = 12
 assert(not steal(11) and steal(12))
 victim.robbedBy = { [thief] = 50 }
 assert(not steal(49) and steal(50))
-victim.data.step = 2
+victim.data.stage = 2
 assert(not steal(60), "new players cannot be robbed")
 victim, thief = pair()
 thief.carrying = "Cave"
@@ -158,10 +158,10 @@ assert(Journey.claimDaily(j, 100).boosts.coins == 30 and Journey.claimDaily(j, 1
 local plain = Rules.income(Rules.newData(Config), Config)
 j = Rules.newData(Config) Journey.addBoost(j, "coins", 30) Journey.addBoost(j, "power", 30)
 assert(Rules.income(j, Config) == plain * 2 and Journey.power(j, Config) == 20)
-assert(Journey.buy(j, "xp30") == nil)
+assert(Journey.buy(j, "xp30", 0) == nil)
 j.coins = 1e6
-assert(Journey.buy(j, "xp30") and j.boosts.xp == 1800 and j.coins == 1e6 - 350)
-for _ = 1, 9 do Journey.buy(j, "xp30") end
+assert(Journey.buy(j, "xp30", 0) and j.boosts.xp == 1800 and j.coins == 1e6 - 350)
+for _ = 1, 9 do Journey.buy(j, "xp30", 0) end
 assert(j.boosts.xp <= 4 * 3600)
 for _ = 1, Journey.BOUNTY - 1 do assert(not Journey.bounty(j, 5)) end
 assert(Journey.bounty(j, 5) and not Journey.bounty(j, 5) and not Journey.bounty(j, 6) and j.bounty == 1)
@@ -196,7 +196,7 @@ j = Rules.newData(Config)
 assert(Combat.health(j) == 100 and Combat.might(j) == 1 and Combat.points(j) == 0 and not Combat.learn(j, "might"))
 j.level = 40
 for _ = 1, 30 do Combat.learn(j, "swift") end
-assert(j.talents.swift == 25 and Combat.points(j) == 14 and not Combat.learn(j, "nope") and Combat.cooldown(j) > 4.5)
+assert(j.talents.swift == 10 and Combat.points(j) == 29 and not Combat.learn(j, "nope") and Combat.cooldown(j) > 4.5)
 assert(Combat.found(j, "fang", 3) and not Combat.found(j, "fang", 3) and not Combat.forge(j, "fang"))
 j.coins = 1e30
 for _ = 1, 50 do Combat.forge(j, "fang") end
@@ -205,4 +205,18 @@ for level = 1, Rules.MOST_HOUSE - 1 do assert(Rules.house(level + 1, Config).cos
 assert(Rules.house(Rules.MOST_HOUSE + 1, Config) == nil and Rules.house(Rules.MOST_HOUSE, Config).cost < 1e299)
 bad = Rules.sanitize({ level = 4, talents = { might = 1e9, vigor = 5, hack = 3 }, gear = { fang = { tier = 99, plus = 1e9 }, shell = "x", hack = { tier = 1 } } }, Config)
 assert(bad.talents.might == 3 and not bad.talents.vigor and not bad.talents.hack and bad.gear.fang.tier == 8 and bad.gear.fang.plus == 80 and not bad.gear.shell and not bad.gear.hack)
+-- rules added after the first playtests
+do
+	local d = Rules.newData(Config)
+	d.creatures.Spineback, d.coins = 400, 1e30
+	assert(Journey.copies(10) == 10 and Journey.copies(110) == 20, "later copies count less")
+	-- parked at one stage, buying eggs can't snowball: each costs minutes of what the home earns
+	for _, item in Journey.Shop do
+		assert(Journey.price(4, item, Rules.base(d, Config)) >= 180 * Rules.base(d, Config))
+	end
+	assert(Journey.edge(1e30, 1) == 2 and Journey.prize(1, 0) == Journey.coins(1) and Journey.prize(1, 100) == 300)
+	assert(Journey.bossEgg(1) == "Cave" and Journey.bossEgg(4) == "Boss")
+	assert(Journey.away(30, 10) == 0 and Journey.away(3600, 10) == 18000 and Journey.away(1e9, 10) == 72000 and Journey.away(-50, 10) == 0)
+	for stage = 1, 300 do assert(Journey.advised(stage + 1) > Journey.advised(stage), "never easier") end
+end
 print("rules ok")
