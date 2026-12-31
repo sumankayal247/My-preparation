@@ -1,8 +1,9 @@
 -- Builds the island. Town is south (+Z), the wild is north (-Z).
 local Build = require("./Build")
 local Config = require("./Config")
+local Zones = require("./Zones")
 
-local World = { Border = -40, Lair = Vector3.new(0, 0, -170) }
+local World = { Border = -40, Lair = Vector3.new(0, 0, -170), Podium = CFrame.new(0, 0.3, 10) * CFrame.Angles(0, math.pi, 0) }
 
 local rgb = Color3.fromRGB
 local part, disc = Build.part, Build.disc
@@ -28,6 +29,11 @@ World.Nests = {
 	{ kind = "Tower", position = Vector3.new(80, 40, -315) },
 }
 
+for _, nest in World.Nests do
+	Zones.keepFlat(nest.position.X, nest.position.Z, 24)
+end
+Zones.keepFlat(World.Lair.X, World.Lair.Z, 36)
+
 -- same map on every server
 local seed = 7
 local function random(low, high)
@@ -35,9 +41,61 @@ local function random(low, high)
 	return low + (high - low) * seed / 2147483647
 end
 
+-- pictures laid over a surface: dirt, cracks, moss, runes
+local function decal(target, face, texture, color, transparency)
+	local d = Instance.new("Decal")
+	d.Texture = Config.Textures[texture]
+	d.Face = Enum.NormalId[face]
+	d.Color3 = color or Color3.new(1, 1, 1)
+	d.Transparency = transparency or 0
+	d.Parent = target
+	return d
+end
+
+local function stain(parent, texture, x, z, size, turn, color)
+	local y = math.max(Zones.height(x, z), 0)
+	local p = part(parent, Vector3.new(size, 0.05, size), at(x, y + 0.12, z) * CFrame.Angles(0, turn or 0, 0), rgb(255, 255, 255), { transparency = 1, solid = false, shadow = false, name = "Stain" })
+	decal(p, "Top", texture, color)
+	return p
+end
+
+-- cloth hung or flown by each player's device; right is the edge that stays straight
+local function cloth(parent, cf, width, length, color, kind)
+	local p = part(parent, Vector3.new(0.2, 0.2, 0.2), cf, color, { transparency = 1, solid = false, shadow = false, name = "Cloth" })
+	p:SetAttribute("Width", width)
+	p:SetAttribute("Length", length)
+	p:SetAttribute("Kind", kind)
+	p:AddTag("Cloth")
+end
+
+-- small plants and props that only need looks
+local function prop(parent, name, position, size, colors)
+	local m = Build.mesh(name, at(position) * CFrame.Angles(0, random(0, 6), 0), size, parent, colors)
+	return m
+end
+
+local function vapor(parent, position, size, color, amount)
+	local p = part(parent, size, at(position), color, { transparency = 1, solid = false, shadow = false, name = "Vapor" })
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = Config.Textures.Puff
+	e.Color = ColorSequence.new(color)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 6) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(3, 5)
+	e.Rate = amount
+	e.Speed = NumberRange.new(1, 2.5)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-20, 20)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.LightInfluence = 0.8
+	e.Parent = p
+end
+
 local function tree(parent, position, size, autumn)
 	local base = at(position) * CFrame.Angles(0, random(0, 6), 0)
-	if Build.mesh(autumn and "DeadTree" or random(0, 1) < 0.5 and "TreeA" or "TreeB", base, size, parent) then
+	local made = Build.mesh(type(autumn) == "string" and autumn or autumn and "DeadTree" or random(0, 1) < 0.5 and "TreeA" or "TreeB", base, size, parent)
+	if made then
+		made:AddTag("Sway")
 		disc(parent, 9 * size, 1.7 * size, base * at(0, 4.5 * size, 0), DARKWOOD, { transparency = 1, shadow = false })
 		return
 	end
@@ -49,8 +107,10 @@ local function tree(parent, position, size, autumn)
 	end
 end
 
-local function pine(parent, position, size)
-	if Build.mesh("Pine", at(position) * CFrame.Angles(0, random(0, 6), 0), size, parent) then
+local function pine(parent, position, size, snowy)
+	local made = Build.mesh(snowy and "SnowPine" or "Pine", at(position) * CFrame.Angles(0, random(0, 6), 0), size, parent)
+	if made then
+		made:AddTag("Sway")
 		disc(parent, 9 * size, 1.5 * size, at(position) * at(0, 4.5 * size, 0), DARKWOOD, { transparency = 1, shadow = false })
 		return
 	end
@@ -74,21 +134,17 @@ local function crystal(parent, position, size, color)
 	end
 end
 
-local function flower(parent, position)
-	local tints = { rgb(255, 120, 150), rgb(255, 225, 100), rgb(250, 250, 255), rgb(170, 130, 255) }
-	part(parent, Vector3.new(0.2, 1.2, 0.2), at(position) * at(0, 0.6, 0), rgb(70, 150, 70), { solid = false, shadow = false })
-	part(parent, Vector3.new(0.9, 0.6, 0.9), at(position) * at(0, 1.3, 0), tints[math.floor(random(1, 4.99))], { shape = "Egg", solid = false, shadow = false })
-end
-
-local function lamp(parent, position)
-	disc(parent, 0.8, 2, at(position) * at(0, 0.4, 0), DARKROCK)
-	disc(parent, 9, 0.6, at(position) * at(0, 4.5, 0), DARKROCK)
-	local bulb = part(parent, Vector3.new(1.8, 1.8, 1.8), at(position) * at(0, 9.6, 0), rgb(255, 225, 150), { shape = "Ball", material = "Neon", solid = false, shadow = false })
+local function lamp(parent, position, turn)
+	local cf = at(position) * CFrame.Angles(0, turn or 0, 0)
+	Build.mesh("Lantern", cf, 1, parent, { Glow = rgb(255, 205, 120) })
+	disc(parent, 9, 0.8, cf * at(0, 4.5, 0), DARKROCK, { transparency = 1, shadow = false })
+	local bulb = part(parent, Vector3.new(1, 1, 1), cf * at(0, 7, -2.2), rgb(255, 225, 150), { transparency = 1, solid = false, shadow = false, name = "Bulb" })
 	local light = Instance.new("PointLight")
-	light.Color = rgb(255, 215, 140)
-	light.Range = 18
+	light.Color = rgb(255, 200, 120)
+	light.Range = 26
 	light.Brightness = 0.8
 	light.Parent = bulb
+	bulb:AddTag("Lamp")
 end
 
 local function fence(parent, from, to)
@@ -104,17 +160,6 @@ local function fence(parent, from, to)
 end
 
 local function ground(root)
-	part(root, Vector3.new(400, 8, 580), at(0, -4, -100), rgb(118, 190, 88), { material = "Grass", name = "Ground" })
-	part(root, Vector3.new(424, 8, 604), at(0, -5.5, -100), rgb(245, 222, 165), { material = "Sand" })
-	-- soft coastline: overlapping discs around the edge, sand slightly wider than grass
-	for i = 0, 27 do
-		local a = i / 28 * math.pi * 2
-		local x = math.clamp(math.cos(a) * 290, -200, 200)
-		local z = math.clamp(math.sin(a) * 400, -290, 290) - 100
-		local size = random(46, 84)
-		disc(root, 8, size, at(x, -4.03 - i * 0.002, z), rgb(118, 190, 88), { material = "Grass" })
-		disc(root, 8, size + 30, at(x, -5.53 - i * 0.002, z), rgb(245, 222, 165), { material = "Sand" })
-	end
 	-- unseen walls keep players out of the water; not queryable, so Climb can't grip them
 	for _, wall in { { 0, 192, 404, 4 }, { 0, -392, 404, 4 }, { 202, -100, 4, 584 }, { -202, -100, 4, 584 } } do
 		local w = part(root, Vector3.new(wall[3], 120, wall[4]), at(wall[1], 60, wall[2]), WOOD, { transparency = 1, shadow = false, name = "Edge" })
@@ -126,7 +171,7 @@ end
 local function horizon(root)
 	for x = -1, 1 do
 		for z = -1, 1 do
-			part(root, Vector3.new(2048, 1, 2048), at(x * 2048, -7, -100 + z * 2048), rgb(62, 165, 220), { solid = false, shadow = false, name = "Water" })
+			part(root, Vector3.new(2048, 1, 2048), at(x * 2048, -8, -100 + z * 2048), rgb(46, 132, 168), { solid = false, shadow = false, name = "Water" })
 		end
 	end
 	local far = { solid = false, shadow = false, shape = "Egg" }
@@ -215,27 +260,60 @@ local function town(root)
 	path(root, 14, Vector3.new(0, 0, 176), Vector3.new(0, 0, World.Border), 0)
 	path(root, 12, Vector3.new(-178, 0, 110), Vector3.new(178, 0, 110), 0.02)
 	path(root, 12, Vector3.new(-178, 0, 50), Vector3.new(178, 0, 50), 0.04)
-	disc(root, 0.4, 58, at(0, 0.05, 8), rgb(222, 205, 180), { material = "Cobblestone", shadow = false })
+	disc(root, 0.4, 66, at(0, 0.05, 8), rgb(222, 205, 180), { material = "Cobblestone", shadow = false })
 
 	-- fountain
-	local f = at(0, 0, 8)
+	local f = at(-50, 0, 2)
+	disc(root, 0.4, 40, at(-50, 0.04, 2), rgb(222, 205, 180), { material = "Cobblestone", shadow = false })
+	path(root, 9, Vector3.new(-24, 0, 6), Vector3.new(-36, 0, 3), 0.06)
 	disc(root, 2.4, 20, f * at(0, 1.2, 0), rgb(205, 205, 220))
-	disc(root, 0.3, 17.5, f * at(0, 2.4, 0), rgb(110, 205, 245), { solid = false, shadow = false })
+	disc(root, 0.3, 17.5, f * at(0, 2.4, 0), rgb(110, 205, 245), { solid = false, shadow = false, material = "Glass", transparency = 0.25 }).Reflectance = 0.35
 	disc(root, 7, 3, f * at(0, 3.5, 0), rgb(205, 205, 220))
 	disc(root, 0.9, 9, f * at(0, 7, 0), rgb(215, 215, 230))
 	disc(root, 0.2, 7.6, f * at(0, 7.5, 0), rgb(110, 205, 245), { solid = false, shadow = false })
 	Build.egg("Tower", f * at(0, 10, 0), 1.2, root)
+	vapor(root, Vector3.new(-50, 3, 2), Vector3.new(14, 1, 14), rgb(225, 240, 255), 5)
 
-	for i = 0, 5 do
-		local a = i / 6 * math.pi * 2 + math.pi / 6
-		lamp(root, Vector3.new(math.cos(a) * 26, 0, 8 + math.sin(a) * 26))
+	-- the winners' podium, facing the homes
+	local p = World.Podium
+	disc(root, 0.5, 46, p * at(0, 0.1, 0), rgb(120, 116, 140), { material = "Slate", shadow = false })
+	stain(root, "Rune", p.X, p.Z, 40, 0, rgb(255, 214, 120)).CFrame *= at(0, 0.35, 0)
+	Build.mesh("Podium", p, 1, root, { Glow = rgb(255, 214, 120) })
+	for i, x in { 0, 10.4, -10.4 } do
+		local height = ({ 6, 4, 2.8 })[i]
+		disc(root, height, ({ 9.6, 9, 9 })[i], p * at(x, height / 2, 0), DARKROCK, { transparency = 1, shadow = false })
+	end
+	-- the live ranking stands beside it, turned toward the crossroads
+	disc(root, 0.4, 40, at(50, 0.04, 2), rgb(222, 205, 180), { material = "Cobblestone", shadow = false })
+	path(root, 9, Vector3.new(24, 0, 6), Vector3.new(36, 0, 3), 0.06)
+	local b = at(50, 0.2, -4) * CFrame.Angles(0, math.pi - 0.3, 0)
+	Build.mesh("Scoreboard", b, 1, root, { Glow = rgb(255, 170, 70) })
+	part(root, Vector3.new(31, 19, 2.4), b * at(0, 9.5, 0), DARKWOOD, { transparency = 1, shadow = false })
+	local screen = part(root, Vector3.new(26, 13, 0.9), b * at(0, 11, 0), rgb(24, 22, 38), { solid = false, shadow = false, name = "Ranking" })
+	screen:AddTag("Ranking")
+	for _, side in { -1, 1 } do
+		cloth(root, b * at(side * 17.4, 18.6, 0), 3, 10, side < 0 and rgb(190, 50, 60) or rgb(60, 80, 180), "Banner")
+		part(root, Vector3.new(4, 0.4, 0.4), b * at(side * 17.2, 18.7, 0), DARKWOOD, { solid = false, shadow = false })
+	end
+
+	for i = 0, 7 do -- between the roads, never on them
+		local a = i / 8 * math.pi * 2 + math.pi / 8
+		lamp(root, Vector3.new(math.cos(a) * 31, 0, 8 + math.sin(a) * 31), -a + math.pi / 2)
 	end
 	for _, side in { -1, 1 } do
-		local bench = at(side * 17, 0, 8) * CFrame.Angles(0, side * math.pi / 2, 0)
+		local bench = at(-50 + side * 15, 0, 2) * CFrame.Angles(0, side * math.pi / 2, 0)
 		part(root, Vector3.new(7, 0.5, 2), bench * at(0, 1.8, 0), WOOD)
 		part(root, Vector3.new(7, 1.8, 0.4), bench * at(0, 3.2, 1), WOOD)
 		part(root, Vector3.new(0.5, 1.6, 1.8), bench * at(-2.8, 0.8, 0), DARKROCK)
 		part(root, Vector3.new(0.5, 1.6, 1.8), bench * at(2.8, 0.8, 0), DARKROCK)
+	end
+
+	for _, x in { -110, 110 } do
+		lamp(root, Vector3.new(x + 8, 0, 20), math.pi / 2)
+		lamp(root, Vector3.new(x - 8, 0, -12), -math.pi / 2)
+	end
+	for _, x in { -150, -90, -30, 30, 90, 150 } do -- street lights between the rows of homes
+		lamp(root, Vector3.new(x + 28, 0, 102), x % 60 == 0 and 0 or 0.4)
 	end
 
 	-- border fence with three gates
@@ -250,6 +328,9 @@ local function town(root)
 			part(root, Vector3.new(2.4, 15, 2.4), g * at(side * 14, 7.5, 0), WOOD)
 			part(root, Vector3.new(3.2, 1, 3.2), g * at(side * 14, 15.4, 0), DARKWOOD)
 			part(root, Vector3.new(1.4, 1.4, 1.4), g * at(side * 14, 16.6, 0), rgb(255, 120, 60), { shape = "Ball", material = "Neon", solid = false, shadow = false })
+		end
+		for _, side in { -1, 1 } do
+			cloth(root, g * at(side * 10.5, 12.4, 1.1), 3, 6.5, rgb(170, 45, 50), "Banner")
 		end
 		part(root, Vector3.new(32, 2, 1.8), g * at(0, 13.4, 0), DARKWOOD)
 		local board = part(root, Vector3.new(15, 4, 1), g * at(0, 11, 0), rgb(190, 60, 55), { solid = false })
@@ -278,9 +359,10 @@ local function plots(root)
 			part(m, Vector3.new(1.8, 1.8, 1.8), c * at(side * 5.5, 6.8, -22), rgb(255, 255, 255), { shape = "Ball" })
 		end
 		local slots = {}
-		for slot = 1, 9 do
-			local side = slot <= 5 and -1 or 1
-			local z = -17 + (slot <= 5 and slot - 1 or slot - 6) * 7
+		for slot = 1, 12 do
+			-- best first: they stand by the gate, taking turns left and right
+			local side = slot % 2 == 1 and -1 or 1
+			local z = -16 + math.floor((slot - 1) / 2) * 6.4
 			local base = c * at(side * 16.5, 0, z)
 			disc(m, 1.4, 5, base * at(0, 1, 0), rgb(235, 235, 245))
 			disc(m, 0.3, 4.2, base * at(0, 1.75, 0), tint, { shadow = false })
@@ -297,6 +379,8 @@ local function plots(root)
 		spawn.Neutral = true
 		spawn.Duration = 0
 		spawn.Parent = m
+		Build.mesh("Flagpole", c * at(19, 0, 18.5), 1, m)
+		cloth(m, c * at(18.8, 15.6, 18.5), 4, 7, tint, "Flag")
 		local board = part(m, Vector3.new(4.5, 3, 0.5), c * at(9, 4, 5), WOOD, { name = "Board" })
 		part(m, Vector3.new(0.7, 3, 0.7), c * at(9, 1.5, 5), DARKWOOD)
 		part(m, Vector3.new(1.6, 1.6, 0.3), c * at(9, 4.1, 4.7) * CFrame.Angles(0, 0, math.pi / 4), rgb(255, 215, 90), { solid = false })
@@ -306,14 +390,12 @@ local function plots(root)
 end
 
 local function wild(root)
-	-- darker ground the deeper you go
-	part(root, Vector3.new(392, 0.2, 130), at(0, 0, -215), rgb(72, 108, 88), { material = "Grass", shadow = false })
-	part(root, Vector3.new(392, 0.2, 110), at(0, 0.02, -335), rgb(74, 62, 96), { material = "Grass", shadow = false })
 	path(root, 10, Vector3.new(0, 0, World.Border), Vector3.new(0, 0, -130), 0.05)
 
 	-- the Guardian's lair
 	disc(root, 0.4, 52, at(World.Lair) * at(0, 0.1, 0), rgb(120, 110, 120), { material = "Slate", shadow = false })
 	disc(root, 0.4, 30, at(World.Lair) * at(0, 0.2, 0), rgb(90, 80, 95), { material = "Slate", shadow = false })
+	stain(root, "Rune", World.Lair.X, World.Lair.Z, 50, 0, rgb(255, 110, 50)).CFrame *= at(0, 0.45, 0)
 	for i = 0, 8 do
 		local a = i / 9 * math.pi * 2 + 0.3
 		local base = at(World.Lair) * CFrame.Angles(0, a, 0) * at(0, 0, 27)
@@ -326,8 +408,9 @@ local function wild(root)
 		local p = nest.position
 		if nest.kind == "Cave" then
 			local c = at(p)
-			local sculpted = Build.mesh("Cave", c, 1, root) ~= nil
+			local sculpted = Build.mesh(p.X < -56 and "CaveFrost" or p.X > 48 and "CaveCanyon" or "Cave", c, 1, root) ~= nil
 			local function part(parent, size, cf, color, options) -- the blocks become unseen colliders
+				options = options or {}
 				if sculpted then
 					options.transparency = 1
 					options.shadow = false
@@ -344,11 +427,17 @@ local function wild(root)
 			part(root, Vector3.new(38, 6, 32), c * at(0, 18, -3), DARKROCK, { material = "Slate" })
 			part(root, Vector3.new(26, 5, 20), c * at(-2, 22.5, -5) * CFrame.Angles(0, 0.3, 0.05), ROCK, { material = "Slate" })
 			part(root, Vector3.new(30, 0.8, 24), c * at(1, 21.4, -4), rgb(95, 150, 75), { material = "Grass" })
+			vapor(root, p + Vector3.new(0, 1, 0), Vector3.new(22, 1, 20), rgb(190, 215, 255), 4)
 		elseif nest.kind == "Tower" then
 			local c = at(p.X, 0, p.Z)
 			local brick, dark = rgb(190, 175, 205), rgb(140, 125, 165)
 			disc(root, 4, 32, c * at(0, 2, 0), dark, { material = "Slate" })
 			disc(root, 37, 25, c * at(0, 18.5, 0), brick, { material = "Brick" })
+			-- years of weather on the walls
+			for i = 0, 5 do
+				local wall = part(root, Vector3.new(11, 15, 0.1), c * CFrame.Angles(0, i / 6 * math.pi * 2 + 0.3, 0) * at(0, i % 2 == 0 and 29 or 17, -12.62), brick, { transparency = 1, solid = false, shadow = false, name = "Stain" })
+				decal(wall, "Front", i % 3 == 2 and "Cracks" or "Grime")
+			end
 			for _, y in { 13, 25 } do
 				disc(root, 1.4, 26.4, c * at(0, y, 0), dark, { material = "Slate" })
 			end
@@ -358,7 +447,7 @@ local function wild(root)
 				part(root, Vector3.new(4, 3.4, 2), base * at(0, 41.4, 13.6), brick, { material = "Brick" })
 				if i % 2 == 0 then
 					part(root, Vector3.new(2.4, 4.5, 0.5), base * at(0, 31, 12.5), rgb(255, 205, 110), { material = "Neon", solid = false, shadow = false })
-					part(root, Vector3.new(3, 14, 0.3), base * CFrame.Angles(0, 0.31, 0) * at(0, 28, 13), rgb(195, 70, 95), { material = "Fabric", solid = false })
+					cloth(root, base * CFrame.Angles(0, 0.31, 0) * at(0, 36.2, 13.6), 3.4, 13, p.X < 0 and rgb(200, 70, 40) or rgb(110, 70, 190), "Banner")
 				end
 			end
 		end
@@ -380,48 +469,129 @@ local function scenery(root)
 		end
 		return (Vector3.new(x, 0, z) - World.Lair).Magnitude > room + 30 and math.abs(x) > room + 7 and math.abs(math.abs(x) - 110) > (z > -62 and room + 8 or 0) and math.abs(z - World.Border) > room + 3
 	end
+	local function dry(x, z, room)
+		for _, p in Zones.Ponds do
+			if (x - p.x) ^ 2 + (z - p.z) ^ 2 < (p.r + room) ^ 2 then
+				return false
+			end
+		end
+		return math.abs(x) < 182
+	end
+	local function spot(x, z, sink)
+		return Vector3.new(x, Zones.height(x, z) - (sink or 0.3), z)
+	end
+	-- { chance, how much room it needs, what to place }
+	local PLANTS = {
+		Meadow = {
+			{ 0.6, 5, function(p) tree(root, p, random(0.8, 1.5)) end },
+			{ 0.75, 3, function(p) prop(root, "Log", p, random(0.7, 1.1)) end },
+			{ 1, 2, function(p) rock(root, p, random(1.5, 4)) end },
+		},
+		Blossom = {
+			{ 0.85, 5, function(p) tree(root, p, random(0.8, 1.5), "TreeC") end },
+			{ 1, 2, function(p) rock(root, p, random(1.5, 4)) end },
+		},
+		Marsh = {
+			{ 0.4, 5, function(p) tree(root, p, random(0.8, 1.4), "Willow") end },
+			{ 0.8, 1, function(p) prop(root, "Reeds", p, random(0.9, 1.7)) end },
+			{ 0.9, 3, function(p) prop(root, "Log", p, random(0.7, 1.1)) end },
+			{ 1, 2, function(p) rock(root, p, random(1.5, 3.5)) end },
+		},
+		Frost = {
+			{ 0.6, 5, function(p) pine(root, p, random(0.9, 1.7), true) end },
+			{ 0.8, 3, function(p) prop(root, "IceShard", p, random(0.5, 1.4)) end },
+			{ 1, 2, function(p) rock(root, p, random(1.5, 5)) end },
+		},
+		Hollow = {
+			{ 0.5, 5, function(p) pine(root, p, random(1, 1.8)) end },
+			{ 0.68, 7, function(p) prop(root, "Ruin", p, random(0.7, 1.1)) end },
+			{ 0.8, 5, function(p)
+				local size = random(0.6, 1.3)
+				Build.mesh("Spire", at(p) * CFrame.Angles(0, random(0, 6), 0), size, root)
+				disc(root, 8 * size, 4.5 * size, at(p) * at(0, 4 * size, 0), DARKROCK, { transparency = 1, shadow = false })
+			end },
+			{ 1, 2, function(p) rock(root, p, random(1.5, 5)) end },
+		},
+		Canyon = {
+			{ 0.55, 4, function(p) prop(root, "CrystalA", p, random(0.5, 1.7), { Glow = random(0, 1) < 0.5 and rgb(120, 220, 255) or rgb(255, 130, 230) }) end },
+			{ 0.75, 5, function(p)
+				local size = random(0.6, 1.4)
+				Build.mesh("Spire", at(p) * CFrame.Angles(0, random(0, 6), 0), size, root)
+				disc(root, 8 * size, 4.5 * size, at(p) * at(0, 4 * size, 0), DARKROCK, { transparency = 1, shadow = false })
+			end },
+			{ 1, 2, function(p) rock(root, p, random(2, 5), rgb(175, 120, 140)) end },
+		},
+		Ember = {
+			{ 0.4, 4, function(p) prop(root, "LavaRock", p, random(0.6, 1.5), { Glow = rgb(255, 105, 30) }) end },
+			{ 0.7, 5, function(p)
+				local size = random(0.6, 1.6)
+				Build.mesh("Spire", at(p) * CFrame.Angles(0, random(0, 6), 0), size, root)
+				disc(root, 8 * size, 4.5 * size, at(p) * at(0, 4 * size, 0), DARKROCK, { transparency = 1, shadow = false })
+			end },
+			{ 1, 5, function(p) tree(root, p, random(0.7, 1.2), true) end },
+		},
+		Moor = {
+			{ 0.45, 5, function(p) tree(root, p, random(0.8, 1.5), true) end },
+			{ 0.85, 3, function(p) prop(root, "Mushroom", p, random(0.6, 1.8), { Glow = random(0, 1) < 0.5 and rgb(110, 255, 220) or rgb(200, 130, 255) }) end },
+			{ 1, 7, function(p) prop(root, "Ruin", p, random(0.6, 1)) end },
+		},
+	}
+	for _ = 1, 430 do
+		local x, z, roll = random(-186, 186), random(-370, -48), random(0, 1)
+		for _, plant in PLANTS[Zones.at(x, z)] or {} do
+			if roll <= plant[1] then
+				if clear(x, z, plant[2]) and dry(x, z, plant[2]) then
+					plant[3](spot(x, z))
+				end
+				break
+			end
+		end
+	end
+	-- ground cover
+	local COVER = { Town = "TuftFlower", Meadow = "TuftFlower", Blossom = "Tuft", Marsh = "Tuft", Hollow = "TuftDead", Moor = "TuftDead" }
+	for i = 1, 420 do
+		local x, z = random(-186, 186), random(-370, 46)
+		local kind = COVER[Zones.at(x, z)]
+		if kind and clear(x, z, 0) and dry(x, z, 1) and (z < World.Border or Vector3.new(x, 0, z - 8).Magnitude > 34 and Vector3.new(math.abs(x) - 50, 0, z - 2).Magnitude > 22) and math.abs(math.abs(x) - 110) > 6 and z < 42 then
+			local m = prop(root, i % 3 == 0 and kind == "TuftFlower" and "Tuft" or kind, spot(x, z, 0.1), random(0.8, 1.6))
+			for _, piece in m and m:GetChildren() or {} do
+				piece.CastShadow = false
+			end
+		end
+	end
+	-- worn and littered patches, so no stretch of ground repeats
+	local WEAR = { Town = "Leaves", Meadow = "Leaves", Blossom = "Leaves", Marsh = "Moss", Hollow = "Moss", Canyon = "Cracks", Ember = "Lava", Moor = "Cracks" }
 	for _ = 1, 150 do
-		local x, z = random(-190, 190), random(-380, -48)
-		local size = random(0.8, 1.5)
-		if clear(x, z, 5) then
-			if z > -150 then
-				tree(root, Vector3.new(x, 0, z), size)
-			elseif z > -280 then
-				pine(root, Vector3.new(x, 0, z), size * 1.1)
-			else
-				tree(root, Vector3.new(x, 0, z), size, true)
+		local x, z = random(-180, 180), random(-370, 40)
+		local texture = WEAR[Zones.at(x, z)]
+		-- only where it's level enough for a flat picture
+		if texture and dry(x, z, 8) and Zones.height(x, z) < 0.1 and Zones.height(x + 5, z) < 0.1 and Zones.height(x, z + 5) < 0.1 then
+			local size = random(9, 20)
+			if clear(x, z, size / 2 - 8) then
+				stain(root, texture, x, z, size, random(0, 6), texture == "Leaves" and Zones.at(x, z) == "Blossom" and rgb(255, 170, 200) or nil)
 			end
 		end
 	end
-	for _ = 1, 70 do
-		local x, z = random(-190, 190), random(-380, -48)
-		if clear(x, z, 2) then
-			rock(root, Vector3.new(x, 0, z), random(1.5, 5), z < -280 and rgb(145, 130, 165) or ROCK)
-		end
-	end
-	for _ = 1, 34 do
-		local x, z = random(-190, 190), random(-385, -150)
-		if clear(x, z, 5) then
-			local size = random(0.6, 1.5)
-			if Build.mesh("Spire", at(x, 0, z) * CFrame.Angles(0, random(0, 6), 0), size, root) then
-				disc(root, 8 * size, 4.5 * size, at(x, 4 * size, z), DARKROCK, { transparency = 1, shadow = false })
+	for _, p in Zones.Ponds do
+		if not p.frozen then
+			for _ = 1, 3 do
+				local a = random(0, 6)
+				prop(root, "Lily", Vector3.new(p.x + math.cos(a) * p.r * 0.45, -0.66, p.z + math.sin(a) * p.r * 0.45), random(0.9, 1.4))
+			end
+			for i = 1, 6 do
+				local a = i + random(0, 0.8)
+				local x, z = p.x + math.cos(a) * (p.r - 1), p.z + math.sin(a) * (p.r - 1)
+				prop(root, "Reeds", spot(x, z), random(0.9, 1.5))
 			end
 		end
 	end
-	for _ = 1, 24 do
-		local x, z = random(-185, 185), random(-380, -160)
-		if clear(x, z, 3) then
-			crystal(root, Vector3.new(x, 0, z), random(1.2, 2.6), z < -280 and rgb(255, 150, 220) or rgb(120, 200, 255))
-		end
+	-- steaming cracks in the wastes
+	for _, p in { { -150, -320 }, { -125, -350 }, { -30, -345 }, { -20, -300 }, { -160, -365 } } do
+		vapor(root, Vector3.new(p[1], 1, p[2]), Vector3.new(8, 1, 8), rgb(120, 90, 85), 4)
+		stain(root, "Lava", p[1], p[2], 16, p[1])
 	end
-	for _ = 1, 170 do
-		local x, z = random(-190, 190), random(-150, 46)
-		if clear(x, z, 0) and (z < World.Border or Vector3.new(x, 0, z - 8).Magnitude > 31) and math.abs(math.abs(x) - 110) > 6 and z < 42 then
-			flower(root, Vector3.new(x, 0, z))
-		end
-	end
-	for _, spot in { { -60, 5 }, { -85, 28 }, { 62, 0 }, { 82, 26 }, { -150, 10 }, { 155, 6 }, { -45, 30 }, { 46, 32 }, { -180, -15 }, { 180, -18 }, { -188, 180 }, { 188, 180 } } do
-		tree(root, Vector3.new(spot[1], 0, spot[2]), random(0.9, 1.3))
+	for _, corner in { { -82, 0 }, { -85, 28 }, { 84, -8 }, { 82, 26 }, { -150, 10 }, { 155, 6 }, { -48, 32 }, { -180, -15 }, { 180, -18 }, { -188, 180 }, { 188, 180 } } do
+		tree(root, Vector3.new(corner[1], 0, corner[2]), random(0.9, 1.3))
 	end
 end
 

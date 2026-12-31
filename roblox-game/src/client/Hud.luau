@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Build = require(ReplicatedStorage.Shared.Build)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Beasts = require(script.Parent.Beasts)
 local play = require(script.Parent.Sounds)
 
 local player = Players.LocalPlayer
@@ -99,6 +100,30 @@ function Hud.guide(message)
 	guide.Visible = message ~= nil
 end
 
+-- the name of the area you just walked into, large but brief
+local zoneTitle = text(gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.27), Size = UDim2.new(0.6, 0, 0, 44), TextColor3 = PAPER, Text = "", TextTransparency = 1 })
+local zoneNote = text(gui, { AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0.27, 34), Size = UDim2.new(0.6, 0, 0, 20), TextColor3 = rgb(225, 230, 245), Text = "", TextTransparency = 1 })
+for _, label in { zoneTitle, zoneNote } do
+	label.TextStrokeColor3 = INK
+end
+local zoneId = 0
+function Hud.zone(title, note)
+	zoneId += 1
+	local mine = zoneId
+	zoneTitle.Text, zoneNote.Text = title, note
+	local function show(hidden, seconds)
+		for _, label in { zoneTitle, zoneNote } do
+			TweenService:Create(label, TweenInfo.new(seconds), { TextTransparency = hidden, TextStrokeTransparency = 0.4 + hidden * 0.6 }):Play()
+		end
+	end
+	show(0, 0.4)
+	task.delay(2.4, function()
+		if zoneId == mine then
+			show(1, 0.8)
+		end
+	end)
+end
+
 -- power button with a cooldown that drains
 local power = round(make("TextButton", gui, { AnchorPoint = CENTER, Size = UDim2.fromOffset(76, 76), BackgroundColor3 = YELLOW, Text = "", AutoButtonColor = true, ClipsDescendants = true }), UDim.new(1, 0))
 local powerRing = outline(power, INK, 4)
@@ -130,13 +155,16 @@ local function portrait(parent, name, props)
 	for key, value in props do
 		view[key] = value
 	end
-	local beast = Build.critter(name, CFrame.new(), 1, view)
+	local rig = Beasts.new(name, 1, view)
+	local beast = rig.model
+	rig.seed = -os.clock() -- same neutral pose in every card
+	Beasts.place(rig, CFrame.new(0, -1.6, 0), true)
 	-- every species is a different size, so back off until it fits
 	local box, size = beast:GetBoundingBox()
 	local middle = box.Position
 	local distance = math.max(size.Y, size.X * 0.8, size.Z * 0.6) * 1.75
 	view.CurrentCamera = make("Camera", view, { FieldOfView = 35, CFrame = CFrame.lookAt(middle + Vector3.new(0.45, 0.12, -0.9).Unit * distance, middle) })
-	return view, beast
+	return view, beast, rig
 end
 
 local book = round(make("Frame", gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.86, 0.8), BackgroundColor3 = PAPER, Visible = false, Active = true }), UDim.new(0, 18))
@@ -232,7 +260,7 @@ function Hud.hatch(name, level, isNew, kind)
 	end
 	eggView:Destroy()
 	play("hatch")
-	local view, critter = portrait(card, name, { Size = UDim2.new(1, 0, 0, 160), Position = UDim2.fromOffset(0, 10) })
+	local view, _, rig = portrait(card, name, { Size = UDim2.new(1, 0, 0, 160), Position = UDim2.fromOffset(0, 10) })
 	pop(view)
 	text(card, { Position = UDim2.new(0, 10, 0, 168), Size = UDim2.new(1, -20, 0, 32), Text = name })
 	text(card, { Position = UDim2.new(0, 10, 0, 200), Size = UDim2.new(1, -20, 0, 18), Text = (isNew and "NEW! " or `Level {level}! `) .. info.tier, TextColor3 = tier.color:Lerp(INK, 0.35) })
@@ -242,7 +270,10 @@ function Hud.hatch(name, level, isNew, kind)
 	end)
 	local started = os.clock()
 	while card.Parent and os.clock() - started < 4.5 do
-		critter:PivotTo(CFrame.Angles(0, math.sin((os.clock() - started) * 1.3) * 0.7, 0))
+		-- it shows its attack once, then looks around
+		local t = os.clock() - started
+		rig.attack = t > 0.8 and t < 1.85 and (t - 0.8) / 1.05 or nil
+		Beasts.place(rig, CFrame.new(0, -1.6, 0) * CFrame.Angles(0, math.sin(t * 1.3) * 0.6, 0), true)
 		task.wait()
 	end
 	card:Destroy()

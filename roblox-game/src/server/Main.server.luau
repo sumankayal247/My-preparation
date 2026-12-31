@@ -9,6 +9,7 @@ local Build = require(Shared.Build)
 local Config = require(Shared.Config)
 local Rules = require(Shared.Rules)
 local World = require(Shared.World)
+local Zones = require(Shared.Zones)
 local Data = require(script.Parent.Data)
 
 -- players pass through each other, so nobody can block a gate or be used as a ladder
@@ -25,6 +26,7 @@ local UsePower, Equip = remote("UsePower"), remote("Equip")
 local State, Notice, Hatched, PowerUsed = remote("State"), remote("Notice"), remote("Hatched"), remote("PowerUsed")
 
 local plots = World.build(workspace)
+Zones.sculpt(workspace.Terrain)
 local sessions = {}
 
 -- helpers ---------------------------------------------------------------
@@ -44,6 +46,9 @@ local function sync(player)
 		player:SetAttribute("Coins", s.data.coins)
 		player:SetAttribute("Income", Rules.income(s.data, Config))
 		player:SetAttribute("Beast", s.data.equipped)
+		player:SetAttribute("Best", Rules.best(s.data, Config))
+		player:SetAttribute("BestLevel", s.data.creatures[Rules.best(s.data, Config)])
+		player:SetAttribute("Score", math.floor(s.data.earned))
 		State:FireClient(player, s.data, s.hasPass)
 	end
 end
@@ -67,6 +72,11 @@ local function refresh(player)
 	end
 end
 
+-- makes the player's beast attack once on every screen; for show only
+local function act(player)
+	player:SetAttribute("Act", (player:GetAttribute("Act") or 0) + 1)
+end
+
 local function moveHome(player)
 	local s = sessions[player]
 	if s and player.Character then
@@ -85,6 +95,9 @@ local function drawPlot(player)
 	local live = Build.model("Live")
 	plot.live = live
 	Build.house(s.data.house, plot.house, plot.tint, live)
+	local windows = Build.part(live, Vector3.one, plot.house, plot.tint, { transparency = 1, solid = false, shadow = false, name = "Windows" })
+	windows:SetAttribute("Level", s.data.house)
+	windows:AddTag("Windows")
 	local names = {}
 	for name in s.data.creatures do
 		table.insert(names, name)
@@ -94,11 +107,11 @@ local function drawPlot(player)
 	end)
 	for slot, name in names do
 		local info = Config.Creatures[name]
-		local critter = Build.critter(name, plot.slots[slot] * CFrame.new(0, 1.6 * info.scale, 0), info.scale, live)
-		critter:SetAttribute("Hover", info.power == "Invisible")
-		critter:AddTag("Critter")
-		Build.aura(critter, name)
-		Build.label(critter.PrimaryPart, `{name} Lv.{s.data.creatures[name]}\n{info.tier}`, 5, Config.Tiers[info.tier].color)
+		-- only a marker: each player's device draws and moves the beast itself
+		local spot = Build.part(live, Vector3.one, plot.slots[slot], info.color, { transparency = 1, solid = false, shadow = false, name = "BeastSpot" })
+		spot:SetAttribute("Beast", name)
+		spot:AddTag("Critter")
+		Build.label(spot, `{name} Lv.{s.data.creatures[name]}\n{info.tier}`, 3 + 4.4 * info.scale ^ 2, Config.Tiers[info.tier].color)
 	end
 	live.Parent = workspace.Island
 
@@ -299,6 +312,7 @@ UsePower.OnServerEvent:Connect(function(player)
 		s.climbed = true
 	end
 	refresh(player)
+	act(player)
 	Rules.tutorial(s.data, "power")
 	sync(player)
 	PowerUsed:FireClient(player, s.activePower, Config.PowerDuration, state.readyAt - os.clock())
@@ -400,6 +414,7 @@ local function join(player)
 	local plot = plots[index]
 	plot.sign.Text = player.DisplayName .. "'s home"
 	player:SetAttribute("Plot", index)
+	player:SetAttribute("Order", os.clock())
 	player.RespawnLocation = plot.spawn
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
@@ -540,6 +555,8 @@ local function carryStep()
 				sync(player)
 				endInvisible(thief) -- thieves don't stay hidden
 				carry(thief, kind)
+				act(thief)
+				act(player)
 				s.robbedBy[other] = now + Config.RepeatStealDelay
 				other.robbedBy[s] = now + Config.StealImmunity * 2
 				Notice:FireClient(player, `{thief.DisplayName} stole your egg! Chase them!`, "stolen")
@@ -567,7 +584,8 @@ while true do
 		task.wait(1)
 		for player, s in sessions do
 			if s.ready then
-				s.data.coins += Rules.income(s.data, Config)
+				Rules.earn(s.data, Config)
+				player:SetAttribute("Score", math.floor(s.data.earned))
 				s.coinStat.Value = math.floor(s.data.coins)
 				player:SetAttribute("Coins", s.data.coins)
 				-- respawn after about three seconds, however the character was lost

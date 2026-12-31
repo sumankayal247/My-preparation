@@ -5,6 +5,7 @@ local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local load = require("./load")
 local Build, World, Config = load("Build"), load("World"), load("Config")
+local Zones = load("Zones")
 local Vector3, CFrame = roblox.Vector3, roblox.CFrame
 
 Build.placed = {}
@@ -60,14 +61,27 @@ for _, nest in World.Nests do
 end
 Build.guardian(CFrame.new(World.Lair) * CFrame.Angles(0, math.pi, 0), map)
 
+for i, name in { "Dreadlich", "Infernyx", "Sparkit" } do
+	local spot = ({ { 0, 6 }, { 10.4, 4 }, { -10.4, 2.8 } })[i]
+	local s = Config.Creatures[name].scale * 1.15
+	Build.critter(name, World.Podium * CFrame.new(spot[1], spot[2] + 1.6 * s, 0), s, map)
+end
 local mapMeshes = takeMeshes()
 local lineup = roblox.Instance.new("Folder")
 for i, name in names do
-	Build.critter(name, CFrame.new((i - 5) * 9, 1.6, 0), 1, lineup)
+	Build.critter(name, CFrame.new((i - 6) * 9, 1.6, 0), 1, lineup)
 end
 for level = 1, 5 do
 	Build.house(level, CFrame.new((level - 3) * 25, 0, 22), Config.Creatures[names[level]].color, lineup)
 end
 Build.guardian(CFrame.new(32, 0, 0), lineup)
-fs.writeFile(process.args[1], serde.encode("json", { map = collect(map), lineup = collect(lineup), mapMeshes = mapMeshes, lineupMeshes = takeMeshes() }))
+local ground = { x0 = -260, z0 = -460, step = 4, nx = 131, nz = 181, points = {}, ponds = Zones.Ponds }
+for k = 0, ground.nz - 1 do
+	for i = 0, ground.nx - 1 do
+		local x, z = ground.x0 + i * 4, ground.z0 + k * 4
+		local color = Zones.Colors[Zones.surface(x, z)]
+		table.insert(ground.points, { Zones.height(x, z), color.R, color.G, color.B })
+	end
+end
+fs.writeFile(process.args[1], serde.encode("json", { ground = ground, map = collect(map), lineup = collect(lineup), mapMeshes = mapMeshes, lineupMeshes = takeMeshes() }))
 print(#collect(map), "map parts")

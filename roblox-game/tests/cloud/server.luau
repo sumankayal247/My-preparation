@@ -187,6 +187,8 @@ prompts[plot.prompt](b)
 check("house upgrades", sb.data.house == 2 and sb.data.coins < 100, sb.data.coins)
 local before = sb.data.coins
 task.wait(3.1)
+check("ranking score and best beast are shared", b:GetAttribute("Score") > 0 and b:GetAttribute("Best") == "Shade", b:GetAttribute("Best"))
+check("home beasts are placed", game_.plots[sb.plot].live:FindFirstChild("BeastSpot") ~= nil)
 check("coins are earned", sb.data.coins > before, sb.data.coins - before)
 remotes.Equip.OnServerEvent:Fire(b, "Magmaw")
 check("cannot equip a critter you don't own", sb.data.equipped == "Shade")

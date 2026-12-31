@@ -31,9 +31,11 @@ end
 local cf = CFrame.new(5, 10, -7) * CFrame.Angles(0, math.pi / 2, 0)
 for name, info in Config.Creatures do
 	local m = Build.critter(name, CFrame.new(0, 1.6, 0), 1, workspace)
-	local box, size = m:GetBoundingBox()
-	local feet = box.Position.Y - size.Y / 2
-	local ok = m.PrimaryPart and m:FindFirstChild("Glow") and m.Glow.Material == Enum.Material.Neon and math.abs(feet) < 0.6
+	local size = m:GetExtentsSize()
+	local feet = math.huge
+	for _, p in m:GetChildren() do feet = math.min(feet, p.Position.Y - p.Size.Y / 2) end
+	local ok = m.PrimaryPart and (m:FindFirstChild("Head_Glow") or name == "Nibbin" or name == "Mothkin") and math.abs(feet) < 0.6
+	for _, b in require(shared_.Rigs)[name].bones do if not m:FindFirstChild(b[1]) and not m:FindFirstChild(b[1] .. "_Glow") then ok = false print("missing bone", b[1]) end end
 	if not ok then bad += 1 end
 	print(ok and "ok  " or "BAD ", name, "size", size, "feet", feet)
 	Build.aura(m, name)
@@ -47,7 +49,30 @@ critter:PivotTo(CFrame.new(0, 50, 0))
 print("pivot ok", (critter:GetPivot().Position - Vector3.new(0, 50, 0)).Magnitude < 0.01)
 local t = os.clock()
 World.build(workspace)
+local Zones = require(shared_.Zones)
+local t2 = os.clock()
+Zones.sculpt(workspace.Terrain)
+print("terrain seconds", os.clock() - t2)
 print("map seconds", os.clock() - t, "objects", #workspace.Island:GetDescendants())
+task.wait(1)
+-- the ground must be where the numbers say, so props and beasts neither float nor sink
+local worst, where = 0, nil
+local only = RaycastParams.new() only.FilterType = Enum.RaycastFilterType.Include only.FilterDescendantsInstances = { workspace.Terrain } only.IgnoreWater = true
+for x = -170, 170, 17 do for z = -360, 170, 13 do
+	local hit = workspace:Raycast(Vector3.new(x, 40, z), Vector3.new(0, -80, 0), only)
+	local off = hit and math.abs(hit.Position.Y - Zones.height(x, z)) or 99
+	if off > worst then worst, where = off, Vector3.new(x, hit and hit.Position.Y or -99, z) end
+end end
+print("ground error at most", worst, where, where and Zones.height(where.X, where.Z))
+if worst > 1.2 then bad += 1 end
+for _, spot in { Vector3.new(0, 0, 60), Vector3.new(0, 0, -100), Vector3.new(95, 0, -180), Vector3.new(-150, 0, 50) } do
+	local hit = workspace:Raycast(spot + Vector3.new(0, 30, 0), Vector3.new(0, -60, 0), only)
+	if not hit or math.abs(hit.Position.Y) > 0.12 then bad += 1 print("BAD level ground", spot, hit and hit.Position.Y) end
+end
+only.IgnoreWater = false
+for _, p in Zones.Ponds do local hit = workspace:Raycast(Vector3.new(p.x, 30, p.z), Vector3.new(0, -60, 0), only) print("pond", p.frozen, hit and hit.Material, hit and hit.Position.Y) end
+local sea = workspace:Raycast(Vector3.new(600, 30, 0), Vector3.new(0, -60, 0), only) print("sea", sea and sea.Material, sea and sea.Position.Y)
+sea = workspace:Raycast(Vector3.new(245, 30, 0), Vector3.new(0, -60, 0), only) print("near sea", sea and sea.Material, sea and sea.Position.Y)
 -- walk rays: open paths must be clear, caves enterable, towers climbable
 local function clear(from, to) local hit = workspace:Raycast(from, to - from) return not hit, hit and hit.Instance:GetFullName() end
 print("cave entrance clear", clear(Vector3.new(95, 3, -165), Vector3.new(95, 3, -193)))

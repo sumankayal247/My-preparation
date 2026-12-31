@@ -10,13 +10,16 @@ for _, name in { "State", "Notice", "Hatched", "PowerUsed" } do
 end
 local guard = Build.part(workspace, Vector3.new(4, 4, 4), CFrame.new(World.Lair), Color3.new(), { name = "Guardian" })
 local egg = Build.egg("Meadow", CFrame.new(0, 3, -80), 1, workspace) egg:SetAttribute("Kind", "Meadow") egg:AddTag("NestEgg")
-Build.critter("Voltfang", CFrame.new(0, 3, 0), 1, workspace):AddTag("Critter")
+for i, name in { "Voltfang", "Sparkit", "Magmaw" } do local m = Build.part(workspace, Vector3.one, CFrame.new(i * 8, 0, 60), Color3.new(), { solid = false }) m:SetAttribute("Beast", name) m:AddTag("Critter") end
+local home = Build.part(workspace, Vector3.one, CFrame.new(-20, 0, 90), Color3.new()) home:SetAttribute("Level", 5) home:AddTag("Windows")
+local Zones = require(rs.Shared.Zones)
+Zones.sculpt(workspace.Terrain)
 
 local me = Instance.new("Folder")
 local guiHolder = Instance.new("Folder") guiHolder.Name = "PlayerGui" guiHolder.Parent = me
 local character = game.Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
 character.Parent = workspace
-local face = setmetatable({ Character = character, UserId = 1 }, { __index = function(_, k)
+local face = setmetatable({ Character = character, UserId = 1, DisplayName = "Ana" }, { __index = function(_, k)
 	if k == "RespawnLocation" then return workspace.Island.Plot1.Spawn end
 	local v = me[k]
 	if type(v) == "function" then return function(_, ...) return v(me, ...) end end
@@ -38,6 +41,7 @@ for _, item in client:GetChildren() do
 	item.Source = item:IsA("ModuleScript") and s or s .. "\nreturn true"
 end
 shared.Mock.Gui = guiHolder
+me:SetAttribute("Beast", "Sparkit") me:SetAttribute("Best", "Infernyx") me:SetAttribute("BestLevel", 3) me:SetAttribute("Score", 54321)
 me:SetAttribute("Coins", 12345) me:SetAttribute("Income", 7)
 local errors = 0
 game:GetService("LogService").MessageOut:Connect(function(text, kind)
@@ -62,6 +66,41 @@ end
 Hud.onEquip("Voltfang") Hud.onEquip("Magmaw")
 assert(shared.Mock.equipped == "Voltfang")
 egg.Parent = nil frames(2) egg.Parent = workspace frames(3)
+-- run past every area with each beast in turn, jumping, fighting, by day and night
+local Config_ = Config
+local root = character.HumanoidRootPart
+root.Anchored = true
+workspace.CurrentCamera = workspace.CurrentCamera or Instance.new("Camera", workspace)
+local n = 0
+for name in Config_.Creatures do
+	n += 1
+	me:SetAttribute("Beast", name)
+	for i = 1, 25 do
+		root.CFrame = CFrame.new(-150 + n * 24, 3 + (i % 9 == 0 and 4 or 0), 40 - n * 34 + i)
+		workspace.CurrentCamera.CFrame = root.CFrame * CFrame.new(0, 6, 14)
+		if i == 10 then me:SetAttribute("Act", n) end
+		frame:Fire(1 / 60)
+	end
+	task.wait(0.15)
+end
+local loose = 0
+for _, m in workspace:GetChildren() do
+	if m:IsA("Model") and Config_.Creatures[m.Name] then
+		local size = m:GetExtentsSize()
+		if size.Magnitude > 22 or size ~= size then loose += 1 print("SCATTERED", m.Name, size) end
+	end
+end
+print("beasts in one piece", loose == 0)
+errors += loose
+root.CFrame = CFrame.new(20, 3, 70) workspace.CurrentCamera.CFrame = CFrame.new(20, 8, 84)
+frames(60)
+local board = 0
+for _, d in workspace:GetDescendants() do if d:IsA("TextLabel") and d.Text == "54.3K" then board += 1 end end
+print("ranking shows score", board >= 2, "podium beast", workspace:FindFirstChild("Winner") ~= nil, "rooms", workspace:FindFirstChild("Rooms") and #workspace.Rooms:GetChildren())
+if board < 2 or not workspace:FindFirstChild("Winner") then errors += 1 end
+local Scene = require(client.Scene)
+task.spawn(Scene.opening) frames(10)
+print("zone", require(client.Sky).zone)
 local t = os.clock()
 for _ = 1, 200 do frame:Fire(1 / 60) end
 print("client work per frame ms", (os.clock() - t) / 200 * 1000)

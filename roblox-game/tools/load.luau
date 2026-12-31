@@ -11,7 +11,7 @@ local function load(name)
 		local env = { require = function(path)
 			return load((path:gsub("^%./", "")))
 		end }
-		for _, global in { "Instance", "Vector3", "CFrame", "Color3", "UDim", "UDim2", "Vector2", "Enum" } do
+		for _, global in { "Instance", "Vector3", "CFrame", "Color3", "UDim", "UDim2", "Vector2", "Enum", "Region3", "ColorSequence", "NumberSequence", "NumberSequenceKeypoint", "NumberRange" } do
 			env[global] = roblox[global]
 		end
 		cache[name] = luau.load(source, { debugName = name, environment = env, injectGlobals = true })()

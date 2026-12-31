@@ -47,6 +47,16 @@ window.build = parts => {
   }
   window.scene = scene; window.sun = sun
 }
+window.addGround = g => {
+  const pos = [], col = [], idx = [], c = new THREE.Color()
+  g.points.forEach(([h, r, gg, b], n) => { pos.push(g.x0 + (n % g.nx) * g.step, h, g.z0 + Math.floor(n / g.nx) * g.step); c.setRGB(r, gg, b, THREE.SRGBColorSpace); col.push(c.r, c.g, c.b) })
+  for (let k = 0; k < g.nz - 1; k++) for (let i = 0; i < g.nx - 1; i++) { const a = k * g.nx + i; idx.push(a, a + g.nx, a + 1, a + 1, a + g.nx, a + g.nx + 1) }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals()
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); m.receiveShadow = true; window.scene.add(m)
+  const water = new THREE.MeshStandardMaterial({ color: 0x287c9e, roughness: 0.15, transparent: true, opacity: 0.8 })
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(2048, 2048).rotateX(-Math.PI / 2), water); sea.position.set(0, -2.4, -100); window.scene.add(sea)
+  for (const p of g.ponds) if (!p.frozen) { const d = new THREE.Mesh(new THREE.CircleGeometry(p.r + 3, 32).rotateX(-Math.PI / 2), water); d.position.set(p.x, -0.7, p.z); window.scene.add(d) }
+}
 window.addGlb = async (b64, x, y, z, k, r) => {
   const buf = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer
   const g = await new GLTFLoader().parseAsync(buf, '')
@@ -61,7 +71,7 @@ window.addMeshes = async (files, list) => {
     const at = list.filter(m => m.name === n)
     cache[n].traverse(o => {
       if (!o.isMesh) return
-      const neon = o.name === 'Glow' || o.parent?.name === 'Glow'
+      const neon = /Glow$/.test(o.name) || /Glow$/.test(o.parent?.name)
       const mesh = new THREE.InstancedMesh(o.geometry, neon ? new THREE.MeshBasicMaterial() : o.material, at.length)
       if (neon) at.forEach((m, i) => mesh.setColorAt(i, new THREE.Color().setRGB(...(m.glow ?? [1, 0.9, 0.6]), THREE.SRGBColorSpace)))
       at.forEach(({ cf: c, scale }, i) => mesh.setMatrixAt(i, new THREE.Matrix4().set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1).scale(new THREE.Vector3(...scale)).multiply(o.matrixWorld)))
@@ -80,7 +90,7 @@ window.shoot = (w, h, from, to, fov, span) => {
 const built = require('esbuild').buildSync({ stdin: { contents: app, resolveDir: process.cwd() }, bundle: true, write: false, format: 'iife' }).outputFiles[0].text
 const data = JSON.parse(fs.readFileSync(scenePath))
 const VIEWS = {
-  map: { horizon: [[0, 9, 40], [40, 22, -300], 70, 200], sea: [[-150, 14, 20], [-600, 40, 60], 70, 200], overview: [[0, 330, 330], [0, 0, -90], 50, 330], town: [[45, 32, 62], [0, 4, -5], 60, 110], plot: [[-30, 16, 48], [-30, 4, 85], 70, 60], wild: [[18, 12, -62], [0, 8, -170], 65, 150], cave: [[95, 13, -145], [95, 8, -195], 60, 80], tower: [[5, 16, -235], [-70, 24, -310], 60, 110] },
+  map: { podium: [[4, 15, 66], [4, 7, 8], 62, 90], overview: [[0, 330, 330], [0, 0, -90], 50, 330], plot: [[-30, 16, 48], [-30, 4, 85], 70, 60], blossom: [[-92, 14, -58], [-125, 5, -115], 65, 110], marsh: [[122, 13, -56], [168, 0, -110], 65, 110], frost: [[-72, 16, -160], [-150, 4, -225], 65, 110], canyon: [[95, 22, -150], [130, 5, -225], 65, 110], ember: [[-20, 16, -288], [-110, 5, -335], 65, 110], moor: [[22, 14, -292], [110, 5, -330], 65, 110], hollow: [[0, 12, -118], [0, 8, -185], 65, 110], horizon: [[0, 9, 40], [40, 22, -300], 70, 200] },
   lineup: { beastsA: [[27, 5, -17], [27, 3, 0], 60, 40], beastsB: [[0, 5, -17], [0, 3, 0], 60, 40], beastsC: [[-27, 5, -17], [-27, 3, 0], 60, 40] },
 }
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
@@ -90,6 +100,7 @@ await page.setContent('<body></body>'); await page.addScriptTag({ content: built
 for (const set in VIEWS) {
   if (!data[set]) continue
   await page.evaluate(p => window.build(p), data[set])
+  if (set === 'map' && data.ground) await page.evaluate(g => window.addGround(g), data.ground)
   const placed = data[set + 'Meshes'] ?? []
   if (process.argv[4] && placed.length) {
     const files = Object.fromEntries([...new Set(placed.map(m => m.name))].map(n => [n, fs.readFileSync(`${process.argv[4]}/${n}.glb`).toString('base64')]))
@@ -99,18 +110,5 @@ for (const set in VIEWS) {
     await page.evaluate(v => window.shoot(1280, 720, ...v), v)
     await page.screenshot({ path: `${out}/${name}.png` })
   }
-}
-// optional: node tools/preview.mjs scene.json out glbdir  also renders the sculpted meshes
-const glb = process.argv[4]
-if (glb) {
-  const show = async (file, items, view) => {
-    await page.evaluate(() => window.build([{ shape: 'Block', size: [900, 1, 900], cf: [0, -0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], color: [0.56, 0.78, 0.45], material: 'Grass', alpha: 1 }]))
-    for (const [n, x, y, z, k, r] of items) await page.evaluate(a => window.addGlb(...a), [fs.readFileSync(`${glb}/${n}.glb`).toString('base64'), x, y, z, k ?? 1, r ?? 0])
-    await page.evaluate(v => window.shoot(1280, 720, ...v), view)
-    await page.screenshot({ path: `${out}/${file}.png` })
-  }
-  const beasts = ['Voltfang', 'Razorclaw', 'Infernyx', 'Shade', 'Wraithcoil', 'Dreadlich', 'Spineback', 'Venomire', 'Magmaw']
-  for (let r = 0; r < 3; r++) await show('beasts' + r, beasts.slice(r * 3, r * 3 + 3).map((n, i) => [n, (1 - i) * 9, 1.6, 0, 1, 0.45]), [[0, 5, -17], [0, 3, 0], 42, 25])
-  await show('guardian', [['Guardian', 9, 0, 0, 1, 0.3], ['MeadowEgg', -3, 2, -8], ['CaveEgg', -7, 2, -8], ['TowerEgg', -11, 2, -8], ['DeadTree', -9, 0, 8], ['Spire', -22, 0, 10]], [[0, 11, -36], [0, 9.5, 0], 46, 50])
 }
 await browser.close()

@@ -28,7 +28,7 @@ function Rules.hatch(odds, roll)
 end
 
 function Rules.newData(config)
-	return { coins = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0 }
+	return { coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0 }
 end
 
 function Rules.addCreature(data, name)
@@ -41,6 +41,38 @@ function Rules.income(data, config)
 		total += config.Creatures[name].income * level
 	end
 	return total * config.Houses[data.house].multiplier
+end
+
+-- coins from work: they count for the ranking even after being spent
+function Rules.earn(data, config)
+	local amount = Rules.income(data, config)
+	data.coins += amount
+	data.earned += amount
+end
+
+-- the beast to show off: highest tier, then the one earning most
+function Rules.best(data, config)
+	local best, rank
+	for name, level in data.creatures do
+		local info = config.Creatures[name]
+		local value = config.Tiers[info.tier].order * 1e9 + info.income * level + (name == data.equipped and 0.5 or 0)
+		if not rank or value > rank or (value == rank and name < best) then
+			best, rank = name, value
+		end
+	end
+	return best
+end
+
+-- players in ranking order; ties go to whoever joined first, so places never flicker
+function Rules.ranking(list)
+	local sorted = table.clone(list)
+	table.sort(sorted, function(a, b)
+		if a.score ~= b.score then
+			return a.score > b.score
+		end
+		return a.order < b.order
+	end)
+	return sorted
 end
 
 function Rules.upgradeHouse(data, config)
@@ -66,6 +98,7 @@ function Rules.sanitize(saved, config)
 		return data
 	end
 	data.coins = whole(saved.coins, 0, 1e15, 0)
+	data.earned = whole(saved.earned, 0, 1e15, data.coins)
 	data.house = whole(saved.house, 1, #config.Houses, 1)
 	data.step = whole(saved.step, 1, 4, 1)
 	data.powerReady = whole(saved.powerReady, 0, 1e11, 0)

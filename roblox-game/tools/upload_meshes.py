@@ -1,4 +1,4 @@
-"""python3 tools/upload_meshes.py <glbdir> <userId> <ids.json>: uploads every .glb as a Roblox model"""
+"""python3 tools/upload_meshes.py <dir> <userId> <ids.json>: uploads every new .glb as a Roblox model and .png as an image"""
 import json, os, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 folder, user, store = sys.argv[1:4]
@@ -11,9 +11,11 @@ def curl(*args):
     except ValueError:
         return {"raw": out}
 
-def send(name):
-    request = json.dumps({"assetType": "Model", "displayName": f"CritterClash {name}", "description": "Game model", "creationContext": {"creator": {"userId": user}}})
-    op = curl("-X", "POST", "https://apis.roblox.com/assets/v1/assets", "-F", f"request={request}", "-F", f"fileContent=@{folder}/{name}.glb;type=model/gltf-binary")
+def send(file):
+    name, kind = os.path.splitext(file)
+    asset, mime = ("Model", "model/gltf-binary") if kind == ".glb" else ("Image", "image/png")
+    request = json.dumps({"assetType": asset, "displayName": f"CritterClash {name}", "description": "Game asset", "creationContext": {"creator": {"userId": user}}})
+    op = curl("-X", "POST", "https://apis.roblox.com/assets/v1/assets", "-F", f"request={request}", "-F", f"fileContent=@{folder}/{file};type={mime}")
     if "operationId" not in op:
         return name, op
     for _ in range(25):
@@ -23,7 +25,7 @@ def send(name):
             return name, r.get("response", {}).get("assetId") or r
     return name, "timeout"
 
-names = [f[:-4] for f in sorted(os.listdir(folder)) if f.endswith(".glb") and f[:-4] not in ids]
+names = [f for f in sorted(os.listdir(folder)) if f[-4:] in (".glb", ".png") and f[:-4] not in ids]
 with ThreadPoolExecutor(4) as pool:
     for name, result in pool.map(send, names):
         print(name, result, flush=True)

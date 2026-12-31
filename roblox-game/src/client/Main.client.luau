@@ -175,3 +175,10 @@ RunService.Heartbeat:Connect(function()
 end)
 
 require(script.Parent.Effects)
+local Scene = require(script.Parent.Scene)
+task.spawn(function()
+	while not player:GetAttribute("Ready") do
+		task.wait(0.1)
+	end
+	Scene.opening()
+end)

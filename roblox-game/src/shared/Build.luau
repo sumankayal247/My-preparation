@@ -94,11 +94,12 @@ function Build.mesh(name, cf, scale, parent, colors)
 		p.Size = template.Size * stretch
 		p.CFrame = cf * CFrame.new(template.Position * stretch) * template.CFrame.Rotation
 		p.PivotOffset = p.CFrame:ToObjectSpace(cf)
-		local color = colors and colors[p.Name]
+		local glows = p.Name:match("Glow$") ~= nil -- beasts have one per bone: Head_Glow
+		local color = colors and colors[glows and "Glow" or p.Name]
 		if color then
 			p.Color = color
 		end
-		if p.Name == "Glow" then
+		if glows then
 			p.Material = Enum.Material.Neon
 			p.CastShadow = false
 		end

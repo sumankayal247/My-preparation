@@ -20,7 +20,7 @@ return {
 	StealRange = 5,
 	StealImmunity = 3,
 	RepeatStealDelay = 45, -- before the same thief can rob the same player again
-	Starter = "Voltfang",
+	Starter = "Sparkit",
 
 	-- shared by everything collectible: beasts and eggs now, weapons later
 	Tiers = {
@@ -34,16 +34,20 @@ return {
 		God = { order = 8, color = rgb(255, 245, 170) },
 	},
 	AnnounceTier = 6, -- hatching this tier or better is told to the whole server
+	-- small and friendly at the bottom, bigger and more frightening every tier up
 	Creatures = {
-		Voltfang = { power = "Speed", tier = "Common", income = 1, color = rgb(95, 110, 190), glow = rgb(255, 225, 60), scale = 0.95 },
-		Razorclaw = { power = "Speed", tier = "Epic", income = 16, color = rgb(240, 120, 50), glow = rgb(255, 150, 40), scale = 0.9 },
-		Infernyx = { power = "Speed", tier = "Demigod", income = 320, color = rgb(215, 45, 45), glow = rgb(255, 120, 20), scale = 0.85 },
-		Shade = { power = "Invisible", tier = "Rare", income = 7, color = rgb(130, 90, 210), glow = rgb(190, 90, 255), scale = 0.9 },
-		Wraithcoil = { power = "Invisible", tier = "Legendary", income = 45, color = rgb(60, 170, 210), glow = rgb(60, 255, 240), scale = 0.95 },
-		Dreadlich = { power = "Invisible", tier = "God", income = 900, color = rgb(90, 70, 150), glow = rgb(140, 255, 90), scale = 1 },
-		Spineback = { power = "Climb", tier = "Uncommon", income = 3, color = rgb(110, 180, 70), glow = rgb(200, 255, 60), scale = 1 },
-		Venomire = { power = "Climb", tier = "Epic", income = 18, color = rgb(40, 135, 120), glow = rgb(60, 255, 150), scale = 0.95 },
-		Magmaw = { power = "Climb", tier = "Mythical", income = 120, color = rgb(190, 85, 60), glow = rgb(255, 85, 20), scale = 1.05 },
+		Sparkit = { power = "Speed", tier = "Common", income = 1, color = rgb(255, 205, 80), glow = rgb(255, 235, 90), scale = 0.75 },
+		Mothkin = { power = "Invisible", tier = "Common", income = 1, color = rgb(200, 175, 240), glow = rgb(150, 235, 255), scale = 0.75 },
+		Nibbin = { power = "Climb", tier = "Common", income = 1, color = rgb(225, 125, 70), glow = rgb(160, 255, 80), scale = 0.75 },
+		Spineback = { power = "Climb", tier = "Uncommon", income = 3, color = rgb(110, 180, 70), glow = rgb(200, 255, 60), scale = 0.85 },
+		Voltfang = { power = "Speed", tier = "Rare", income = 7, color = rgb(95, 110, 190), glow = rgb(255, 225, 60), scale = 0.95 },
+		Shade = { power = "Invisible", tier = "Rare", income = 7, color = rgb(130, 90, 210), glow = rgb(190, 90, 255), scale = 0.95 },
+		Razorclaw = { power = "Speed", tier = "Epic", income = 16, color = rgb(240, 120, 50), glow = rgb(255, 150, 40), scale = 1.05 },
+		Venomire = { power = "Climb", tier = "Epic", income = 18, color = rgb(40, 135, 120), glow = rgb(60, 255, 150), scale = 1.05 },
+		Wraithcoil = { power = "Invisible", tier = "Legendary", income = 45, color = rgb(60, 170, 210), glow = rgb(60, 255, 240), scale = 1.15 },
+		Magmaw = { power = "Climb", tier = "Mythical", income = 120, color = rgb(190, 85, 60), glow = rgb(255, 85, 20), scale = 1.2 },
+		Infernyx = { power = "Speed", tier = "Demigod", income = 320, color = rgb(215, 45, 45), glow = rgb(255, 120, 20), scale = 1.2 },
+		Dreadlich = { power = "Invisible", tier = "God", income = 900, color = rgb(90, 70, 150), glow = rgb(140, 255, 90), scale = 1.3 },
 	},
 	Powers = {
 		Speed = { icon = "⚡", text = "Run much faster" },
@@ -53,8 +57,8 @@ return {
 
 	-- hatch odds in percent
 	Eggs = {
-		Meadow = { tier = "Common", glow = rgb(150, 255, 90), odds = { Voltfang = 52, Spineback = 28, Shade = 13, Razorclaw = 4, Venomire = 2.5, Wraithcoil = 0.5 } },
-		Cave = { tier = "Epic", glow = rgb(90, 170, 255), odds = { Spineback = 30, Shade = 30, Razorclaw = 17, Venomire = 14, Wraithcoil = 7, Magmaw = 1.8, Infernyx = 0.2 } },
+		Meadow = { tier = "Common", glow = rgb(150, 255, 90), odds = { Sparkit = 18, Mothkin = 17, Nibbin = 17, Spineback = 28, Voltfang = 7, Shade = 6, Razorclaw = 4, Venomire = 2.5, Wraithcoil = 0.5 } },
+		Cave = { tier = "Epic", glow = rgb(90, 170, 255), odds = { Spineback = 30, Voltfang = 15, Shade = 15, Razorclaw = 17, Venomire = 14, Wraithcoil = 7, Magmaw = 1.8, Infernyx = 0.2 } },
 		Tower = { tier = "Mythical", glow = rgb(255, 140, 40), odds = { Razorclaw = 30, Venomire = 28, Wraithcoil = 25, Magmaw = 12, Infernyx = 4, Dreadlich = 1 } },
 	},
 
@@ -69,4 +73,7 @@ return {
 
 	-- uploaded audio asset ids; 0 = built-in ping as a stand-in (music stays silent)
 	Sounds = { grab = 138080898948389, hatch = 88174782745797, power = 132988215752881, stolen = 96846968219656, caught = 120665236817970, swap = 86156251253575, upgrade = 98254170156785, roar = 83220938995155, music = 71623469113520 },
+
+	-- painted by tools/make_textures.py
+	Textures = { Cracks = "rbxassetid://123644285024621", Flake = "rbxassetid://119594051301435", Grime = "rbxassetid://105057092321795", Lava = "rbxassetid://73355783192490", Leaves = "rbxassetid://126763892005489", Moss = "rbxassetid://77673146015745", Petal = "rbxassetid://109732373929316", Puff = "rbxassetid://131377429684256", Ripple = "rbxassetid://85057778647842", Rune = "rbxassetid://137138453944204", Shaft = "rbxassetid://101288944891038", Streak = "rbxassetid://124715434828228" },
 }

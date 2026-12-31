@@ -3,7 +3,7 @@
 Each model becomes one mesh coloured by a tiny shared palette image, so the game draws one
 object instead of dozens of parts.
 """
-import json, math, os, sys
+import json, math, os, re, sys
 import bpy  # must come first: it provides bmesh and mathutils
 import bmesh
 import numpy as np
@@ -238,12 +238,11 @@ def cloud(seed):
     s.add(decimate(blend(parts, 0.9, 0.25), 500), (1, 1, 1), True)
     return {"Main": s}
 
-def cave():
+def cave(cap=((0.4, 0.62, 0.32), (0.6, 0.78, 0.4)), dark=(0.36, 0.36, 0.45), stone=(0.5, 0.5, 0.58)):
     s = Sculpt()
-    dark, stone, moss = (0.36, 0.36, 0.45), (0.5, 0.5, 0.58), (0.4, 0.62, 0.32)
     def shade(c, n):
         if n.y > 0.45 and c.y > 13:
-            return mixc(moss, (0.6, 0.78, 0.4), round(n.y * 2) / 2 * 0.5)
+            return mixc(*cap, round(n.y * 2) / 2 * 0.5)
         return mixc(dark, stone, round(max(0, min(1, c.y / 26 + n.y * 0.4)) * 4) / 4)
     for i, (x, y, z, sx, sy, sz) in enumerate(((0, 9, -17, 40, 26, 13), (-17.5, 8, -4, 13, 24, 30), (17.5, 8, -4, 13, 24, 30), (0, 21.5, -4, 44, 13, 34), (-19, 4, 11, 12, 15, 13), (19.5, 3, 11, 13, 12, 12), (-6, 26, -8, 22, 9, 18), (10, 25.5, -3, 17, 8, 15))):
         bm = bmesh.new()
@@ -255,7 +254,218 @@ def cave():
         s.add(bm, dark, False, shade)
     return {"Main": s}
 
+def cone(s, base, tip, r1, r2, rgb, sides=6, shade=None):
+    base, tip = Vector(base), Vector(tip)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=sides, radius1=r1, radius2=r2, depth=(tip - base).length)
+    bm.transform(Matrix.Translation((base + tip) / 2) @ (tip - base).to_track_quat("Z", "Y").to_matrix().to_4x4())
+    s.add(bm, rgb, False, shade or (lambda c, n: mixc(rgb, (0, 0, 0), 0.25 * (0.5 - n.y / 2))))
+
+def box(s, center, size, rgb, turn=0, bevel=0.12):
+    p = {"shape": "Block", "size": size, "cf": [*center, math.cos(turn), 0, math.sin(turn), 0, 1, 0, -math.sin(turn), 0, math.cos(turn)]}
+    s.add(solid(p, bevel), rgb, False, lambda c, n: mixc(rgb, (0, 0, 0), 0.22 * (0.5 - n.y / 2)))
+
+def snowpine():
+    s = pine()["Main"]
+    for i in range(5):  # snow lying on each ring of branches
+        w, y = 9.4 - i * 1.75, 4 + i * 2.5
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=w * 0.4, radius2=w * 0.06, depth=3.1)
+        bm.transform(Matrix.Translation((0, y + 2.45, 0)) @ Matrix.Rotation(i * 0.7, 4, "Y") @ SWAP.inverted())
+        for k, v in enumerate(sorted((v for v in bm.verts if v.co.y < y + 1.5), key=lambda v: math.atan2(v.co.z, v.co.x))):
+            v.co.x *= 1.14 if k % 2 else 0.8; v.co.z *= 1.14 if k % 2 else 0.8
+        s.add(bm, (0.93, 0.96, 1), False, lambda c, n: (0.95, 0.98, 1) if n.y > 0.3 else (0.76, 0.85, 0.96))
+    return {"Main": s}
+
+def willow():
+    s = Sculpt()
+    trunk(s, 9, 1.1, 0.6, (0.33, 0.27, 0.2), 1.0)
+    low, high = (0.2, 0.36, 0.22), (0.5, 0.62, 0.3)
+    s.add(lump((0.6, 11, 0), (8.5, 4.6, 8.5), 2, 0.3, 5), low, False, lambda c, n: mixc(low, high, round(max(0, n.y) * 4) / 4))
+    for i in range(22):
+        a, r = i * 2.4, 2.4 + (i * 7 % 5) * 0.42
+        x, z = 0.6 + math.cos(a) * r, math.sin(a) * r
+        tone = mixc(low, high, (i * 3 % 5) / 6)
+        drop = 5.2 - (i * 5 % 4) * 1.1
+        cone(s, (x, 11, z), (x * 1.16, 10.6 - drop, z * 1.2), 0.75, 0.12, tone, 4)
+    return {"Main": s}
+
+def mushroom():
+    s, g = Sculpt(), Sculpt()
+    for x, z, h, w in ((0, 0, 5.5, 5), (2.6, 1, 2.8, 2.7), (-2.1, 1.6, 2, 2)):
+        cone(s, (x, -0.4, z), (x + 0.2, h, z), w * 0.14, w * 0.09, (0.78, 0.72, 0.8), 8)
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.5)
+        for v in bm.verts:
+            v.co.y = max(v.co.y, -0.06)
+        bm.transform(Matrix.Translation((x + 0.2, h - 0.2, z)) @ Matrix.Diagonal((w, w * 0.85, w, 1)))
+        s.add(bm, (0.4, 0.2, 0.55), False, lambda c, n: mixc((0.3, 0.14, 0.45), (0.62, 0.32, 0.75), round(max(0, n.y) * 4) / 4))
+        for k in range(7):
+            a = k * 2.4
+            out, up = (0.2 + (k % 3) * 0.12) * w, 0
+            up = math.sqrt(max(0, 1 - (out / (w * 0.5)) ** 2)) * w * 0.425
+            g.add(lump((x + 0.2 + math.cos(a) * out, h - 0.2 + up, z + math.sin(a) * out), (w * 0.14, w * 0.09, w * 0.14), 1, 0, 0), (1, 1, 1), False)
+        for k in range(10):  # glowing gills
+            a = k / 10 * math.pi * 2
+            cone(g, (x + 0.2 + math.cos(a) * w * 0.12, h - 0.45, z + math.sin(a) * w * 0.12), (x + 0.2 + math.cos(a) * w * 0.42, h - 0.3, z + math.sin(a) * w * 0.42), 0.07 * w ** 0.5, 0.03, (1, 1, 1), 3)
+    return {"Main": s, "Glow": g}
+
+def reeds():
+    s = Sculpt()
+    for i in range(15):
+        a, r = i * 2.4, 0.25 + (i * 7 % 6) * 0.24
+        x, z, h = math.cos(a) * r, math.sin(a) * r, 3 + (i * 5 % 4) * 0.8
+        cone(s, (x, -0.6, z), (x * 1.5, h, z * 1.5), 0.13, 0.02, mixc((0.3, 0.42, 0.18), (0.6, 0.62, 0.28), (i % 4) / 3), 3)
+        if i % 3 == 0:
+            cone(s, (x * 1.36, h * 0.72, z * 1.36), (x * 1.5, h + 0.1, z * 1.5), 0.2, 0.17, (0.38, 0.22, 0.12), 6)
+    return {"Main": s}
+
+def lily():
+    s = Sculpt()
+    for x, z, w, t in ((0, 0, 2.1, 0), (2.4, 0.8, 1.5, 2), (0.6, 2.2, 1.2, 4)):
+        bm = bmesh.new()
+        ring = [bm.verts.new((x + math.cos(t + k / 12 * 5.7) * w, 0.04 + 0.05 * (k % 2), z + math.sin(t + k / 12 * 5.7) * w)) for k in range(13)]
+        mid = bm.verts.new((x, 0, z))
+        for k in range(12):
+            bm.faces.new((mid, ring[k + 1], ring[k]))
+        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.1)
+        s.add(bm, (0.24, 0.5, 0.26), False, lambda c, n: mixc((0.18, 0.42, 0.24), (0.42, 0.66, 0.3), 0.8 * (noise.noise(c * 1.4) > 0)))
+    for k in range(9):
+        a = k * 2.4
+        cone(s, (0.2, 0.1, 0), (0.2 + math.cos(a) * 0.7, 0.75 - (k % 3) * 0.12, math.sin(a) * 0.7), 0.2, 0.03, mixc((1, 0.62, 0.78), (1, 0.92, 0.95), (k % 3) / 2), 4)
+    return {"Main": s}
+
+def shards(rgb_low, rgb_high, glow):
+    s, g = Sculpt(), Sculpt()
+    for i in range(9):
+        a, r = i * 2.4, 0 if i == 0 else 0.9 + (i % 3) * 0.55
+        h = 8.5 if i == 0 else 5.6 - (i * 3 % 5) * 0.85
+        base, tip = Vector((math.cos(a) * r, -0.5, math.sin(a) * r)), Vector((math.cos(a) * r * 2.3, h, math.sin(a) * r * 2.3))
+        w = 1.15 if i == 0 else 0.72
+        target = g if glow and i % 3 == 1 else s
+        shade = lambda c, n, h=h: mixc(rgb_low, rgb_high, round(max(0, min(1, c.y / h * 0.6 + n.y * 0.5 + n.x * 0.25)) * 5) / 5)
+        cone(target, base, base.lerp(tip, 0.78), w * 0.8, w, rgb_low, 6, shade)
+        cone(target, base.lerp(tip, 0.78), tip, w, 0.05, rgb_high, 6, shade)
+    return {"Main": s, "Glow": g} if glow else {"Main": s}
+
+def lavarock():
+    s, g = Sculpt(), Sculpt()
+    dark = (0.16, 0.13, 0.15)
+    for i, (x, y, z, w, h) in enumerate(((0, 1.6, 0, 5, 5.4), (2.6, 0.7, 1.2, 3.2, 3), (-2.3, 0.6, 0.9, 2.8, 2.6), (0.4, 0.4, -2.6, 2.6, 2.2))):
+        s.add(lump((x, y, z), (w, h, w * 0.9), 2, 0.9, i * 7 + 3), dark, False, lambda c, n: mixc(dark, (0.36, 0.28, 0.3), round(max(0, n.y) * 3) / 3 * 0.7))
+        g.add(lump((x, y - 0.1, z), (w * 0.86, h * 0.86, w * 0.78), 2, 0.5, i * 7 + 60), (1, 1, 1), False)
+    return {"Main": s, "Glow": g}
+
+def ruin():
+    s = Sculpt()
+    stone = (0.5, 0.49, 0.56)
+    for side, height in ((-1, 5), (1, 4)):
+        for i in range(height):
+            box(s, (side * 5 + (i % 2) * 0.16, 1 + i * 2, (i % 3) * 0.12), (3.1 - i * 0.08, 1.94, 3 - i * 0.08), mixc(stone, (0.62, 0.62, 0.68), (i * 3 % 4) / 6), i * 0.07, 0.24)
+    for k in range(5):  # what is left of the arch
+        a = math.pi * (0.94 - k * 0.12)
+        box(s, (math.cos(a) * 5, 10.6 + math.sin(a) * 3.2, 0.1), (2.1, 1.9, 2.7), mixc(stone, (0.4, 0.4, 0.5), (k % 2) * 0.5), 0, 0.24)
+    box(s, (2.4, 0.5, 2.8), (2.6, 1.6, 2), stone, 0.6, 0.24)
+    box(s, (6.9, 0.5, 2.2), (2, 1.5, 2), mixc(stone, (0.4, 0.4, 0.5), 0.5), 1.1, 0.24)
+    for x, y, z, w in ((-5, 10.6, 0, 3), (5, 8.6, 0, 2.6), (2.4, 1.3, 2.8, 2)):
+        s.add(lump((x, y, z), (w, 0.7, w), 2, 0.6, x), (0.35, 0.52, 0.28), False)
+    return {"Main": s}
+
+def tuft(blade, tip, petals=None):
+    s = Sculpt()
+    for i in range(9):
+        a, h = i * 2.4, 1.1 + (i * 5 % 4) * 0.28
+        cone(s, (math.cos(a) * 0.2, -0.3, math.sin(a) * 0.2), (math.cos(a) * 0.85, h, math.sin(a) * 0.85), 0.15, 0.02, mixc(blade, tip, (i % 3) / 2), 3)
+    for i in range(3 if petals else 0):
+        a = i * 2.1 + 0.5
+        x, z, h = math.cos(a) * 0.65, math.sin(a) * 0.65, 1.6 + i * 0.35
+        cone(s, (x * 0.4, 0, z * 0.4), (x, h, z), 0.06, 0.05, blade, 3)
+        for k in range(5):
+            t = k / 5 * math.pi * 2
+            cone(s, (x, h, z), (x + math.cos(t) * 0.46, h + 0.16, z + math.sin(t) * 0.46), 0.2, 0.08, petals[i % len(petals)], 4)
+        s.add(lump((x, h + 0.1, z), (0.28, 0.24, 0.28), 1, 0, 0), (1, 0.85, 0.35), False)
+    return {"Main": s}
+
+def log():
+    s = Sculpt()
+    bark = (0.36, 0.26, 0.19)
+    cone(s, (-4.4, 0.9, 0), (4.2, 1.05, 0.5), 1.15, 0.95, bark, 10, lambda c, n: (0.72, 0.56, 0.38) if abs(n.x) > 0.9 else mixc(bark, (0.24, 0.17, 0.13), 0.6 * (noise.noise(c * 1.5) > 0)))
+    cone(s, (1.5, 1.5, 0.3), (2.4, 3.2, 1.1), 0.36, 0.2, bark, 6)
+    s.add(lump((-1.6, 1.9, 0), (3.6, 0.8, 1.8), 2, 0.6, 4), (0.36, 0.55, 0.26), False)
+    for x, y, z in ((3, 1.1, -0.8), (2.3, 0.8, -1), (-3.4, 1, -1)):
+        cone(s, (x, y, z), (x, y + 0.12, z - 0.7), 0.5, 0.56, (0.85, 0.55, 0.3), 8)
+    return {"Main": s}
+
+def lantern():
+    s, g = Sculpt(), Sculpt()
+    iron, wood = (0.2, 0.2, 0.27), (0.4, 0.27, 0.19)
+    box(s, (0, 0.4, 0), (2, 1.2, 2), (0.45, 0.45, 0.52), 0, 0.25)
+    box(s, (0, 5.4, 0), (0.7, 9.4, 0.7), wood, 0.1, 0.14)
+    box(s, (0, 9.4, -0.9), (0.5, 0.5, 3.4), wood, 0, 0.12)
+    cone(s, (0, 7.6, 0), (0, 9.2, -1.6), 0.18, 0.18, wood, 5)
+    box(s, (0, 8.75, -2.2), (0.12, 0.9, 0.12), iron, 0, 0)
+    cone(s, (0, 7.75, -2.2), (0, 8.6, -2.2), 1.15, 0.2, iron, 6)
+    cone(s, (0, 5.9, -2.2), (0, 6.15, -2.2), 0.7, 0.8, iron, 6)
+    for k in range(6):
+        a = k / 6 * math.pi * 2
+        cone(s, (math.cos(a) * 0.7, 6.1, -2.2 + math.sin(a) * 0.7), (math.cos(a) * 0.82, 7.85, -2.2 + math.sin(a) * 0.82), 0.09, 0.09, iron, 4)
+    g.add(lump((0, 6.95, -2.2), (1.25, 1.6, 1.25), 2, 0, 0), (1, 1, 1), False)
+    return {"Main": s, "Glow": g}
+
+def podium():
+    """three pillars for the best players: middle 1st, left 2nd, right 3rd (seen from the front, -Z)"""
+    s, g = Sculpt(), Sculpt()
+    stone, dark = (0.42, 0.42, 0.52), (0.24, 0.23, 0.33)
+    for x, h, w, metal in ((0, 6, 9.6, (1, 0.8, 0.3)), (10.4, 4, 9, (0.82, 0.87, 0.93)), (-10.4, 2.8, 9, (0.83, 0.52, 0.3))):
+        cone(s, (x, -0.3, 0), (x, 0.9, 0), w * 0.6, w * 0.56, dark, 8)
+        cone(s, (x, 0.9, 0), (x, h - 0.9, 0), w * 0.49, w * 0.45, stone, 8, lambda c, n: mixc(dark, stone, 0.55 + 0.45 * n.y + 0.2 * (noise.noise(c) > 0)))
+        cone(s, (x, h - 0.9, 0), (x, h - 0.45, 0), w * 0.5, w * 0.54, metal, 8)
+        cone(s, (x, h - 0.45, 0), (x, h, 0), w * 0.54, w * 0.52, dark, 8)
+        cone(g, (x, h - 1.12, 0), (x, h - 0.92, 0), w * 0.49, w * 0.49, (1, 1, 1), 8)
+        for k in range(8):  # claws gripping the rim
+            a = (k + 0.5) / 8 * math.pi * 2
+            p = Vector((math.cos(a), 0, math.sin(a)))
+            c = Vector((x, 0, 0))
+            cone(s, c + p * w * 0.5 + Vector((0, h - 1.9, 0)), c + p * w * 0.61 + Vector((0, h - 0.6, 0)), 0.34, 0.26, metal, 5)
+            cone(s, c + p * w * 0.61 + Vector((0, h - 0.7, 0)), c + p * w * 0.5 + Vector((0, h + 0.55, 0)), 0.27, 0.03, metal, 5)
+    return {"Main": s, "Glow": g}
+
+def scoreboard():
+    """horned frame; the screen in the middle is 26 x 13, centred 11 above the ground, on both faces"""
+    s, g = Sculpt(), Sculpt()
+    wood, dark, bone, iron = (0.36, 0.24, 0.18), (0.2, 0.14, 0.13), (0.88, 0.82, 0.7), (0.26, 0.26, 0.34)
+    box(s, (0, 11, 0), (26.6, 13.6, 0.7), (0.1, 0.1, 0.17), 0, 0.05)
+    for side in (-1, 1):
+        box(s, (side * 14.2, 9.4, 0), (2.2, 19.4, 2.2), wood, 0, 0.3)
+        box(s, (side * 14.2, 0.8, 0), (3.6, 2.2, 3.6), (0.42, 0.42, 0.5), 0, 0.35)
+        for y in (5, 11, 17):
+            box(s, (side * 14.2, y, 0), (2.5, 0.8, 2.5), iron, 0, 0.12)
+        pts = [Vector(p) for p in ((side * 14.2, 18.8, 0), (side * 16.6, 21.4, 0), (side * 16.8, 24.4, 0), (side * 14.8, 26.8, 0))]
+        for i in range(3):
+            cone(s, pts[i], pts[i + 1], 1.1 - i * 0.36, max(0.05, 0.74 - i * 0.36), bone, 7)
+        g.add(lump((side * 14.2, 19.6, -1.2), (1, 1, 1), 2, 0, 0), (1, 1, 1), False)
+        g.add(lump((side * 14.2, 19.6, 1.2), (1, 1, 1), 2, 0, 0), (1, 1, 1), False)
+    box(s, (0, 3.9, 0), (28, 1.2, 1.6), wood, 0, 0.25)
+    box(s, (0, 18.3, 0), (28, 1.6, 1.9), wood, 0, 0.3)
+    for k in range(-5, 6):  # teeth along the top
+        cone(s, (k * 2.3, 18.9, 0), (k * 2.4, 21.6 - abs(k) * 0.28, 0), 0.62, 0.04, bone if k % 2 else dark, 5)
+    return {"Main": s, "Glow": g}
+
+def flagpole():
+    s = Sculpt()
+    box(s, (0, 0.3, 0), (1.8, 1, 1.8), (0.45, 0.45, 0.52), 0, 0.2)
+    cone(s, (0, 0, 0), (0, 16, 0), 0.24, 0.17, (0.86, 0.86, 0.9), 8)
+    s.add(lump((0, 16.2, 0), (0.8, 0.8, 0.8), 2, 0, 0), (1, 0.8, 0.3), False)
+    return {"Main": s}
+
 NATURE = {
+    "SnowPine": snowpine, "Willow": willow, "Mushroom": mushroom, "Reeds": reeds, "Lily": lily, "Ruin": ruin, "Log": log,
+    "IceShard": lambda: shards((0.5, 0.7, 0.9), (0.92, 0.98, 1), False),
+    "CrystalA": lambda: shards((0.32, 0.18, 0.5), (0.85, 0.6, 1), True),
+    "LavaRock": lavarock, "Lantern": lantern, "Podium": podium, "Scoreboard": scoreboard, "Flagpole": flagpole,
+    "Tuft": lambda: tuft((0.28, 0.52, 0.2), (0.62, 0.78, 0.32)),
+    "TuftFlower": lambda: tuft((0.3, 0.55, 0.24), (0.55, 0.75, 0.35), ((1, 0.5, 0.6), (1, 0.98, 0.95), (0.7, 0.55, 1))),
+    "TuftDead": lambda: tuft((0.3, 0.22, 0.3), (0.55, 0.42, 0.5)),
     "TreeA": lambda: leafy(((0, 11, 0, 8.6), (2.8, 9.3, 1.2, 6), (-2.7, 9.8, -1.4, 6.4), (0.5, 14.3, 0.4, 5.8), (0.4, 9, -2.8, 5)), (0.24, 0.55, 0.27), (0.72, 0.88, 0.38), 1, 0.5),
     "TreeB": lambda: leafy(((0, 12, 0, 7.6), (-1.6, 9.2, 2.2, 6.2), (2.2, 10.4, -1.6, 6), (0, 15.6, 0, 5)), (0.3, 0.6, 0.25), (0.83, 0.92, 0.42), 40, -0.6),
     "TreeC": lambda: leafy(((0, 11, 0, 8.4), (2.8, 9.6, -1.2, 6.2), (-2.6, 9.4, 1.4, 6), (-0.4, 14.4, 0, 5.4)), (0.5, 0.3, 0.66), (0.98, 0.7, 0.85), 80, 0.7),
@@ -267,40 +477,44 @@ NATURE = {
     "CloudA": lambda: cloud(1),
     "CloudB": lambda: cloud(-2),
     "Cave": cave,
+    "CaveFrost": lambda: cave(((0.86, 0.92, 1), (1, 1, 1)), (0.38, 0.45, 0.58), (0.56, 0.66, 0.8)),
+    "CaveCanyon": lambda: cave(((0.75, 0.5, 0.55), (0.9, 0.66, 0.62)), (0.4, 0.26, 0.36), (0.66, 0.42, 0.48)),
 }
 
 def export(name, pieces, path):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     stats = {}
+    # one palette for the whole model, so all its pieces share a texture
+    colors = list(dict.fromkeys(c for s in pieces.values() for c in s.colors))
+    side = 8
+    while side * side < len(colors):
+        side *= 2
+    image = bpy.data.images.new(f"{name}Palette", side * 4, side * 4)
+    px = np.zeros((side * 4, side * 4, 4), np.float32)
+    for i, c in enumerate(colors):
+        y, x = i // side * 4, i % side * 4
+        px[y : y + 4, x : x + 4] = (*c, 1)
+    image.pixels.foreach_set(px.ravel())
+    image.pack()
+    mat = bpy.data.materials.new(f"{name}Palette")
+    mat.use_nodes = True
+    shader = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
+    shader.inputs["Roughness"].default_value = 0.8
     for piece, s in pieces.items():
         me = bpy.data.meshes.new(piece)
-        colors = s.colors
-        side = 8
-        while side * side < len(colors):
-            side *= 2
-        image = bpy.data.images.new(f"{name}{piece}", side * 4, side * 4)
-        px = np.zeros((side * 4, side * 4, 4), np.float32)
-        for i, c in enumerate(colors):
-            y, x = i // side * 4, i % side * 4
-            px[y : y + 4, x : x + 4] = (*c, 1)
-        image.pixels.foreach_set(px.ravel())
-        image.pack()
         s.bm.transform(SWAP)
         uv = s.bm.loops.layers.uv.new("UVMap")
         for f in s.bm.faces:
-            i = f.material_index
+            i = colors.index(s.colors[f.material_index])
             for loop in f.loops:
                 loop[uv].uv = ((i % side + 0.5) / side, (i // side + 0.5) / side)
             f.material_index = 0
         s.bm.to_mesh(me)
         s.bm.free()
-        mat = bpy.data.materials.new(f"{name}{piece}")
-        mat.use_nodes = True
-        shader = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-        tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
-        tex.image = image
-        mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
-        shader.inputs["Roughness"].default_value = 0.8
+        me.validate()
         me.materials.append(mat)
         ob = bpy.data.objects.new(piece, me)
         bpy.context.collection.objects.link(ob)
@@ -309,11 +523,25 @@ def export(name, pieces, path):
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True)
     print("MESH", name, stats, flush=True)
 
+def save_rigs(path, made):
+    """skeletons for src/shared/Motion.luau; beasts not rebuilt this time keep theirs"""
+    old = dict(re.findall(r"^\t(\w+) = (\{.*\}),$", open(path).read(), re.M)) if os.path.exists(path) else {}
+    v = lambda p: "v(%s)" % ", ".join(f"{c:g}" for c in p)
+    for name, b in made.items():
+        bones = ", ".join(f'{{ "{n}", {json.dumps(up) if up else "false"}, {v(a)} }}' for n, up, a, _ in b.bones)
+        legs = ", ".join(f'{{ "{n}", "{side}", {v(h)}, {v(k)}, {v(f)}, {str(toe).lower()} }}' for n, side, h, k, f, toe in b.legs)
+        old[name] = f"{{ bones = {{ {bones} }}, legs = {{ {legs} }} }}"
+    with open(path, "w") as f:
+        f.write("-- Written by tools/make_meshes.py: bones { name, parent, joint } and legs { name, side, hip, knee, foot, has foot bone }\nlocal v = Vector3.new\nreturn {\n")
+        f.writelines(f"\t{n} = {old[n]},\n" for n in sorted(old))
+        f.write("}\n")
+
 if __name__ == "__main__":
-    plans = json.load(open(sys.argv[1]))
+    plans = json.load(open(sys.argv[1])) if os.path.exists(sys.argv[1]) else {}
     out = os.path.abspath(sys.argv[2])
     os.makedirs(out, exist_ok=True)
     names = sys.argv[3:] or list(plans) + list(NATURE) + list(BEASTS)
+    rigs = {}
     for name in names:
         if name in NATURE:
             pieces = NATURE[name]()
@@ -321,6 +549,11 @@ if __name__ == "__main__":
             b = Beast(Sculpt, decimate)
             BEASTS[name](b)
             pieces = b.pieces
+            if b.bones:
+                rigs[name] = b
+                missing = {n for n, *_ in b.bones} - set(pieces)
+                assert not missing, f"{name}: nothing sculpted on {missing}"
         else:
             pieces = house(plans[name])
         export(name, pieces, f"{out}/{name}.glb")
+    save_rigs(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src/shared/Rigs.luau"), rigs)
