@@ -137,7 +137,7 @@ for stage = 1, 3499 do
 		assert(after > now and after < 1e299, `{f} at {stage}`)
 	end
 end
-assert(Journey.trainCost(3500) < 1e299 and Journey.xpNeed(4000) < 1e299)
+assert(Journey.trainCost(7000) < 1e299 and Journey.xpNeed(4000) < 1e299)
 local j = Rules.newData(Config)
 assert(Journey.edge(Journey.power(j, Config), 1) == 1, "the starter matches stage 1")
 assert(not Journey.conquer(j, "Meadow"))
@@ -184,6 +184,9 @@ for _ = 1, 9 do Journey.buy(j, "xp30", 0) end
 assert(j.boosts.xp <= 4 * 3600)
 for _ = 1, Journey.BOUNTY - 1 do assert(not Journey.bounty(j, 5)) end
 assert(Journey.bounty(j, 5) and not Journey.bounty(j, 5) and not Journey.bounty(j, 6) and j.bounty == 1)
+assert(not Journey.bounty(j, 9) and j.bounty == 2, "unfinished work is kept")
+assert(Rules.sanitize({ train = 5 }, Config).train == 10 and Rules.sanitize({ train = 5, steps = 2 }, Config).train == 5 and Rules.sanitize(Rules.sanitize({ train = 5 }, Config), Config).train == 10)
+for stage = 1, 400, 8 do assert(#tostring(Journey.luck(stage)) <= 3) end
 local bad = Rules.sanitize({ level = -5, xp = 1e99, train = "x", stage = 0 / 0, hunts = 900, forms = { Shade = 4, Sparkit = 99 }, quests = { 1, { kind = "hack" }, { kind = "hunt", need = -3, have = 50 }, { kind = "hunt" } }, boosts = { xp = 1e9, hack = 5 }, creatures = { Sparkit = 1 } }, Config)
 assert(bad.level == 1 and bad.xp < Journey.xpNeed(1) and bad.train == 0 and bad.stage == 1 and bad.hunts == Journey.hunts(1))
 assert(bad.forms.Shade == nil and bad.forms.Sparkit == #Config.Forms and #bad.quests == 1 and bad.quests[1].have < bad.quests[1].need and bad.boosts.xp == 4 * 3600 and bad.boosts.hack == nil)
@@ -234,7 +237,7 @@ do
 		assert(Journey.price(4, item, Rules.base(d, Config)) >= 180 * Rules.base(d, Config))
 	end
 	assert(Journey.edge(1e30, 1) == 2 and Journey.prize(1, 0) == Journey.coins(1) and Journey.prize(1, 100) == 300)
-	assert(Journey.bossEgg(1) == "Cave" and Journey.bossEgg(2) == "Meadow" and Journey.bossEgg(4) == "Cave" and Journey.bossEgg(8) == "Boss")
+	assert(Journey.bossEgg(1) == "First" and Journey.bossEgg(2) == "Meadow" and Journey.bossEgg(4) == "Cave" and Journey.bossEgg(8) == "Boss")
 	assert(Journey.buy(d, "bossegg", 0, 7) and not Journey.buy(d, "bossegg", 0, 7) and Journey.buy(d, "bossegg", 0, 8), "one boss egg a day")
 	assert(Journey.away(30, 10) == 0 and Journey.away(3600, 10) == 18000 and Journey.away(1e9, 10) == 72000 and Journey.away(-50, 10) == 0)
 	for stage = 1, 300 do assert(Journey.advised(stage + 1) > Journey.advised(stage), "never easier") end

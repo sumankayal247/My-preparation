@@ -81,6 +81,8 @@ return {
 		Meadow = { name = "Meadow egg", from = 1, tier = "Common", glow = rgb(150, 255, 90), odds = { Sparkit = 23, Mothkin = 23, Nibbin = 23, Spineback = 26.8, Voltfang = 2, Shade = 2, Razorclaw = 0.1, Venomire = 0.1 } },
 		Cave = { name = "Cave egg", from = 4, tier = "Epic", glow = rgb(90, 170, 255), odds = { Mothkin = 12, Nibbin = 12, Spineback = 53.4, Voltfang = 10.5, Shade = 10.5, Razorclaw = 0.75, Venomire = 0.74, Wraithcoil = 0.1, Magmaw = 0.009, Infernyx = 0.001 } },
 		Tower = { name = "Tower egg", from = 7, tier = "Mythical", glow = rgb(255, 140, 40), odds = { Spineback = 58, Voltfang = 19.36, Shade = 19.35, Razorclaw = 1.5, Venomire = 1.5, Wraithcoil = 0.26, Magmaw = 0.025, Infernyx = 0.004, Dreadlich = 0.001 } },
+		-- the very first boss leaves a sure Rare, so nobody's first visit ends without one
+		First = { name = "First win egg", from = 1, tier = "Rare", model = "Cave", glow = rgb(90, 170, 255), odds = { Voltfang = 50, Shade = 50 } },
 		-- won from bosses; hatches on the spot
 		Boss = { name = "Boss egg", from = 1, tier = "Legendary", model = "Tower", glow = rgb(255, 60, 90), odds = { Voltfang = 36, Shade = 35.9, Razorclaw = 12.8, Venomire = 12.7, Wraithcoil = 2.35, Magmaw = 0.21, Infernyx = 0.032, Dreadlich = 0.008 } },
 	},

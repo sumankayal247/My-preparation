@@ -9,14 +9,14 @@ local Zones = {}
 -- particle amounts, 0 to 1
 Zones.List = {
 	Town = { title = "Hometown", note = "Eggs are safe here", air = rgb(199, 222, 255), thick = 0, tint = rgb(255, 255, 255), dark = 0, pollen = 0.4, leaves = 0.6, flies = 0.6 },
-	Meadow = { title = "Sunny Meadow", note = "Common eggs", air = rgb(205, 228, 255), thick = 0, tint = rgb(255, 252, 240), dark = 0, pollen = 1, leaves = 1, flies = 1 },
-	Blossom = { title = "Blossom Grove", note = "Common eggs", air = rgb(255, 215, 232), thick = 0.03, tint = rgb(255, 243, 248), dark = 0, petals = 1, flies = 0.4 },
-	Marsh = { title = "Weeping Marsh", note = "Common eggs, constant rain", air = rgb(140, 160, 160), thick = 0.14, tint = rgb(225, 238, 235), dark = 0.45, rain = 1, mist = 0.7 },
-	Frost = { title = "Frostfang Slopes", note = "Epic eggs", air = rgb(215, 230, 250), thick = 0.12, tint = rgb(232, 242, 255), dark = 0.1, snow = 1, mist = 0.25 },
+	Meadow = { title = "Sunny Meadow", note = "Meadow eggs", air = rgb(205, 228, 255), thick = 0, tint = rgb(255, 252, 240), dark = 0, pollen = 1, leaves = 1, flies = 1 },
+	Blossom = { title = "Blossom Grove", note = "Meadow eggs", air = rgb(255, 215, 232), thick = 0.03, tint = rgb(255, 243, 248), dark = 0, petals = 1, flies = 0.4 },
+	Marsh = { title = "Weeping Marsh", note = "Meadow eggs, constant rain", air = rgb(140, 160, 160), thick = 0.14, tint = rgb(225, 238, 235), dark = 0.45, rain = 1, mist = 0.7 },
+	Frost = { title = "Frostfang Slopes", note = "Cave eggs, from stage 4", air = rgb(215, 230, 250), thick = 0.12, tint = rgb(232, 242, 255), dark = 0.1, snow = 1, mist = 0.25 },
 	Hollow = { title = "Guardian's Hollow", note = "Its lair. Keep moving.", air = rgb(112, 128, 122), thick = 0.16, tint = rgb(228, 236, 228), dark = 0.6, mist = 1, leaves = 0.8, flies = 0.5 },
-	Canyon = { title = "Crystal Canyon", note = "Epic eggs", air = rgb(218, 178, 214), thick = 0.05, tint = rgb(252, 240, 255), dark = 0.15, glitter = 1 },
-	Ember = { title = "Ember Wastes", note = "Mythical eggs", air = rgb(176, 104, 84), thick = 0.17, tint = rgb(255, 232, 220), dark = 0.5, embers = 1, ash = 0.7 },
-	Moor = { title = "Phantom Moor", note = "Mythical eggs", air = rgb(118, 98, 158), thick = 0.17, tint = rgb(238, 230, 255), dark = 0.7, mist = 0.9, wisps = 1 },
+	Canyon = { title = "Crystal Canyon", note = "Cave eggs, from stage 4", air = rgb(218, 178, 214), thick = 0.05, tint = rgb(252, 240, 255), dark = 0.15, glitter = 1 },
+	Ember = { title = "Ember Wastes", note = "Tower eggs, from stage 7", air = rgb(176, 104, 84), thick = 0.17, tint = rgb(255, 232, 220), dark = 0.5, embers = 1, ash = 0.7 },
+	Moor = { title = "Phantom Moor", note = "Tower eggs, from stage 7", air = rgb(118, 98, 158), thick = 0.17, tint = rgb(238, 230, 255), dark = 0.7, mist = 0.9, wisps = 1 },
 }
 
 Zones.Ponds = {

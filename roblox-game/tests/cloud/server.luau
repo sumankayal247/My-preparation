@@ -152,7 +152,21 @@ do -- the far nests wait for their stage, and the trader sells one boss egg a da
 	local s = game_.sessions[a]
 	local stage, coins, step = s.data.stage, s.data.coins, s.data.step
 	s.data.stage, s.data.coins = 1, 1e12
-	check("far nests are closed to beginners", Config.Eggs.Cave.from > 1 and Config.Eggs.Tower.from > Config.Eggs.Cave.from)
+	s.climbed = true
+	for _, nest in World.Nests do
+		if nest.kind ~= "Meadow" then
+			local info = Config.Eggs[nest.kind]
+			warp(a, nest.position + Vector3.new(0, 4, 3)) task.wait(0.1) s.climbed = true
+			local grab = eggNear(nest.position)
+			s.data.stage = info.from - 1 grab(a)
+			local early = s.carrying
+			s.data.stage = info.from s.climbed = true grab(a)
+			check(`{nest.kind} nest opens at stage {info.from}`, early == nil and s.carrying == nest.kind, s.carrying)
+			s.carrying = nil
+			if s.eggModel then s.eggModel:Destroy() s.eggModel = nil end
+		end
+	end
+	s.data.stage = 1
 	warp(a, World.Npcs.shop.position + Vector3.new(0, 3, 0))
 	local had = s.data.eggDay
 	for _ = 1, 3 do task.wait(0.15) remotes.Shop.OnServerEvent:Fire(a, "bossegg") end

@@ -18,10 +18,11 @@ local People = {
 	hardcore = { skill = 0.95, walk = 5, eggs = 0.3, day = 6, titan = 0.9, quick = true },
 	farmer = { skill = 0.8, walk = 6, eggs = 0.1, day = 3, replay = 0.8, titan = 0.9 }, -- the same bosses again and again
 	rusher = { skill = 0.7, walk = 7, eggs = 2.2, day = 2, titan = 0.6 }, -- only eggs, always the best nest open
+	booster = { skill = 0.95, walk = 5, eggs = 0.3, day = 6, titan = 0.9, boosts = true }, -- never without a boost
 	buyer = { skill = 0.5, walk = 8, eggs = 0.1, day = 2, shop = true, titan = 0.5 },
 	sleeper = { skill = 0.3, walk = 40, eggs = 0.05, day = 8, shop = true, titan = 0.1 }, -- leaves the game running
 }
-local ORDER = { "grinder", "newcomer", "casual", "regular", "runner", "hardcore", "farmer", "rusher", "buyer", "sleeper" }
+local ORDER = { "grinder", "newcomer", "casual", "regular", "runner", "hardcore", "farmer", "rusher", "booster", "buyer", "sleeper" }
 local TIERS = { "Rare", "Epic", "Legendary", "Mythical", "Demigod", "God" }
 -- seconds there, seconds back while carrying, chance of being caught or robbed
 local Runs = { Meadow = { 7, 9, 0.03 }, Cave = { 15, 19, 0.15 }, Tower = { 26, 27, 0.3 } }
@@ -36,7 +37,7 @@ local function play(who, hours, seed)
 	local d = Rules.newData(Config)
 	d.step = 4
 	Journey.fillQuests(d, math.random)
-	local log = { first = {}, eggs = {}, count = 0, stage = {}, early = {}, edge = {} }
+	local log = { first = {}, eggs = {}, count = 0, stage = {}, early = {}, edge = {}, gaps = { {}, {}, {} } }
 	local t, day, nextTitan, nextChest = 0, 1, 525 + math.random(0, 899), 90
 	local mostOf = {}
 	local function pay(coins, xp)
@@ -99,6 +100,11 @@ local function play(who, hours, seed)
 		end
 	end
 	local function buy()
+		if who.boosts and d.stage >= 3 then
+			for _, item in Journey.Shop do
+				if item.kind and not d.boosts[item.kind] and Journey.buy(d, item.id, Rules.base(d, Config), day) then t += 25 end
+			end
+		end
 		for _ = 1, 40 do
 			if who.shop and Journey.buy(d, "bossegg", Rules.base(d, Config), day) then hatch("Boss", "shop") continue end
 			local best, cost = "train", Journey.trainCost(d.train)
@@ -171,6 +177,12 @@ local function play(who, hours, seed)
 			foe()
 		end
 		buy()
+		local mark = d.level + d.train + d.stage
+		if mark ~= log.mark then
+			local part = t < 36000 and 1 or t < 180000 and 2 or 3
+			table.insert(log.gaps[part], t - (log.last or 0))
+			log.mark, log.last = mark, t
+		end
 	end
 	log.data, log.many = d, mostOf
 	return log
@@ -211,6 +223,14 @@ for _, name in ORDER do
 		if #times * 2 >= players then table.insert(line, `{stage}: {show(times[math.ceil(players / 2)])}`) end
 	end
 	print("  stage reached (half by): " .. table.concat(line, "  "))
+	for part, title in { "first 10h", "10 to 50h", "after 50h" } do
+		local all = {}
+		for _, log in logs do for _, gap in log.gaps[part] do table.insert(all, gap) end end
+		table.sort(all)
+		if #all > 0 then
+			print(string.format("  wait for the next level, training or stage, %s: usually %.1fm, 90%% within %.0fm, longest %.0fm", title, all[math.ceil(#all / 2)] / 60, all[math.ceil(#all * 0.9)] / 60, all[#all] / 60))
+		end
+	end
 	local edges = {}
 	for _, stage in { 2, 5, 9, 17, 33, 65, 100, 150, 200, 300, 500 } do
 		local v = logs[1].edge[stage]

@@ -37,7 +37,7 @@ function Rules.newData(config)
 	return {
 		coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0,
 		level = 1, xp = 0, train = 0, stage = 1, hunts = 0, dry = 0, forms = {}, quests = {},
-		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {}, wins = 0, show = {}, eggDay = 0,
+		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {}, wins = 0, show = {}, eggDay = 0, steps = 2,
 	}
 end
 
@@ -195,7 +195,11 @@ function Rules.sanitize(saved, config)
 	end
 	data.level = whole(saved.level, 1, 4000, 1)
 	data.xp = whole(saved.xp, 0, Journey.xpNeed(data.level) - 1, 0)
-	data.train = whole(saved.train, 0, 3500, 0)
+	-- a training used to be twice as big; older saves get the same strength in smaller steps
+	data.train = whole(saved.train, 0, 7000, 0)
+	if saved.steps ~= 2 then
+		data.train = math.min(data.train * 2, 7000)
+	end
 	data.stage = whole(saved.stage, 1, 3500, 1)
 	data.hunts = whole(saved.hunts, 0, Journey.hunts(data.stage), 0)
 	data.dry = whole(saved.dry, 0, 1e6, 0)

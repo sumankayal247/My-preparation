@@ -512,7 +512,7 @@ Shop.OnServerEvent:Connect(function(player, action)
 	end
 	local item = Journey.buy(s.data, action, Rules.base(s.data, Config), today())
 	if not item then
-		Notice:FireClient(player, "You can't buy that right now.")
+		Notice:FireClient(player, action == "bossegg" and s.data.eggDay == today() and "Mira has one boss egg a day. Back tomorrow!" or "You can't buy that right now.")
 		return
 	end
 	Notice:FireClient(player, `Bought: {item.title or Journey.Boosts[item.kind].title}!`, "upgrade")

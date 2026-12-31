@@ -653,7 +653,7 @@ end
 
 local function trainRow(data)
 	local cost = Journey.trainCost(data.train)
-	row(`💪 Training {data.train}`, "+10% power for every beast, forever", nil, `💰 {Journey.short(cost)}`, nil, data.coins >= cost and function()
+	row(`💪 Training {data.train}`, "+5% power for every beast, forever", nil, `💰 {Journey.short(cost)}`, nil, data.coins >= cost and function()
 		play("power")
 		Hud.onTrain()
 	end or nil)
@@ -755,8 +755,9 @@ local PANELS = {
 			local coins, xp = Journey.questReward(data.stage, quest.kind)
 			row(`{quest.have >= quest.need and "✅" or "📜"} {Journey.questText(quest)}`, `{quest.have}/{quest.need}   reward 💰{Journey.short(coins)}  ⭐{Journey.short(xp)}`, quest.have / quest.need)
 		end
-		local have = data.bountyDay == today() and data.bounty or 0
-		row(`💀 Rook's daily bounty: defeat {Journey.BOUNTY}`, have >= Journey.BOUNTY and "Done! A new one tomorrow" or `{have}/{Journey.BOUNTY}   reward a boss egg`, have / Journey.BOUNTY, nil, Kit.BLUE)
+		local finished = Journey.bountyDone(data, today())
+		local have = (finished or data.bounty < Journey.BOUNTY) and data.bounty or 0
+		row(`💀 Rook's daily bounty: defeat {Journey.BOUNTY}`, finished and "Done! A new one tomorrow" or `{have}/{Journey.BOUNTY}   reward a boss egg`, have / Journey.BOUNTY, nil, Kit.BLUE)
 		local asleep, from = Journey.nextTier(data.stage, Config)
 		row(`🍀 Luck x{Journey.luck(data.stage)} for Legendary and up`, Journey.awake(data.stage, "Epic", Config) and `An Epic or better is certain within {math.max(Journey.PITY - data.dry, 0) + 1} eggs` or "Every realm makes you luckier")
 		if asleep then

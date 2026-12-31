@@ -77,8 +77,9 @@ function Journey.beastPower(data, name, config)
 	return config.Tiers[info.tier].attack * (1 + 0.1 * (Journey.copies(data.creatures[name]) - 1)) * form.multiplier
 end
 
+Journey.TRAIN = 1.05
 function Journey.power(data, config)
-	return Journey.beastPower(data, data.equipped, config) * 1.06 ^ (data.level - 1) * 1.1 ^ data.train * Combat.might(data) * Journey.boost(data, "power")
+	return Journey.beastPower(data, data.equipped, config) * 1.06 ^ (data.level - 1) * Journey.TRAIN ^ data.train * Combat.might(data) * Journey.boost(data, "power")
 end
 
 -- compared with the advised power; kept in bounds so no fight is instant or hopeless
@@ -99,7 +100,7 @@ function Journey.xpNeed(level)
 end
 
 function Journey.trainCost(train)
-	return math.ceil(80 * 1.2 ^ train)
+	return math.ceil(38 * 1.2 ^ (train / 2))
 end
 
 function Journey.hunts(stage)
@@ -153,9 +154,9 @@ Journey.EGG_SHARE = 0.15 -- of the fight, before a boss or titan can leave you o
 Journey.Worth = { wild = 1, alpha = 5, boss = 15, titan = 30, firstWin = 20 }
 Journey.ALPHA = 0.1 -- how often a stronger one comes back
 
--- the egg a beaten boss leaves: a boss egg at the end of a realm, a cave egg for the first win and halfway
+-- the egg a beaten boss leaves: a boss egg at the end of a realm, a cave egg halfway
 function Journey.bossEgg(stage)
-	return stage % 8 == 0 and "Boss" or (stage == 1 or stage % 4 == 0) and "Cave" or "Meadow"
+	return stage % 8 == 0 and "Boss" or stage % 4 == 0 and "Cave" or stage == 1 and "First" or "Meadow"
 end
 
 -- the home keeps working at half speed while its owner is away, for up to four hours
@@ -287,16 +288,17 @@ function Journey.buy(data, id, income, today)
 	return nil
 end
 
--- one big hunt a day from the hunt master, for a boss egg
+-- one big hunt a day from the hunt master, for a boss egg. Unfinished work is kept for the next day
 Journey.BOUNTY = 100
+function Journey.bountyDone(data, today)
+	return data.bounty >= Journey.BOUNTY and data.bountyDay == today
+end
 function Journey.bounty(data, today)
-	if data.bountyDay ~= today then
-		data.bountyDay, data.bounty = today, 0
-	end
-	if data.bounty >= Journey.BOUNTY then
+	if Journey.bountyDone(data, today) then
 		return false
 	end
-	data.bounty += 1
+	data.bounty = data.bounty >= Journey.BOUNTY and 1 or data.bounty + 1
+	data.bountyDay = today
 	return data.bounty == Journey.BOUNTY
 end
 
@@ -309,10 +311,10 @@ end
 
 -- luck -------------------------------------------------------------------
 
-Journey.PITY = 120 -- eggs without an Epic or better before the next one is an Epic
+Journey.PITY = 60 -- eggs without an Epic or better before the next one is an Epic
 
 function Journey.luck(stage)
-	return math.min(1 + 0.1 * (Journey.place(stage) - 1), 3)
+	return math.min(9 + Journey.place(stage), 30) / 10 -- in tenths, so it prints cleanly
 end
 
 function Journey.awake(stage, tier, config)
@@ -401,7 +403,7 @@ Journey.Quests = {
 	hatch = { low = 2, high = 3, worth = 9, text = "Hatch %d eggs" },
 	chest = { low = 1, high = 3, worth = 8, text = "Find %d hidden chests" },
 	event = { low = 1, high = 1, worth = 10, text = "Join %d event" },
-	train = { low = 2, high = 4, worth = 5, text = "Train %d times" },
+	train = { low = 3, high = 6, worth = 5, text = "Train %d times" },
 }
 local KINDS = { "hunt", "boss", "hatch", "chest", "event", "train" }
 
