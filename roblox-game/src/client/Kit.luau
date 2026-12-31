@@ -1,9 +1,10 @@
--- The look of every screen: night-blue lacquer, gold trim, chunky buttons that press in, and one
--- sheet of icons. (Icon art: Microsoft Fluent Emoji, MIT licence.)
+-- The look of every screen: night-blue lacquer, gold trim, chunky buttons that press in, and
+-- glossy icons. (Icon art: Microsoft Fluent Emoji, MIT licence.)
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 
 local rgb = Color3.fromRGB
 local Kit = {
@@ -13,14 +14,6 @@ local Kit = {
 	CENTER = Vector2.new(0.5, 0.5), ROUND = UDim.new(1, 0),
 }
 local INK, WHITE, BLACK = Kit.INK, Color3.new(1, 1, 1), Color3.new()
-
--- the order of tools/make_icons.mjs, six to a row
-local CELL = 170
-local ORDER = { "💰", "🐾", "👑", "⚔", "👥", "⭐", "❤", "💨", "💥", "⚡", "🔥", "🌿", "🌀", "🌑", "🍀", "🗡", "🛡", "🔮", "👻", "🧗", "🔒", "🎁", "👍", "🥚", "🌙", "☀", "🏆", "🎯", "💪", "📜", "💀", "🏠", "✨", "💎", "✅", "⚠" }
-local cells = {}
-for i, symbol in ORDER do
-	cells[symbol] = Vector2.new((i - 1) % 6, (i - 1) // 6) * CELL
-end
 
 function Kit.make(class, parent, props)
 	local item = Instance.new(class)
@@ -101,8 +94,10 @@ function Kit.pop(item)
 	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 end
 
+-- a picture; until it has arrived (or if it never does) the plain symbol stands in for it
+local waiting = {}
 function Kit.icon(parent, symbol, props)
-	local image = make("ImageLabel", parent, { BackgroundTransparency = 1, Image = Config.Textures.Icons, ImageRectSize = Vector2.new(CELL, CELL), ScaleType = Enum.ScaleType.Fit })
+	local image = make("ImageLabel", parent, { BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit })
 	for key, value in props or {} do
 		image[key] = value
 	end
@@ -110,13 +105,47 @@ function Kit.icon(parent, symbol, props)
 	return image
 end
 function Kit.setIcon(image, symbol)
-	image.Visible = cells[symbol] ~= nil
-	image.ImageRectOffset = cells[symbol] or Vector2.zero
+	local id = Icons[symbol]
+	image.Visible = id ~= nil
+	if not id or image.Image == id then
+		return
+	end
+	image.Image = id
+	local glyph = image:FindFirstChild("Glyph")
+	if image.IsLoaded then
+		if glyph then
+			glyph:Destroy()
+		end
+		return
+	end
+	glyph = glyph or Kit.text(image, { Name = "Glyph", AnchorPoint = Kit.CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.72), ZIndex = image.ZIndex })
+	glyph.Text = symbol
+	waiting[image] = glyph
 end
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		for image, glyph in waiting do
+			if not image:IsDescendantOf(game) and not image.Parent then
+				waiting[image] = nil
+			elseif image.IsLoaded then
+				glyph:Destroy()
+				waiting[image] = nil
+			end
+		end
+	end
+end)
+task.spawn(function()
+	local all = {}
+	for _, id in Icons do
+		table.insert(all, id)
+	end
+	pcall(ContentProvider.PreloadAsync, ContentProvider, all)
+end)
 
 -- "💰 80" becomes "💰" and "80"; text without a known icon comes back whole
 function Kit.split(message)
-	for symbol in cells do
+	for symbol in Icons do
 		if message:sub(1, #symbol) == symbol then
 			return symbol, (message:sub(#symbol + 1):gsub("^\u{FE0F}", ""):gsub("^%s+", ""))
 		end
@@ -187,25 +216,44 @@ function Kit.tile(parent, props, symbol, name, color)
 	return b
 end
 
--- a round button for fighting; returns the button, its picture, its words and a function that
--- covers a share of it from the bottom
-function Kit.orb(parent, size, color, symbol)
-	local b = round(make("TextButton", parent, { AnchorPoint = Kit.CENTER, Size = UDim2.fromOffset(size, size), BackgroundColor3 = color, Text = "", AutoButtonColor = true }), Kit.ROUND)
-	Kit.shade(b, rgb(255, 255, 255), rgb(150, 140, 170))
-	Kit.trim(b, Kit.GOLD, 4)
-	local rim = round(make("Frame", b, { AnchorPoint = Kit.CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -8, 1, -8), BackgroundTransparency = 1 }), Kit.ROUND)
-	Kit.outline(rim, INK, 2).Transparency = 0.45
-	round(make("Frame", b, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.07), Size = UDim2.fromScale(0.66, 0.34), BackgroundColor3 = WHITE, BackgroundTransparency = 0.72, BorderSizePixel = 0 }), Kit.ROUND)
-	local image = Kit.icon(b, symbol, { AnchorPoint = Kit.CENTER, Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.66, 0.66), ZIndex = 2 })
-	local cover = round(make("Frame", b, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 3, Visible = false }), Kit.ROUND)
-	local edge = make("UIGradient", cover, { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.495, 1), NumberSequenceKeypoint.new(0.505, 0.3), NumberSequenceKeypoint.new(1, 0.3) }) })
-	local note = Kit.title(b, { AnchorPoint = Kit.CENTER, Position = UDim2.fromScale(0.5, 0.86), Size = UDim2.fromScale(1.1, 0.24), Text = "", ZIndex = 4 }, 2)
+-- turns any round button into a jewel: gold rim, bright ring, dark bowl and a large picture.
+-- Returns the ring, the picture, its words and a function that covers a share of it from the bottom
+function Kit.jewel(b, color, symbol, words)
+	local base = b.ZIndex
+	local ring = round(make("Frame", b, { Name = "Ring", Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = base }), Kit.ROUND)
+	Kit.shade(ring, WHITE, rgb(150, 140, 170))
+	Kit.trim(ring, Kit.GOLD, 3.5)
+	local bowl = round(make("Frame", ring, { AnchorPoint = Kit.CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.84), BackgroundColor3 = WHITE, BorderSizePixel = 0 }), Kit.ROUND)
+	make("UIGradient", bowl, { Rotation = 90, Color = ColorSequence.new(rgb(30, 24, 58), rgb(86, 76, 140)) })
+	Kit.outline(bowl, INK, 1.5)
+	local image = Kit.icon(ring, symbol, { AnchorPoint = Kit.CENTER, Position = UDim2.fromScale(0.5, words == false and 0.5 or 0.46), Size = UDim2.fromScale(0.78, 0.78), ZIndex = 2 })
+	local cover = round(make("Frame", ring, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 3, Visible = false }), Kit.ROUND)
+	local edge = make("UIGradient", cover, { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.495, 1), NumberSequenceKeypoint.new(0.505, 0.35), NumberSequenceKeypoint.new(1, 0.35) }) })
+	local note = Kit.title(ring, { AnchorPoint = Kit.CENTER, Position = UDim2.fromScale(0.5, 0.9), Size = UDim2.fromScale(1.1, 0.25), Text = "", ZIndex = 4 }, 2)
 	note.Font = Kit.BODY -- in the title letters "5s" reads as 55
-	return b, image, note, function(share)
+	return ring, image, note, function(share)
 		share = math.clamp(share, 0, 1)
 		cover.Visible = share > 0
 		edge.Offset = Vector2.new(0, 0.5 - share)
 	end
+end
+function Kit.orb(parent, size, color, symbol)
+	local b = make("TextButton", parent, { AnchorPoint = Kit.CENTER, Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, Text = "", AutoButtonColor = false })
+	round(b, Kit.ROUND)
+	Kit.press(b)
+	return b, Kit.jewel(b, color, symbol)
+end
+-- shrinks a little while held
+function Kit.press(b)
+	local scale = b:FindFirstChildOfClass("UIScale") or make("UIScale", b)
+	b.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			scale.Scale = 0.9
+		end
+	end)
+	b.InputEnded:Connect(function()
+		scale.Scale = 1
+	end)
 end
 
 function Kit.bar(parent, position, size, color)

@@ -115,11 +115,11 @@ function Hud.zone(title, note)
 end
 
 -- power button with a cooldown that drains
-local power, powerIcon, powerText, powerCover = Kit.orb(gui, 78, GOLD, "⚡")
+local power, powerRing, powerIcon, powerText, powerCover = Kit.orb(gui, 78, GOLD, "👟")
 Hud.power = power
 
 function Hud.showPower(name, color, activeLeft, activeTotal, coolLeft, coolTotal)
-	power.BackgroundColor3 = color
+	powerRing.BackgroundColor3 = color
 	Kit.setIcon(powerIcon, Config.Powers[name].icon)
 	powerText.TextColor3 = activeLeft > 0 and rgb(150, 255, 130) or PAPER
 	if activeLeft > 0 then
@@ -135,8 +135,8 @@ function Hud.showPower(name, color, activeLeft, activeTotal, coolLeft, coolTotal
 end
 
 -- fighting buttons: only there while something is near to fight
-local special, specialIcon, specialNote, specialCover = Kit.orb(gui, 78, rgb(255, 120, 60), "💥")
-local dodge, _, dodgeNote, dodgeCover = Kit.orb(gui, 64, rgb(110, 200, 255), "💨")
+local special, specialRing, specialIcon, specialNote, specialCover = Kit.orb(gui, 78, rgb(255, 120, 60), "💥")
+local dodge, _, _, dodgeNote, dodgeCover = Kit.orb(gui, 64, rgb(110, 200, 255), "🏃")
 special.Visible, dodge.Visible = false, false
 Hud.special, Hud.dodge = special, dodge
 local coolEnds, coolFull, dodgeEnds, wasReady = 0, 1, 0, true
@@ -164,7 +164,7 @@ function Hud.fighting(on, beast)
 	local keys = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled
 	local info = Combat.Elements[Combat.Moves[beast].element]
 	local left, rest = coolEnds - os.clock(), dodgeEnds - os.clock()
-	special.BackgroundColor3 = info.color
+	specialRing.BackgroundColor3 = info.color
 	Kit.setIcon(specialIcon, info.icon)
 	specialCover(left / coolFull)
 	specialNote.Text = left > 0 and `{math.ceil(left)}s` or keys and "R" or "SPECIAL"
@@ -955,6 +955,17 @@ task.spawn(function()
 	end
 end)
 
+-- Roblox's own jump button, dressed like the rest
+function Hud.dressJump(jump)
+	if jump:FindFirstChild("Ring") then
+		return
+	end
+	jump.ImageTransparency = 1
+	local _, _, note = Kit.jewel(jump, rgb(120, 225, 150), "⬆")
+	note.Text = "JUMP"
+	Kit.press(jump)
+end
+
 -- keep the power button beside Roblox's own jump button, whatever the screen
 local function layout()
 	local size = camera.ViewportSize
@@ -974,5 +985,16 @@ UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(layout)
 layout()
 GuiService.AutoSelectGuiEnabled = false
 
-gui.Parent = player:WaitForChild("PlayerGui")
+local playerGui = player:WaitForChild("PlayerGui")
+gui.Parent = playerGui
+playerGui.DescendantAdded:Connect(function(item)
+	if item.Name == "JumpButton" and item:IsA("ImageButton") then
+		task.defer(Hud.dressJump, item)
+	end
+end)
+for _, item in playerGui:GetDescendants() do
+	if item.Name == "JumpButton" and item:IsA("ImageButton") then
+		Hud.dressJump(item)
+	end
+end
 return Hud

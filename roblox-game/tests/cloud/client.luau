@@ -127,6 +127,15 @@ do -- the winner stands on the podium beside every beast, and may choose it
 		me:SetAttribute("Best", "Infernyx")
 	end
 end
+do -- every button keeps a picture or a symbol on it, the jump button too
+	local jump = Instance.new("ImageButton") jump.Parent = guiHolder Hud.dressJump(jump) Hud.dressJump(jump)
+	local bare = 0
+	for _, b in { Hud.power, Hud.special, Hud.dodge, jump } do
+		local picture = b.Ring:FindFirstChildOfClass("ImageLabel")
+		if not picture.Visible or picture.Image == "" or not (picture.IsLoaded or picture:FindFirstChild("Glyph")) then bare += 1 end
+	end
+	print("buttons without an icon", bare) errors += bare jump:Destroy()
+end
 Hud.pick("podium") frames(3) if not Hud.isOpen() then errors += 1 end Hud.pick(nil) frames(2)
 if board < 2 or not workspace:FindFirstChild("Winner") then errors += 1 end
 -- a fight: foes near, hits, danger circles, a kill, every panel

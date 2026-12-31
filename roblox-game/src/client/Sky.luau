@@ -18,16 +18,17 @@ local rgb = Color3.fromRGB
 local air, grade = Lighting:WaitForChild("Atmosphere"), Lighting:WaitForChild("Color")
 local rays, bloom = Lighting:WaitForChild("SunRays"), Lighting:WaitForChild("Bloom")
 
+-- Nights are lit the way films do it: strong blue moonlight, and shadows lifted to blue, never black.
 -- a day lasts 14 minutes; at = share of the day. Sunset and blue hour are drawn out on purpose.
 local DAY = Journey.DAY
 local KEYS = {
 	{ at = 0.00, clock = 8.5, sun = 2.93, outdoor = rgb(110, 114, 136), ambient = rgb(62, 59, 74), tint = rgb(255, 255, 255), haze = rgb(199, 222, 255), decay = rgb(242, 204, 178), night = 0 },
 	{ at = 0.36, clock = 16.2, sun = 3.17, outdoor = rgb(110, 114, 136), ambient = rgb(62, 59, 74), tint = rgb(255, 255, 255), haze = rgb(199, 222, 255), decay = rgb(242, 204, 178), night = 0 },
 	{ at = 0.50, clock = 17.6, sun = 2.68, outdoor = rgb(120, 101, 110), ambient = rgb(65, 53, 60), tint = rgb(255, 238, 220), haze = rgb(255, 200, 158), decay = rgb(255, 140, 92), night = 0.35 }, -- golden hour
-	{ at = 0.58, clock = 18.15, sun = 1.71, outdoor = rgb(93, 93, 131), ambient = rgb(49, 48, 71), tint = rgb(236, 232, 255), haze = rgb(150, 150, 205), decay = rgb(225, 130, 140), night = 0.85 },
-	{ at = 0.74, clock = 18.7, sun = 1.46, outdoor = rgb(76, 89, 143), ambient = rgb(39, 46, 78), tint = rgb(218, 230, 255), haze = rgb(84, 112, 184), decay = rgb(104, 104, 170), night = 1 }, -- blue hour
-	{ at = 0.80, clock = 21, sun = 1.95, outdoor = rgb(64, 72, 114), ambient = rgb(35, 38, 63), tint = rgb(216, 226, 255), haze = rgb(54, 70, 122), decay = rgb(66, 74, 124), night = 1 },
-	{ at = 0.90, clock = 28.6, sun = 1.95, outdoor = rgb(67, 76, 117), ambient = rgb(36, 39, 64), tint = rgb(220, 228, 255), haze = rgb(66, 82, 134), decay = rgb(90, 88, 134), night = 1 },
+	{ at = 0.58, clock = 18.15, sun = 2.2, outdoor = rgb(108, 110, 156), ambient = rgb(66, 68, 102), tint = rgb(234, 234, 255), haze = rgb(160, 162, 218), decay = rgb(225, 140, 155), night = 0.85 },
+	{ at = 0.74, clock = 18.7, sun = 2.7, outdoor = rgb(100, 120, 176), ambient = rgb(62, 77, 122), tint = rgb(212, 228, 255), haze = rgb(108, 142, 214), decay = rgb(118, 128, 200), night = 1 }, -- blue hour
+	{ at = 0.80, clock = 21, sun = 3.4, outdoor = rgb(96, 118, 174), ambient = rgb(60, 76, 122), tint = rgb(206, 225, 255), haze = rgb(88, 118, 190), decay = rgb(92, 112, 180), night = 1 },
+	{ at = 0.90, clock = 28.6, sun = 3.4, outdoor = rgb(98, 118, 172), ambient = rgb(61, 76, 120), tint = rgb(210, 227, 255), haze = rgb(96, 124, 194), decay = rgb(110, 118, 184), night = 1 },
 	{ at = 0.955, clock = 30.3, sun = 1.95, outdoor = rgb(107, 100, 122), ambient = rgb(56, 51, 66), tint = rgb(255, 240, 234), haze = rgb(240, 196, 190), decay = rgb(255, 160, 130), night = 0.4 }, -- dawn
 	{ at = 1.00, clock = 32.5, sun = 2.93, outdoor = rgb(110, 114, 136), ambient = rgb(62, 59, 74), tint = rgb(255, 255, 255), haze = rgb(199, 222, 255), decay = rgb(242, 204, 178), night = 0 },
 }
@@ -188,21 +189,24 @@ function Sky.step(dt, eye)
 	setRate("splash", mood.rain * shelter)
 
 	Lighting.ClockTime = now.clock % 24
-	Lighting.Brightness = now.sun * (1 - 0.45 * mood.dark)
-	Lighting.OutdoorAmbient = now.outdoor:Lerp(rgb(84, 82, 104), mood.dark * 0.5)
+	local gloom = mood.dark * (1 - 0.65 * now.night) -- a gloomy area at night must not go black
+	Lighting.Brightness = now.sun * (1 - 0.45 * gloom)
+	Lighting.ExposureCompensation = 0.3 * now.night
+	Lighting.OutdoorAmbient = now.outdoor:Lerp(rgb(84, 82, 104), gloom * 0.5)
 	Lighting.Ambient = now.ambient
 	local wet = mood.rain
-	air.Color = now.haze:Lerp(mood.air, 0.35 + 0.4 * mood.dark):Lerp(rgb(130, 145, 160), wet * 0.4)
+	air.Color = now.haze:Lerp(mood.air, (0.35 + 0.4 * mood.dark) * (1 - 0.5 * now.night)):Lerp(rgb(130, 145, 160), wet * 0.4)
 	air.Decay = now.decay:Lerp(mood.air, 0.3)
-	air.Density = 0.31 + mood.thick + 0.05 * now.night + 0.05 * wet
+	air.Density = 0.31 + mood.thick + 0.02 * now.night + 0.05 * wet
 	air.Haze = 1.7 + 1.4 * mood.dark
 	-- each realm has its own light, and a blood moon turns everything red
 	local _, realm = Journey.realm((Journey.place(player:GetAttribute("Stage") or 1)))
 	local blood = ReplicatedStorage:GetAttribute("Event") == "BloodMoon" and rgb(255, 150, 140) or realm
 	mood.realm = (mood.realm or realm):Lerp(blood, k)
 	grade.TintColor = Color3.new(now.tint.R * mood.tint.R * mood.realm.R, now.tint.G * mood.tint.G * mood.realm.G, now.tint.B * mood.tint.B * mood.realm.B)
-	grade.Contrast = 0.13 + 0.08 * mood.dark
-	grade.Saturation = 0.16 - 0.12 * wet
+	grade.Contrast = 0.13 + 0.08 * gloom - 0.09 * now.night
+	grade.Brightness = 0.025 * now.night
+	grade.Saturation = 0.16 - 0.12 * wet - 0.1 * now.night
 	rays.Intensity = 0.13 * (1 - mood.dark) * (1 - wet)
 	bloom.Intensity = 0.7 + 0.5 * now.night
 	lamps(now.night)

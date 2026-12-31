@@ -69,7 +69,7 @@ return {
 		{ name = "Prismatic", chance = 0.0001, multiplier = 10, color = rgb(235, 245, 255), glow = rgb(110, 255, 245), material = "Glass" },
 	},
 	Powers = {
-		Speed = { icon = "⚡", text = "Run much faster" },
+		Speed = { icon = "👟", text = "Run much faster" },
 		Invisible = { icon = "👻", text = "The Guardian can't see you" },
 		Climb = { icon = "🧗", text = "Walk into a wall to climb it" },
 	},
@@ -96,5 +96,5 @@ return {
 	Sounds = { grab = 138080898948389, hatch = 88174782745797, power = 132988215752881, stolen = 96846968219656, caught = 120665236817970, swap = 86156251253575, upgrade = 98254170156785, roar = 83220938995155, music = 71623469113520, battle = 97717867128623, battlemusic = 138878600507338 },
 
 	-- painted by tools/make_textures.py
-	Textures = { Icons = "rbxassetid://82326092107552", Cover = "rbxassetid://121471201643958", Cracks = "rbxassetid://123644285024621", Flake = "rbxassetid://119594051301435", Grime = "rbxassetid://105057092321795", Lava = "rbxassetid://73355783192490", Leaves = "rbxassetid://126763892005489", Moss = "rbxassetid://77673146015745", Petal = "rbxassetid://109732373929316", Puff = "rbxassetid://131377429684256", Ripple = "rbxassetid://85057778647842", Rune = "rbxassetid://137138453944204", Shaft = "rbxassetid://101288944891038", Streak = "rbxassetid://124715434828228" },
+	Textures = { Cover = "rbxassetid://121471201643958", Cracks = "rbxassetid://123644285024621", Flake = "rbxassetid://119594051301435", Grime = "rbxassetid://105057092321795", Lava = "rbxassetid://73355783192490", Leaves = "rbxassetid://126763892005489", Moss = "rbxassetid://77673146015745", Petal = "rbxassetid://109732373929316", Puff = "rbxassetid://131377429684256", Ripple = "rbxassetid://85057778647842", Rune = "rbxassetid://137138453944204", Shaft = "rbxassetid://101288944891038", Streak = "rbxassetid://124715434828228" },
 }
