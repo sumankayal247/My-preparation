@@ -1,10 +1,15 @@
--- Every model in the game is assembled here from plain parts.
+-- Every model in the game comes from here. The part lists are the blueprints that
+-- tools/make_meshes.py sculpts; in game the sculpted meshes are used, and the parts
+-- remain as a fallback and as simple colliders.
 local Config = require("./Config")
 
 local Build = {}
 local rgb = Color3.fromRGB
 local WHITE, BLACK = rgb(250, 250, 250), rgb(25, 25, 35)
 local GOLD = rgb(255, 205, 70)
+
+local meshes = script and script.Parent:FindFirstChild("Meshes")
+Build.placed = nil -- preview tools set this to a list to learn where meshes go
 
 -- options: shape = "Ball" | "Cylinder" | "Wedge" | "Egg", material, transparency, solid, shadow, name
 function Build.part(parent, size, cf, color, options)
@@ -71,7 +76,44 @@ function Build.label(parent, text, height, color)
 	return t
 end
 
+-- places a sculpted model; scale is a number or Vector3. Returns nil when there is none.
+function Build.mesh(name, cf, scale, parent, colors)
+	if Build.placed then
+		table.insert(Build.placed, { name = name, cf = cf, scale = scale })
+		return Build.model(name, parent)
+	end
+	local source = meshes and meshes:FindFirstChild(name)
+	if not source then
+		return nil
+	end
+	local stretch = typeof(scale) == "Vector3" and scale or Vector3.new(scale, scale, scale)
+	local m = Build.model(name)
+	for _, template in source:GetChildren() do
+		local p = template:Clone()
+		-- importer pieces only ever have half-turn rotations, so size stays axis aligned
+		p.Size = template.Size * stretch
+		p.CFrame = cf * CFrame.new(template.Position * stretch) * template.CFrame.Rotation
+		p.PivotOffset = p.CFrame:ToObjectSpace(cf)
+		local color = colors and colors[p.Name]
+		if color then
+			p.Color = color
+		end
+		if p.Name == "Glow" then
+			p.Material = Enum.Material.Neon
+			p.CastShadow = false
+		end
+		p.Parent = m
+	end
+	m.PrimaryPart = m:FindFirstChild("Main") or m:FindFirstChild("Body")
+	m.Parent = parent
+	return m
+end
+
 function Build.critter(name, cf, scale, parent)
+	local sculpted = Build.mesh(name, cf, scale, parent)
+	if sculpted then
+		return sculpted
+	end
 	local info = Config.Creatures[name]
 	local m = Build.model(name, parent)
 	local color = info.color
@@ -107,8 +149,8 @@ function Build.critter(name, cf, scale, parent)
 			add({ 0.7, 2.1, 0.5 }, 0.85 * side, 1.95, 0.2, color, {}, CFrame.Angles(0.25, 0, -0.35 * side))
 			add({ 0.4, 1.4, 0.3 }, 0.83 * side, 1.95, 0.02, light, { shadow = false }, CFrame.Angles(0.25, 0, -0.35 * side))
 		end
-		add({ 0.7, 0.7, 1.7 }, 0, 0.1, 1.9, color, {}, CFrame.Angles(0.7, 0, 0))
-		add({ 0.9, 0.9, 1.3 }, 0, 1, 2.55, light, {}, CFrame.Angles(1.1, 0, 0))
+		add({ 0.7, 0.7, 1.7 }, 0, 0.05, 1.8, color, {}, CFrame.Angles(-0.7, 0, 0))
+		add({ 0.9, 0.9, 1.3 }, 0, 0.8, 2.45, light, {}, CFrame.Angles(-1.1, 0, 0))
 	elseif ghost then
 		add({ 2.4, 1.5, 2.2 }, 0, -1.2, 0.35, color, { transparency = 0.25 })
 		add({ 1.5, 1.1, 1.4 }, 0.15, -1.9, 0.8, color, { transparency = 0.4 })
@@ -140,6 +182,11 @@ function Build.critter(name, cf, scale, parent)
 end
 
 function Build.egg(kind, cf, scale, parent)
+	local sculpted = Build.mesh(kind .. "Egg", cf, scale, parent)
+	if sculpted then
+		sculpted.Name = "Egg"
+		return sculpted
+	end
 	local info = Config.Eggs[kind]
 	local m = Build.model("Egg", parent)
 	local shell = part(m, Vector3.new(3, 3.9, 3) * scale, cf, info.color, { shape = "Egg", solid = false, name = "Shell" })
@@ -155,6 +202,10 @@ function Build.egg(kind, cf, scale, parent)
 end
 
 function Build.guardian(cf, parent)
+	local sculpted = Build.mesh("Guardian", cf, 1, parent, { Glow = rgb(255, 110, 50) })
+	if sculpted then
+		return sculpted
+	end
 	local m = Build.model("GuardianBody", parent)
 	local stone, darkStone, moss, glow = rgb(120, 118, 135), rgb(85, 83, 100), rgb(95, 150, 75), rgb(255, 110, 50)
 	local function add(size, x, y, z, color, options, angles)
@@ -165,7 +216,7 @@ function Build.guardian(cf, parent)
 	m.PrimaryPart = add(Vector3.new(8, 7, 6), 0, 8, 0, stone, { name = "Body", material = "Slate" })
 	add(Vector3.new(9.4, 3, 6.8), 0, 11.4, 0, darkStone, { material = "Slate" })
 	add(Vector3.new(9.6, 0.7, 7), 0, 13, 0, moss, { material = "Grass" })
-	add(Vector3.new(2.6, 2.6, 0.6), 0, 8.4, -3, glow, { material = "Neon", shadow = false }, CFrame.Angles(0, 0, math.pi / 4))
+	add(Vector3.new(2.6, 2.6, 1.2), 0, 8.4, -3.5, glow, { material = "Neon", shadow = false }, CFrame.Angles(0, 0, math.pi / 4))
 	add(Vector3.new(5, 4, 4.6), 0, 14.6, -1.6, stone, { material = "Slate" })
 	add(Vector3.new(5.6, 1.1, 1.4), 0, 15.9, -3.9, darkStone, { material = "Slate" })
 	add(Vector3.new(4.2, 1.3, 1), 0, 13, -4, darkStone, { material = "Slate" })
@@ -183,6 +234,17 @@ function Build.guardian(cf, parent)
 end
 
 function Build.house(level, cf, tint, parent)
+	local sculpted = Build.mesh("House" .. level, cf, 1, parent, { Roof = tint, Trim = tint:Lerp(BLACK, 0.3), Glow = rgb(255, 225, 140) })
+	if sculpted then
+		local size = ({ Vector3.new(8, 6, 10), Vector3.new(14, 11, 11), Vector3.new(18, 11, 11), Vector3.new(18, 18, 11), Vector3.new(18, 18, 11) })[level]
+		part(sculpted, size, cf * CFrame.new(0, size.Y / 2, 0), WHITE, { transparency = 1, shadow = false })
+		if level == 5 then
+			for _, side in { -1, 1 } do
+				disc(sculpted, 26, 5.4, cf * CFrame.new(side * 9, 13, -4), WHITE, { transparency = 1, shadow = false })
+			end
+		end
+		return sculpted
+	end
 	local m = Build.model("House", parent)
 	local wood, cream, stone = rgb(150, 105, 70), rgb(250, 235, 205), rgb(165, 165, 180)
 	local roof = tint

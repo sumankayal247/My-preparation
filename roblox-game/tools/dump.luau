@@ -7,6 +7,17 @@ local load = require("./load")
 local Build, World, Config = load("Build"), load("World"), load("Config")
 local Vector3, CFrame = roblox.Vector3, roblox.CFrame
 
+Build.placed = {}
+local function takeMeshes()
+	local list = {}
+	for _, m in Build.placed do
+		local s = type(m.scale) == "number" and { m.scale, m.scale, m.scale } or { m.scale.X, m.scale.Y, m.scale.Z }
+		table.insert(list, { name = m.name, cf = { m.cf:GetComponents() }, scale = s })
+	end
+	Build.placed = {}
+	return list
+end
+
 local function collect(root)
 	local list = {}
 	for _, p in root:GetDescendants() do
@@ -49,6 +60,7 @@ for _, nest in World.Nests do
 end
 Build.guardian(CFrame.new(World.Lair) * CFrame.Angles(0, math.pi, 0), map)
 
+local mapMeshes = takeMeshes()
 local lineup = roblox.Instance.new("Folder")
 for i, name in names do
 	Build.critter(name, CFrame.new((i - 5) * 5, 3, 0), 1, lineup)
@@ -57,5 +69,5 @@ for level = 1, 5 do
 	Build.house(level, CFrame.new((level - 3) * 25, 0, 22), Config.Creatures[names[level]].color, lineup)
 end
 Build.guardian(CFrame.new(32, 0, 0), lineup)
-fs.writeFile(process.args[1], serde.encode("json", { map = collect(map), lineup = collect(lineup) }))
+fs.writeFile(process.args[1], serde.encode("json", { map = collect(map), lineup = collect(lineup), mapMeshes = mapMeshes, lineupMeshes = takeMeshes() }))
 print(#collect(map), "map parts")

@@ -37,6 +37,10 @@ end
 
 local function tree(parent, position, size, autumn)
 	local base = at(position) * CFrame.Angles(0, random(0, 6), 0)
+	if Build.mesh(autumn and "TreeC" or random(0, 1) < 0.5 and "TreeA" or "TreeB", base, size, parent) then
+		disc(parent, 9 * size, 1.7 * size, base * at(0, 4.5 * size, 0), DARKWOOD, { transparency = 1, shadow = false })
+		return
+	end
 	disc(parent, 9 * size, 1.7 * size, base * at(0, 4.5 * size, 0), DARKWOOD)
 	local color = autumn and rgb(150 + random(0, 40), 110, 190) or GREENS[math.floor(random(1, 3.99))]
 	for i, blob in { { 0, 11, 0, 8.5 }, { 2.6, 9.4, 1, 6 }, { -2.4, 9.8, -1.4, 6.4 }, { 0.4, 14.4, 0.4, 5.6 } } do
@@ -46,6 +50,10 @@ local function tree(parent, position, size, autumn)
 end
 
 local function pine(parent, position, size)
+	if Build.mesh("Pine", at(position) * CFrame.Angles(0, random(0, 6), 0), size, parent) then
+		disc(parent, 9 * size, 1.5 * size, at(position) * at(0, 4.5 * size, 0), DARKWOOD, { transparency = 1, shadow = false })
+		return
+	end
 	disc(parent, 5 * size, 1.5 * size, at(position) * at(0, 2.5 * size, 0), DARKWOOD)
 	for i = 0, 4 do
 		disc(parent, 2.4 * size, (9 - i * 1.7) * size, at(position) * at(0, (5 + i * 2.2) * size, 0), rgb(45 + i * 9, 115 + i * 11, 90 + i * 4), { solid = false })
@@ -53,6 +61,10 @@ local function pine(parent, position, size)
 end
 
 local function rock(parent, position, size, color)
+	if Build.mesh(color and color ~= ROCK and "RockB" or "RockA", at(position) * CFrame.Angles(0, random(0, 6), 0), size * 1.2, parent) then
+		part(parent, Vector3.new(size * 1.1, size * 1.1, size * 1.1), at(position) * at(0, size * 0.2, 0), ROCK, { shape = "Ball", transparency = 1, shadow = false })
+		return
+	end
 	part(parent, Vector3.new(size * 1.3, size, size), at(position) * at(0, size * 0.25, 0) * CFrame.Angles(random(-0.3, 0.3), random(0, 6), random(-0.3, 0.3)), color or ROCK, { material = "Slate" })
 end
 
@@ -118,8 +130,19 @@ local function horizon(root)
 		end
 	end
 	local far = { solid = false, shadow = false, shape = "Egg" }
-	local function hill(x, y, z, width, height, color)
+	local function hill(x, y, z, width, height, color, snowy)
+		if Build.mesh(snowy and "MountainA" or "MountainB", at(x, y, z) * CFrame.Angles(0, random(0, 6), 0), Vector3.new(width * 1.5, height * 0.62, width * 1.3), root) then
+			return
+		end
 		part(root, Vector3.new(width, height, width * 0.8), at(x, y, z) * CFrame.Angles(0, random(0, 6), 0), color, far)
+	end
+	local hasMeshes = Build.mesh("CloudA", at(0, 260, -900), 22, root) ~= nil
+	if hasMeshes then
+		for i = 1, 15 do
+			local a = i / 15 * math.pi * 2
+			local distance = random(500, 1300)
+			Build.mesh(i % 2 == 0 and "CloudA" or "CloudB", at(math.cos(a) * distance, random(190, 330), -100 + math.sin(a) * distance) * CFrame.Angles(0, random(0, 6), 0), random(9, 22), root)
+		end
 	end
 	-- mountain ranges: the farther ring is taller and bluer
 	for ring = 1, 2 do
@@ -130,10 +153,10 @@ local function horizon(root)
 			local x, z = math.cos(a) * distance, -100 + math.sin(a) * distance
 			local width, height = random(260, 420) * ring ^ 0.6, random(170, 330) * ring ^ 1.1
 			local base = ring == 1 and rgb(92, 150, 120) or rgb(125, 155, 195)
-			hill(x, -10, z, width, height, base)
+			hill(x, -10, z, width, height, base, ring == 2 or height > 230)
 			hill(x + width * 0.42, -10, z + width * 0.2, width * 0.75, height * 0.6, base:Lerp(rgb(150, 200, 140), 0.25))
 			hill(x - width * 0.4, -10, z - width * 0.15, width * 0.7, height * 0.72, base:Lerp(rgb(80, 110, 130), 0.25))
-			if height > 270 then
+			if height > 270 and not hasMeshes then
 				hill(x, height * 0.29, z, width * 0.62, height * 0.44, rgb(240, 246, 255))
 			end
 		end
@@ -303,6 +326,14 @@ local function wild(root)
 		local p = nest.position
 		if nest.kind == "Cave" then
 			local c = at(p)
+			local sculpted = Build.mesh("Cave", c, 1, root) ~= nil
+			local function part(parent, size, cf, color, options) -- the blocks become unseen colliders
+				if sculpted then
+					options.transparency = 1
+					options.shadow = false
+				end
+				return Build.part(parent, size, cf, color, options)
+			end
 			part(root, Vector3.new(34, 18, 6), c * at(0, 8, -15), DARKROCK, { material = "Slate" })
 			for _, side in { -1, 1 } do
 				part(root, Vector3.new(6, 17, 28), c * at(side * 15, 7.5, -3) * CFrame.Angles(0, 0, side * 0.08), DARKROCK, { material = "Slate" })

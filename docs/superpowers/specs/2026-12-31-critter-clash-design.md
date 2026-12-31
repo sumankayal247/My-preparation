@@ -10,7 +10,7 @@
 
 **Version 1:** 12 plots, 9 critters in 3 rarities, 9 nests in 3 zones, 5 house levels, first-time guide, saving, loading screen, sounds.
 
-**Next:** custom Blender meshes, uploaded sounds and music, timed mini-game events (extra coins only), shop, avatar items.
+**Next:** timed mini-game events (extra coins only), shop, avatar items.
 
 **Abuse and what stops it**
 

@@ -47,11 +47,25 @@ window.build = parts => {
   }
   window.scene = scene; window.sun = sun
 }
-window.addGlb = async (b64, x, y, z) => {
+window.addGlb = async (b64, x, y, z, k, r) => {
   const buf = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer
   const g = await new GLTFLoader().parseAsync(buf, '')
-  g.scene.position.set(x, y, z); g.scene.traverse(o => { o.castShadow = o.receiveShadow = true })
+  g.scene.position.set(x, y, z); g.scene.scale.setScalar(k); g.scene.rotation.y = r; g.scene.traverse(o => { o.castShadow = o.receiveShadow = true })
   window.scene.add(g.scene)
+}
+const cache = {}
+window.addMeshes = async (files, list) => {
+  for (const [n, b] of Object.entries(files)) {
+    cache[n] ??= (await new GLTFLoader().parseAsync(Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer, '')).scene
+    cache[n].updateMatrixWorld(true)
+    const at = list.filter(m => m.name === n)
+    cache[n].traverse(o => {
+      if (!o.isMesh) return
+      const mesh = new THREE.InstancedMesh(o.geometry, o.material, at.length)
+      at.forEach(({ cf: c, scale }, i) => mesh.setMatrixAt(i, new THREE.Matrix4().set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1).scale(new THREE.Vector3(...scale)).multiply(o.matrixWorld)))
+      mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; window.scene.add(mesh)
+    })
+  }
 }
 window.shoot = (w, h, from, to, fov, span) => {
   renderer.setSize(w, h)
@@ -74,9 +88,27 @@ await page.setContent('<body></body>'); await page.addScriptTag({ content: built
 for (const set in VIEWS) {
   if (!data[set]) continue
   await page.evaluate(p => window.build(p), data[set])
+  const placed = data[set + 'Meshes'] ?? []
+  if (process.argv[4] && placed.length) {
+    const files = Object.fromEntries([...new Set(placed.map(m => m.name))].map(n => [n, fs.readFileSync(`${process.argv[4]}/${n}.glb`).toString('base64')]))
+    await page.evaluate(([f, l]) => window.addMeshes(f, l), [files, placed])
+  }
   for (const [name, v] of Object.entries(VIEWS[set])) {
     await page.evaluate(v => window.shoot(1280, 720, ...v), v)
     await page.screenshot({ path: `${out}/${name}.png` })
   }
+}
+// optional: node tools/preview.mjs scene.json out glbdir  also renders the sculpted meshes
+const glb = process.argv[4]
+if (glb) {
+  const show = async (file, items, view) => {
+    await page.evaluate(() => window.build([{ shape: 'Block', size: [900, 1, 900], cf: [0, -0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], color: [0.56, 0.78, 0.45], material: 'Grass', alpha: 1 }]))
+    for (const [n, x, y, z, k, r] of items) await page.evaluate(a => window.addGlb(...a), [fs.readFileSync(`${glb}/${n}.glb`).toString('base64'), x, y, z, k ?? 1, r ?? 0])
+    await page.evaluate(v => window.shoot(1280, 720, ...v), view)
+    await page.screenshot({ path: `${out}/${file}.png` })
+  }
+  await show('mesh_critters', ['Zip', 'Bolt', 'Comet', 'Shade', 'Wisp', 'Phantom', 'Gecko', 'Mossy', 'Titan'].map((n, i) => [n, (i % 5 - 2) * 5 + (i > 4 ? 2.5 : 0), 2.6, i > 4 ? 5 : 0, 1, 0.25]), [[0, 8, -17], [0, 2.4, 1.5], 50, 25])
+  await show('mesh_nature', [['TreeA', -22, 0, 6], ['TreeB', -10, 0, 10], ['TreeC', 2, 0, 8], ['Pine', 13, 0, 8], ['RockA', -14, 1, -5, 4], ['RockB', 6, 1, -5, 3.5], ['Cave', 45, 0, 25, 1, Math.PI], ['MeadowEgg', -5, 2, -5], ['CaveEgg', 0, 2, -5], ['TowerEgg', -9, 2, -5]], [[2, 13, -38], [8, 7, 8], 60, 60])
+  await show('mesh_big', [['House1', -38, 0, 0], ['House2', -20, 0, 0], ['House3', 2, 0, 0], ['House4', 26, 0, 0], ['House5', 54, 0, 0], ['Guardian', 8, 0, -16]], [[8, 18, -52], [8, 8, 0], 62, 80])
 }
 await browser.close()

@@ -32,12 +32,13 @@ watch("NestEgg", 0.12, 2, 0.12)
 local marker = workspace:WaitForChild("Guardian")
 local beast = Build.guardian(marker.CFrame, workspace)
 local pieces = {}
+local bodyHeight = 8
+local center = marker.CFrame * CFrame.new(0, bodyHeight, 0)
 for _, p in beast:GetChildren() do
 	if p:IsA("BasePart") then
-		pieces[p] = beast.PrimaryPart.CFrame:ToObjectSpace(p.CFrame)
+		pieces[p] = center:ToObjectSpace(p.CFrame)
 	end
 end
-local bodyHeight = beast.PrimaryPart.Position.Y - marker.Position.Y
 local SWING = { ArmL = 1, ArmR = -1, LegL = -1, LegR = 1 }
 local shown, stride = marker.CFrame, 0
 local parts, frames = {}, {}
@@ -45,7 +46,7 @@ for p in pieces do
 	table.insert(parts, p)
 end
 
-local zzz = Build.label(beast.PrimaryPart, "z z z", 12)
+local zzz = Build.label(beast.PrimaryPart, "z z z", 11)
 local wasChasing = false
 
 local function stepGuardian(dt)
