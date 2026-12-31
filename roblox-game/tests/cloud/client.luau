@@ -21,6 +21,7 @@ local character = game.Players:CreateHumanoidModelFromDescription(Instance.new("
 character.Parent = workspace
 local face = setmetatable({ Character = character, UserId = 1, DisplayName = "Ana" }, { __index = function(_, k)
 	if k == "RespawnLocation" then return workspace.Island.Plot1.Spawn end
+	if k == "HasAppearanceLoaded" then return function() return true end end
 	if k == "IsFriendsWithAsync" then return function() return false end end
 	local v = me[k]
 	if type(v) == "function" then return function(_, ...) return v(me, ...) end end
@@ -100,6 +101,33 @@ frames(60)
 local board = 0
 for _, d in workspace:GetDescendants() do if d:IsA("TextLabel") and d.Text == "54.3K" then board += 1 end end
 print("ranking shows score", board >= 2, "podium beast", workspace:FindFirstChild("Winner") ~= nil, "rooms", workspace:FindFirstChild("Rooms") and #workspace.Rooms:GetChildren())
+do -- the winner stands on the podium beside every beast, and may choose it
+	local avatar = workspace:FindFirstChild("WinnerAvatar")
+	local places = require(client.Ranking).places
+	if not avatar or not places[1].sign:FindFirstChildOfClass("ProximityPrompt").Enabled then errors += 1 print("no avatar or prompt on the podium", avatar) end
+	if avatar then
+		local feet, top = math.huge, places[1].cf.Position.Y
+		for _, p in avatar:GetChildren() do if p:IsA("BasePart") then feet = math.min(feet, p.Position.Y - p.Size.Y / 2) end end
+		print("podium avatar: feet above the step", feet - top, "from the middle", (avatar.HumanoidRootPart.Position - places[1].cf.Position).Magnitude)
+		if math.abs(feet - top) > 0.5 then errors += 1 end
+		for name in Config.Creatures do
+			me:SetAttribute("Best", name) require(client.Ranking).update() frames(8)
+			local inside, widest = 0, 0
+			for _, m in workspace:GetChildren() do
+				if m.Name == name and m:IsA("Model") and (m:GetPivot().Position - places[1].cf.Position).Magnitude < 8 then
+					for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Transparency < 1 then
+						local q = p.CFrame:PointToObjectSpace(avatar.HumanoidRootPart.Position)
+						if math.abs(q.X) < p.Size.X / 2 and math.abs(q.Y) < p.Size.Y / 2 and math.abs(q.Z) < p.Size.Z / 2 then inside += 1 end
+						widest = math.max(widest, ((p.Position - places[1].cf.Position) * Vector3.new(1, 0, 1)).Magnitude + math.max(p.Size.X, p.Size.Z) / 2)
+					end end
+				end
+			end
+			print("podium", name, "boxes over the avatar", inside, "reach", widest)
+		end
+		me:SetAttribute("Best", "Infernyx")
+	end
+end
+Hud.pick("podium") frames(3) if not Hud.isOpen() then errors += 1 end Hud.pick(nil) frames(2)
 if board < 2 or not workspace:FindFirstChild("Winner") then errors += 1 end
 -- a fight: foes near, hits, danger circles, a kill, every panel
 local foes = {}

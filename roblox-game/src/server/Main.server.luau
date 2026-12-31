@@ -55,11 +55,11 @@ local function sync(player)
 		player:SetAttribute("Income", Rules.income(s.data, Config))
 		player:SetAttribute("Beast", s.data.equipped)
 		player:SetAttribute("Form", s.data.forms[s.data.equipped] or 1)
-		player:SetAttribute("BestForm", s.data.forms[Rules.best(s.data, Config)] or 1)
+		player:SetAttribute("BestForm", s.data.forms[Rules.star(s.data, Config)] or 1)
 		player:SetAttribute("Stage", s.data.stage)
 		player:SetAttribute("Level", s.data.level)
-		player:SetAttribute("Best", Rules.best(s.data, Config))
-		player:SetAttribute("BestLevel", s.data.creatures[Rules.best(s.data, Config)])
+		player:SetAttribute("Best", Rules.star(s.data, Config))
+		player:SetAttribute("BestLevel", s.data.creatures[Rules.star(s.data, Config)])
 		player:SetAttribute("Score", math.floor(s.data.earned))
 		if s.winStat then
 			s.winStat.Value = s.data.wins
@@ -175,14 +175,7 @@ function drawPlot(player)
 	local windows = Build.part(live, Vector3.one, plot.house, plot.tint, { transparency = 1, solid = false, shadow = false, name = "Windows" })
 	windows:SetAttribute("Level", math.min(s.data.house, #Config.Houses))
 	windows:AddTag("Windows")
-	local names = {}
-	for name in s.data.creatures do
-		table.insert(names, name)
-	end
-	table.sort(names, function(a, b)
-		return Config.Creatures[a].income > Config.Creatures[b].income or (Config.Creatures[a].income == Config.Creatures[b].income and a < b)
-	end)
-	for slot, name in names do
+	for slot, name in Rules.showcase(s.data, Config) do
 		local info = Config.Creatures[name]
 		-- only a marker: each player's device draws and moves the beast itself
 		local spot = Build.part(live, Vector3.one, plot.slots[slot], info.color, { transparency = 1, solid = false, shadow = false, name = "BeastSpot" })
@@ -468,6 +461,15 @@ local SKILLS = {
 			sync(player)
 		end
 	end,
+	show = function(player, s, id)
+		local place, name = string.match(type(id) == "string" and id or "", "^(%w+) (%w+)$")
+		if Rules.show(s.data, place, name, Config) then
+			if place ~= "podium" then
+				drawPlot(player)
+			end
+			sync(player)
+		end
+	end,
 	forge = function(player, s, id)
 		if type(id) == "string" and Combat.forge(s.data, id) then
 			refresh(player)
@@ -653,6 +655,9 @@ local function join(player)
 
 	local plot = plots[index]
 	plot.sign.Text = player.DisplayName .. "'s home"
+	for _, stand in plot.stands do
+		stand:SetAttribute("Owner", player.UserId)
+	end
 	player:SetAttribute("Plot", index)
 	player:SetAttribute("Order", os.clock())
 	player.RespawnLocation = plot.spawn
@@ -708,6 +713,9 @@ Players.PlayerRemoving:Connect(function(player)
 		plot.live = nil
 	end
 	plot.sign.Text = "Empty plot"
+	for _, stand in plot.stands do
+		stand:SetAttribute("Owner", nil)
+	end
 	plot.floor.Color, plot.floor.Material, plot.trim.Color = plot.floorColor, Enum.Material.Grass, plot.trimColor
 	plot.prompt.Enabled = false
 	Duel.leave(player)

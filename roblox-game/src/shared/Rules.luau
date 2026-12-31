@@ -37,7 +37,7 @@ function Rules.newData(config)
 	return {
 		coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0,
 		level = 1, xp = 0, train = 0, stage = 1, hunts = 0, dry = 0, forms = {}, quests = {},
-		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {}, wins = 0,
+		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {}, wins = 0, show = {},
 	}
 end
 
@@ -79,6 +79,59 @@ function Rules.best(data, config)
 		end
 	end
 	return best
+end
+
+-- who stands where: the owner's choices first, then the best of the rest
+Rules.STANDS = 4
+function Rules.showcase(data, config)
+	local list, used = {}, {}
+	for slot = 1, Rules.STANDS do
+		local name = data.show[tostring(slot)]
+		if name and data.creatures[name] and not used[name] then
+			list[slot], used[name] = name, true
+		end
+	end
+	local rest = {}
+	for name in data.creatures do
+		if not used[name] then
+			table.insert(rest, name)
+		end
+	end
+	table.sort(rest, function(a, b)
+		local x, y = config.Creatures[a].income, config.Creatures[b].income
+		return x > y or (x == y and a < b)
+	end)
+	for slot = 1, Rules.STANDS do
+		list[slot] = list[slot] or table.remove(rest, 1)
+	end
+	return list
+end
+
+-- place is "1" to "4" at home, or "podium". Two stands swap when the beast already stands on another
+function Rules.show(data, place, name, config)
+	if type(place) ~= "string" or type(name) ~= "string" or not data.creatures[name] then
+		return false
+	elseif place == "podium" then
+		data.show.podium = name
+		return true
+	end
+	local slot = tonumber(place)
+	if not slot or slot % 1 ~= 0 or slot < 1 or slot > Rules.STANDS then
+		return false
+	end
+	local list = Rules.showcase(data, config)
+	local from = table.find(list, name)
+	if from then
+		data.show[tostring(from)] = list[slot]
+	end
+	data.show[tostring(slot)] = name
+	return true
+end
+
+-- the beast others see on the podium and the ranking
+function Rules.star(data, config)
+	local chosen = data.show.podium
+	return chosen and data.creatures[chosen] and chosen or Rules.best(data, config)
 end
 
 -- players in ranking order; ties go to whoever joined first, so places never flicker
@@ -157,6 +210,12 @@ function Rules.sanitize(saved, config)
 	data.comeback = saved.comeback == true
 	data.style = Style.clean(saved.style)
 	data.wins = whole(saved.wins, 0, 1e6, 0)
+	if type(saved.show) == "table" then
+		for _, place in { "1", "2", "3", "4", "podium" } do
+			local name = saved.show[place]
+			data.show[place] = type(name) == "string" and data.creatures[name] and name or nil
+		end
+	end
 	data.seen = whole(saved.seen, 0, 1e11, 0)
 	data.dailyDay = whole(saved.dailyDay, 0, 1e6, 0)
 	data.gifts = whole(saved.gifts, 0, 1e6, 0)

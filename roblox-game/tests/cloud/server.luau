@@ -146,6 +146,24 @@ do
 	sa = game_.sessions[a]
 	check("looks come back only while owned", a:GetAttribute("Hat") == "Crown" and game_.plots[sa.plot].floor.Material == Enum.Material.Grass and sa.data.style.home == "Frost")
 end
+do -- choosing who is on show
+	local s = game_.sessions[a]
+	s.data.creatures = { Sparkit = 1, Voltfang = 2, Shade = 1, Magmaw = 1, Dreadlich = 1, Nibbin = 1 }
+	local plot = game_.plots[s.plot]
+	local function shown()
+		local list = {}
+		for _, p in plot.live:GetChildren() do if p.Name == "BeastSpot" then table.insert(list, p:GetAttribute("Beast")) end end
+		return list
+	end
+	task.wait(0.15) remotes.Skill.OnServerEvent:Fire(a, "show", "2 Nibbin")
+	local list = shown()
+	check("four stands at home, the owner chooses", #list == 4 and list[2] == "Nibbin", table.concat(list, " "))
+	check("stands belong to their owner", plot.stands[1]:GetAttribute("Owner") == a.UserId)
+	task.wait(0.15) remotes.Skill.OnServerEvent:Fire(a, "show", "podium Sparkit")
+	check("the podium beast is the owner's choice", a:GetAttribute("Best") == "Sparkit")
+	for _, bad in { "podium Infernyx", "9 Shade", "podium", 5 } do task.wait(0.12) remotes.Skill.OnServerEvent:Fire(a, "show", bad) end
+	check("a beast you don't own can't be shown", a:GetAttribute("Best") == "Sparkit" and #shown() == 4)
+end
 for i = 3, 13 do
 	task.spawn(join, bot(i, "Bot" .. i))
 end

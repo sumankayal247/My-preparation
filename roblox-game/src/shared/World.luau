@@ -3,6 +3,7 @@ local Build = require("./Build")
 local Config = require("./Config")
 local Zones = require("./Zones")
 local Journey = require("./Journey")
+local Rules = require("./Rules")
 
 local World = { Border = -40, Lair = Vector3.new(0, 0, -170), Ring = Vector3.new(150, 0, 5), RingSize = 22, Podium = CFrame.new(0, 0.3, 10) * CFrame.Angles(0, math.pi, 0) }
 
@@ -448,15 +449,23 @@ local function plots(root)
 			part(m, Vector3.new(1.8, 1.8, 1.8), c * at(side * 5.5, 6.8, -22), rgb(255, 255, 255), { shape = "Ball" })
 		end
 		local slots = {}
-		for slot = 1, 12 do
-			-- best first: they stand by the gate, taking turns left and right
+		local stands = {}
+		for slot = 1, Rules.STANDS do
 			local side = slot % 2 == 1 and -1 or 1
-			local z = -16 + math.floor((slot - 1) / 2) * 6.4
-			local base = c * at(side * 16.5, 0, z)
-			disc(m, 1.4, 5, base * at(0, 1, 0), rgb(235, 235, 245))
-			disc(m, 0.3, 4.2, base * at(0, 1.75, 0), tint, { shadow = false })
+			local base = c * at(side * 15.4, 0, -12 + math.floor((slot - 1) / 2) * 13)
+			disc(m, 0.7, 8.6, base * at(0, 0.7, 0), rgb(205, 205, 220))
+			disc(m, 1.4, 7, base * at(0, 1.1, 0), rgb(235, 235, 245))
+			disc(m, 0.3, 6.1, base * at(0, 1.85, 0), tint, { shadow = false })
 			-- beasts look toward the path in the middle
-			slots[slot] = base * at(0, 1.9, 0) * CFrame.Angles(0, side * math.pi / 2, 0)
+			slots[slot] = base * at(0, 2, 0) * CFrame.Angles(0, side * math.pi / 2, 0)
+			-- its owner chooses who stands here (client/Stands)
+			local sign = part(m, Vector3.one, base * at(side * -3, 3, 0), tint, { transparency = 1, solid = false, shadow = false, name = "Stand" })
+			sign:SetAttribute("Slot", slot)
+			sign:AddTag("Stand")
+			stands[slot] = sign
+			for k = -1, 1 do
+				Build.mesh(k == 0 and "Tuft" or "TuftFlower", base * at(side * 2, -0.1, 5.8 + k * 1.1) * CFrame.Angles(0, k * 2 + slot, 0), 0.6, m)
+			end
 		end
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Name = "Spawn"
@@ -473,7 +482,7 @@ local function plots(root)
 		local board = part(m, Vector3.new(4.5, 3, 0.5), c * at(9, 4, 5), WOOD, { name = "Board" })
 		part(m, Vector3.new(0.7, 3, 0.7), c * at(9, 1.5, 5), DARKWOOD)
 		part(m, Vector3.new(1.6, 1.6, 0.3), c * at(9, 4.1, 4.7) * CFrame.Angles(0, 0, math.pi / 4), rgb(255, 215, 90), { solid = false })
-		result[i] = { center = center, floor = floor, spawn = spawn, board = board, slots = slots, house = c * at(0, 0.4, 13.5), tint = tint, sign = Build.label(floor, "Empty plot", 13) }
+		result[i] = { center = center, floor = floor, spawn = spawn, board = board, slots = slots, stands = stands, house = c * at(0, 0.4, 13.5), tint = tint, sign = Build.label(floor, "Empty plot", 13) }
 	end
 	return result
 end

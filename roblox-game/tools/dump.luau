@@ -51,7 +51,7 @@ local plots = World.build(map)
 for i, plot in plots do
 	Build.house((i - 1) % 5 + 1, plot.house, plot.tint, map)
 	for slot, name in names do
-		if slot <= i then
+		if slot <= #plot.slots then
 			Build.critter(name, plot.slots[slot] * CFrame.new(0, 1.6 * Config.Creatures[name].scale, 0), Config.Creatures[name].scale, map)
 		end
 	end

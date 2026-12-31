@@ -303,6 +303,7 @@ end)
 
 require(script.Parent.Effects)
 require(script.Parent.Prompts)(player)
+require(script.Parent.Stands)
 local Scene = require(script.Parent.Scene)
 task.spawn(function()
 	while not player:GetAttribute("Ready") do

@@ -251,4 +251,18 @@ do -- looks: earned or bought, never both, never strength
 	d.wins = 5
 	assert(Style.wear(d, {}, "Laurel") and Rules.sanitize(d, Config).wins == 5 and Rules.sanitize({ wins = "x" }, Config).wins == 0)
 end
+do -- who is on show
+	local d = Rules.newData(Config)
+	d.creatures = { Sparkit = 1, Voltfang = 2, Shade = 1, Magmaw = 1, Dreadlich = 1, Nibbin = 1 }
+	local function shown() return table.concat(Rules.showcase(d, Config), " ") end
+	assert(shown() == "Dreadlich Magmaw Shade Voltfang", shown())
+	assert(Rules.show(d, "1", "Nibbin", Config) and shown() == "Nibbin Dreadlich Magmaw Shade", shown())
+	assert(Rules.show(d, "3", "Nibbin", Config) and shown() == "Magmaw Dreadlich Nibbin Shade", shown())
+	assert(Rules.star(d, Config) == "Dreadlich" and Rules.show(d, "podium", "Sparkit", Config) and Rules.star(d, Config) == "Sparkit")
+	for _, bad in { "0", "5", "1.5", "nan", "x", 1 } do assert(not Rules.show(d, bad, "Shade", Config)) end
+	assert(not Rules.show(d, "1", "Infernyx", Config) and not Rules.show(d, "podium", nil, Config))
+	local back = Rules.sanitize(d, Config)
+	assert(back.show.podium == "Sparkit" and back.show["3"] == "Nibbin")
+	assert(next(Rules.sanitize({ show = { podium = "Infernyx", ["1"] = 4, x = "Sparkit" } }, Config).show) == nil)
+end
 print("rules ok")

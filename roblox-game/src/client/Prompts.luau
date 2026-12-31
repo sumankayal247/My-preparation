@@ -3,7 +3,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Kit = require(script.Parent.Kit)
 
-local ICONS = { Talk = "📜", Grab = "🥚", Open = "💎" }
+local ICONS = { Talk = "📜", Grab = "🥚", Open = "💎", Change = "🐾", Upgrade = "🏠" }
 
 return function(player)
 	local playerGui = player:WaitForChild("PlayerGui")

@@ -261,7 +261,9 @@ make("UIGridLayout", grid, { CellSize = UDim2.new(1 / 3, -10, 0, 108), CellPaddi
 make("UIPadding", grid, { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) })
 
 local cards = {}
+local latest -- the last data from the server
 local POWER_ORDER = { Speed = 1, Invisible = 2, Climb = 3 }
+local picking -- the place a beast is being chosen for: "1" to "4" or "podium"
 local function buildCards()
 	for name, info in Config.Creatures do
 		local tier = Config.Tiers[info.tier]
@@ -276,7 +278,15 @@ local function buildCards()
 		local detail = text(card, { Position = UDim2.new(0, 7, 1, -18), Size = UDim2.new(1, -14, 0, 13), Text = "", TextColor3 = tier.color:Lerp(PAPER, 0.55), ZIndex = 3 })
 		cards[name] = { card = card, form = 1, ring = ring, view = view, title = title, detail = detail, tier = tier }
 		card.Activated:Connect(function()
-			if Hud.onEquip then
+			if picking then
+				if latest and latest.creatures[name] then
+					play("swap")
+					Hud.onSkill("show", `{picking} {name}`)
+					Hud.pick(nil)
+				else
+					Hud.toast("You haven't hatched this one yet.")
+				end
+			elseif Hud.onEquip then
 				Hud.onEquip(name)
 			end
 		end)
@@ -289,6 +299,9 @@ function Hud.update(data, packs)
 		local info = Config.Creatures[name]
 		local level = data.creatures[name]
 		local equipped = data.equipped == name
+		if picking then
+			equipped = (picking == "podium" and Rules.star(data, Config) or Rules.showcase(data, Config)[tonumber(picking)]) == name
+		end
 		local form = data.forms[name] or 1
 		if form ~= card.form then
 			card.form = form
@@ -298,7 +311,7 @@ function Hud.update(data, packs)
 		card.view.ImageColor3 = level and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
 		card.view.ImageTransparency = level and 0 or 0.25
 		card.title.Text = level and `{Config.Forms[form].name} {name} Lv.{level}` or "???"
-		card.detail.Text = level and `{equipped and "IN USE" or info.tier}  ·  {Journey.short(Journey.beastPower(data, name, Config))} power` or info.tier
+		card.detail.Text = level and `{equipped and (picking and "ON SHOW" or "IN USE") or info.tier}  ·  {Journey.short(Journey.beastPower(data, name, Config))} power` or info.tier
 		card.ring.Color = equipped and rgb(130, 255, 110) or card.tier.color
 		card.ring.Thickness = equipped and 5 or 3
 	end
@@ -310,9 +323,12 @@ function Hud.update(data, packs)
 	for _ in Config.Creatures do
 		total += #Config.Forms
 	end
-	bookTitle.Text = `Your beasts  {found}/{total}`
+	bookTitle.Text = picking == "podium" and "Choose your podium beast" or picking and `Choose a beast for stand {picking}` or `Your beasts  {found}/{total}`
+	bookTitle.Size = UDim2.new(1, picking and -130 or -350, 0, 26)
+	Kit.setIcon(bookIcon, picking == "podium" and "🏆" or picking and "🏠" or "🐾")
+	styleButton.Visible = picking == nil
 	Hud.showJourney(data)
-	offer.Visible = Config.Passes.Quick > 0 and not (packs and packs.Quick)
+	offer.Visible = not picking and Config.Passes.Quick > 0 and not (packs and packs.Quick)
 end
 
 local function toggleBook(open)
@@ -321,15 +337,33 @@ local function toggleBook(open)
 		Hud.refresh()
 	end
 	book.Visible = open
+	if not open then
+		picking = nil
+	end
 	if open then
 		Wardrobe.open(false)
 		pop(book)
 	end
 end
+-- choose who stands at home or on the podium; nil closes it
+function Hud.pick(place)
+	Hud.open(nil)
+	toggleBook(false)
+	if place then
+		picking = place
+		toggleBook(true)
+		Hud.refresh()
+	end
+end
 bookButton.Activated:Connect(function()
 	play("swap")
+	local was = book.Visible
 	Hud.open(nil)
-	toggleBook(not book.Visible)
+	toggleBook(false)
+	if not was then
+		toggleBook(true)
+		Hud.refresh()
+	end
 end)
 close.Activated:Connect(function()
 	toggleBook(false)
@@ -528,7 +562,7 @@ local function heading(symbol, words)
 	panelTitle.Text = words
 end
 
-local shown, latest, stamp -- which panel is open, the last data, and when it came
+local shown, stamp -- which panel is open, and when the last data came
 local rows = 0
 -- sure: the button asks once more before it acts
 local function row(words, note, share, button, color, onPress, sure)
