@@ -1,0 +1,61 @@
+-- lune run tools/dump <out.json>: writes the map and a model line-up for tools/preview.mjs
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+local roblox = require("@lune/roblox")
+local load = require("./load")
+local Build, World, Config = load("Build"), load("World"), load("Config")
+local Vector3, CFrame = roblox.Vector3, roblox.CFrame
+
+local function collect(root)
+	local list = {}
+	for _, p in root:GetDescendants() do
+		if p.ClassName == "Part" or p.ClassName == "WedgePart" then
+			local shape = p.ClassName == "WedgePart" and "Wedge" or p.Shape.Name
+			if p:FindFirstChildOfClass("SpecialMesh") then
+				shape = "Egg"
+			end
+			table.insert(list, {
+				shape = shape,
+				size = { p.Size.X, p.Size.Y, p.Size.Z },
+				cf = { p.CFrame:GetComponents() },
+				color = { p.Color.R, p.Color.G, p.Color.B },
+				material = p.Material.Name,
+				alpha = 1 - p.Transparency,
+			})
+		end
+	end
+	return list
+end
+
+local names = {}
+for name in Config.Creatures do
+	table.insert(names, name)
+end
+table.sort(names)
+
+local map = roblox.Instance.new("Folder")
+local plots = World.build(map)
+for i, plot in plots do
+	Build.house((i - 1) % 5 + 1, plot.house, plot.tint, map)
+	for slot, name in names do
+		if slot <= i then
+			Build.critter(name, plot.slots[slot], 1, map)
+		end
+	end
+end
+for _, nest in World.Nests do
+	Build.egg(nest.kind, CFrame.new(nest.position + Vector3.new(0, 2.8, 0)), 1, map)
+end
+Build.guardian(CFrame.new(World.Lair) * CFrame.Angles(0, math.pi, 0), map)
+
+local lineup = roblox.Instance.new("Folder")
+for i, name in names do
+	Build.critter(name, CFrame.new((i - 5) * 5, 3, 0), 1, lineup)
+end
+for level = 1, 5 do
+	Build.house(level, CFrame.new((level - 3) * 25, 0, 22), Config.Creatures[names[level]].color, lineup)
+end
+Build.guardian(CFrame.new(32, 0, 0), lineup)
+fs.writeFile(process.args[1], serde.encode("json", { map = collect(map), lineup = collect(lineup) }))
+print(#collect(map), "map parts")

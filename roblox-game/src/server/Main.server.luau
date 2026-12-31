@@ -1,14 +1,19 @@
+local MarketplaceService = game:GetService("MarketplaceService")
+local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local DataStoreService = game:GetService("DataStoreService")
-local MarketplaceService = game:GetService("MarketplaceService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
-local Rules = require(ReplicatedStorage.Shared.Rules)
-local World = require(script.Parent.World)
+local Shared = ReplicatedStorage.Shared
+local Build = require(Shared.Build)
+local Config = require(Shared.Config)
+local Rules = require(Shared.Rules)
+local World = require(Shared.World)
+local Data = require(script.Parent.Data)
 
-World.build()
+-- players pass through each other, so nobody can block a gate or be used as a ladder
+PhysicsService:RegisterCollisionGroup("Players")
+PhysicsService:CollisionGroupSetCollidable("Players", "Players", false)
 
 local function remote(name)
 	local r = Instance.new("RemoteEvent")
@@ -16,147 +21,260 @@ local function remote(name)
 	r.Parent = ReplicatedStorage
 	return r
 end
-local UsePower = remote("UsePower")
-local Equip = remote("Equip")
-local State = remote("State")
-local Notice = remote("Notice")
+local UsePower, Equip = remote("UsePower"), remote("Equip")
+local State, Notice, Hatched, PowerUsed = remote("State"), remote("Notice"), remote("Hatched"), remote("PowerUsed")
 
-local storeOk, store = pcall(DataStoreService.GetDataStore, DataStoreService, "CritterClash_v1")
+local plots = World.build(workspace)
 local sessions = {}
 
-local function send(player)
-	local s = sessions[player]
-	if s then
-		State:FireClient(player, s.data, s.power)
-	end
-end
+-- helpers ---------------------------------------------------------------
 
-local function humanoidOf(player)
+local function rootOf(player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid and humanoid.Health > 0 then
-		return humanoid, character:FindFirstChild("HumanoidRootPart")
+		return character:FindFirstChild("HumanoidRootPart"), humanoid
 	end
 	return nil
+end
+
+local function sync(player)
+	local s = sessions[player]
+	if s and s.ready then
+		player:SetAttribute("Coins", s.data.coins)
+		player:SetAttribute("Income", Rules.income(s.data, Config))
+		State:FireClient(player, s.data, s.hasPass)
+	end
 end
 
 local function active(s, power)
 	return s.activePower == power and s.power ~= nil and os.clock() < s.power.activeUntil
 end
 
-local function refreshSpeed(player)
-	local s, humanoid = sessions[player], humanoidOf(player)
-	if not s or not humanoid then
-		return
-	end
-	local speed = s.carrying and Config.CarrySpeed or Config.WalkSpeed
-	if active(s, "Speed") then
-		speed = Config.BoostSpeed - (s.carrying and 4 or 0)
-	end
-	humanoid.WalkSpeed = speed
+local function speedOf(s)
+	return (s.carrying and Config.CarrySpeed or Config.WalkSpeed) + (active(s, "Speed") and Config.SpeedBonus or 0)
 end
 
-local function setVisible(character, visible)
-	for _, item in character:GetDescendants() do
-		if (item:IsA("BasePart") or item:IsA("Decal")) and item.Name ~= "HumanoidRootPart" and item.Name ~= "CarriedEgg" then
-			if not visible and item:GetAttribute("Shown") == nil then
-				item:SetAttribute("Shown", item.Transparency)
-				item.Transparency = 1
-			elseif visible and item:GetAttribute("Shown") ~= nil then
-				item.Transparency = item:GetAttribute("Shown")
-				item:SetAttribute("Shown", nil)
-			end
+local function refresh(player)
+	local s = sessions[player]
+	local root, humanoid = rootOf(player)
+	if s and root then
+		humanoid.WalkSpeed = speedOf(s)
+		local hidden = active(s, "Invisible")
+		player:SetAttribute("Invisible", hidden)
+		humanoid.DisplayDistanceType = hidden and Enum.HumanoidDisplayDistanceType.None or Enum.HumanoidDisplayDistanceType.Viewer
+	end
+end
+
+local function moveHome(player)
+	local s = sessions[player]
+	if s and player.Character then
+		player.Character:PivotTo(plots[s.plot].spawn.CFrame + Vector3.new(0, 3, 0))
+	end
+end
+
+-- plots -----------------------------------------------------------------
+
+local function drawPlot(player)
+	local s = sessions[player]
+	local plot = plots[s.plot]
+	if plot.live then
+		plot.live:Destroy()
+	end
+	local live = Build.model("Live")
+	plot.live = live
+	Build.house(s.data.house, plot.house, plot.tint, live)
+	local names = {}
+	for name in s.data.creatures do
+		table.insert(names, name)
+	end
+	table.sort(names, function(a, b)
+		return Config.Creatures[a].income > Config.Creatures[b].income or (Config.Creatures[a].income == Config.Creatures[b].income and a < b)
+	end)
+	for slot, name in names do
+		local critter = Build.critter(name, plot.slots[slot], 1, live)
+		critter:AddTag("Critter")
+		local info = Config.Creatures[name]
+		Build.label(critter.PrimaryPart, `{name} Lv.{s.data.creatures[name]}`, 3.6, Config.Rarities[info.rarity].color)
+	end
+	live.Parent = workspace.Island
+
+	local nextHouse = Config.Houses[s.data.house + 1]
+	plot.prompt.Enabled = nextHouse ~= nil
+	if nextHouse then
+		plot.prompt.ObjectText = `{nextHouse.cost} coins, earns x{nextHouse.multiplier}`
+	end
+end
+
+for _, plot in plots do
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Upgrade house"
+	prompt.HoldDuration = 0.5
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.Enabled = false
+	prompt.Parent = plot.board
+	plot.prompt = prompt
+	prompt.Triggered:Connect(function(player)
+		local s = sessions[player]
+		if not s or not s.ready or plots[s.plot] ~= plot then
+			Notice:FireClient(player, "This isn't your house.")
+		elseif Rules.upgradeHouse(s.data, Config) then
+			drawPlot(player)
+			sync(player)
+			Notice:FireClient(player, `House upgraded! You now earn x{Config.Houses[s.data.house].multiplier}.`, "upgrade")
+		else
+			Notice:FireClient(player, "Not enough coins yet.")
 		end
-	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.DisplayDistanceType = visible and Enum.HumanoidDisplayDistanceType.Viewer or Enum.HumanoidDisplayDistanceType.None
-	end
-end
-
-local function drawPets(player)
-	local s = sessions[player]
-	local plot = World.plots[s.plot]
-	plot.pets:ClearAllChildren()
-	local index = 0
-	for name, level in s.data.creatures do
-		local position = plot.floor.Position + Vector3.new(-12 + index * 12, 2, -10)
-		local pet = World.part(name, Vector3.new(3, 3, 3), position, Config.Creatures[name].color, plot.pets)
-		World.label(pet, `{name} Lv.{level}`, 3)
-		index += 1
-	end
-end
-
-local function dropCarried(player)
-	local s = sessions[player]
-	if not s or not s.carrying then
-		return nil
-	end
-	local nestName = s.carrying
-	s.carrying = nil
-	Rules.tutorial(s.data, "lost")
-	local egg = player.Character and player.Character:FindFirstChild("CarriedEgg")
-	if egg then
-		egg:Destroy()
-	end
-	refreshSpeed(player)
-	send(player)
-	return nestName
-end
-
-local function respawnEgg(nestName)
-	task.delay(Config.EggRespawn, function()
-		local nest = World.nests[nestName]
-		nest.egg.Transparency = 0
-		nest.egg:FindFirstChildOfClass("BillboardGui").Enabled = true
-		nest.prompt.Enabled = true
 	end)
 end
 
-local function carry(player, nestName)
+-- eggs ------------------------------------------------------------------
+
+local function oddsText(kind)
+	local list = {}
+	for name, percent in Config.Eggs[kind].odds do
+		table.insert(list, { name = name, percent = percent })
+	end
+	table.sort(list, function(a, b)
+		return a.percent > b.percent or (a.percent == b.percent and a.name < b.name)
+	end)
+	for i, item in list do
+		list[i] = `{item.name} {item.percent}%`
+	end
+	return `{kind} egg\n{table.concat(list, "  ")}`
+end
+
+local function drop(player)
 	local s = sessions[player]
-	local humanoid, root = humanoidOf(player)
-	if not s or not humanoid or not root then
+	local kind = s and s.carrying
+	if not kind then
+		return nil
+	end
+	s.carrying = nil
+	if s.eggModel then
+		s.eggModel:Destroy()
+		s.eggModel = nil
+	end
+	refresh(player)
+	return kind
+end
+
+local function lose(player)
+	if drop(player) then
+		Rules.tutorial(sessions[player].data, "lost")
+		sync(player)
+	end
+end
+
+local function carry(player, kind)
+	local s = sessions[player]
+	local root = rootOf(player)
+	if not root then
 		return false
 	end
-	s.carrying = nestName
-	s.immuneUntil = os.clock() + Config.StealImmunity
-	local egg = Instance.new("Part")
+	local egg = Build.egg(kind, root.CFrame * CFrame.new(0, 4.6, 0), 0.8)
 	egg.Name = "CarriedEgg"
-	egg.Shape = Enum.PartType.Ball
-	egg.Size = Vector3.new(3, 3, 3)
-	egg.Color = Color3.fromRGB(245, 240, 220)
-	egg.CanCollide = false
-	egg.Massless = true
-	egg.CFrame = root.CFrame * CFrame.new(0, 4, 0)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
-	weld.Part1 = egg
-	weld.Parent = egg
+	for _, piece in egg:GetChildren() do
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = root
+		weld.Part1 = piece
+		weld.Parent = piece
+		piece.Massless = true
+		piece.CanQuery = false
+		piece.Anchored = false
+	end
+	local glow = Instance.new("Highlight")
+	glow.FillTransparency = 1
+	glow.OutlineColor = Color3.fromRGB(255, 225, 90)
+	glow.Parent = egg
 	egg.Parent = player.Character
-	refreshSpeed(player)
+	s.eggModel = egg
+	s.carrying = kind
+	s.immuneUntil = os.clock() + Config.StealImmunity
+	s.lastSpot, s.lastCheck = root.Position, os.clock()
+	refresh(player)
 	Rules.tutorial(s.data, "grab")
-	send(player)
+	sync(player)
 	return true
 end
 
-for nestName, nest in World.nests do
-	nest.prompt.Triggered:Connect(function(player)
+for _, nest in World.Nests do
+	local egg = Build.egg(nest.kind, CFrame.new(nest.position + Vector3.new(0, 2.9, 0)), 1, workspace)
+	egg.Name = "NestEgg"
+	egg:SetAttribute("Kind", nest.kind)
+	egg:AddTag("NestEgg")
+	Build.label(egg.PrimaryPart, oddsText(nest.kind), 4.5)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Grab"
+	prompt.ObjectText = nest.kind .. " egg"
+	prompt.HoldDuration = 0.8
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = egg.PrimaryPart
+	prompt.Triggered:Connect(function(player)
 		local s = sessions[player]
-		if not nest.prompt.Enabled or not s or s.carrying or not carry(player, nestName) then
+		local root = rootOf(player)
+		if not s or not s.ready or not root or not egg.Parent then
 			return
 		end
-		nest.prompt.Enabled = false
-		nest.egg.Transparency = 1
-		nest.egg:FindFirstChildOfClass("BillboardGui").Enabled = false
-		respawnEgg(nestName)
-		Notice:FireClient(player, "Run home! Others can steal it.", "grab")
+		if s.carrying then
+			Notice:FireClient(player, "You can only carry one egg.")
+			return
+		end
+		-- checks a cheater's client could otherwise skip
+		if (root.Position - egg.PrimaryPart.Position).Magnitude > 16 or (nest.kind == "Tower" and not s.climbed) then
+			return
+		end
+		if carry(player, nest.kind) then
+			egg.Parent = nil
+			task.delay(Config.EggRespawn, function()
+				egg.Parent = workspace
+			end)
+			Notice:FireClient(player, "Run home! It's safe once you reach town.", "grab")
+		end
 	end)
 end
 
-UsePower.OnServerEvent:Connect(function(player)
+local function deliver(player)
 	local s = sessions[player]
-	if not s or not humanoidOf(player) then
+	local kind = drop(player)
+	local name = Rules.hatch(Config.Eggs[kind].odds, math.random())
+	local isNew = s.data.creatures[name] == nil
+	Rules.addCreature(s.data, name)
+	Rules.tutorial(s.data, "hatch")
+	drawPlot(player)
+	sync(player)
+	Hatched:FireClient(player, name, s.data.creatures[name], isNew, kind)
+end
+
+-- powers ----------------------------------------------------------------
+
+-- drops anything beyond ten requests a second from one player
+local function allowed(player)
+	local s = sessions[player]
+	if not s or not s.ready then
+		return nil
+	end
+	local now = os.clock()
+	if now - (s.lastRequest or 0) < 0.1 then
+		return nil
+	end
+	s.lastRequest = now
+	return s
+end
+
+local function endInvisible(player)
+	local s = sessions[player]
+	if active(s, "Invisible") then
+		s.activePower = nil
+		refresh(player)
+	end
+end
+
+UsePower.OnServerEvent:Connect(function(player)
+	local s = allowed(player)
+	if not s or not rootOf(player) then
 		return
 	end
 	local state = Rules.activate(s.power, os.clock(), s.hasPass, Config)
@@ -165,42 +283,60 @@ UsePower.OnServerEvent:Connect(function(player)
 	end
 	s.power = state
 	s.activePower = Config.Creatures[s.data.equipped].power
-	local character = player.Character
-	if s.activePower == "Invisible" then
-		setVisible(character, false)
+	s.data.powerReady = os.time() + math.ceil(state.readyAt - os.clock()) -- survives rejoining
+	if s.activePower == "Climb" then
+		s.climbed = true
 	end
-	refreshSpeed(player)
+	refresh(player)
 	Rules.tutorial(s.data, "power")
-	State:FireClient(player, s.data, {
-		name = s.activePower,
-		duration = Config.PowerDuration,
-		total = state.readyAt - os.clock(),
-	})
-	task.delay(Config.PowerDuration, function()
-		if player.Character == character then
-			setVisible(character, true)
-			refreshSpeed(player)
-		end
-	end)
+	sync(player)
+	PowerUsed:FireClient(player, s.activePower, Config.PowerDuration, state.readyAt - os.clock())
+	task.delay(Config.PowerDuration + 0.05, refresh, player)
 end)
 
 Equip.OnServerEvent:Connect(function(player, name)
-	local s = sessions[player]
+	local s = allowed(player)
 	if s and type(name) == "string" and s.data.creatures[name] then
 		s.data.equipped = name
-		send(player)
+		sync(player)
 	end
 end)
 
-local function save(player)
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
 	local s = sessions[player]
-	-- never overwrite a save we failed to read
-	if s and s.loaded and storeOk then
-		local ok, err = pcall(store.SetAsync, store, tostring(player.UserId), s.data)
-		if not ok then
-			warn("Save failed: " .. tostring(err))
+	if s and bought and passId == Config.CooldownPassId and passId > 0 then
+		s.hasPass = true
+		sync(player)
+		Notice:FireClient(player, "Faster powers unlocked. Thank you!", "upgrade")
+	end
+end)
+
+-- joining and leaving ---------------------------------------------------
+
+local function onCharacter(player, character)
+	local s = sessions[player]
+	if not s then
+		return
+	end
+	s.carrying, s.eggModel, s.climbed = nil, nil, false
+	local humanoid = character:WaitForChild("Humanoid")
+	local function group(item)
+		if item:IsA("BasePart") then
+			item.CollisionGroup = "Players"
 		end
 	end
+	character.DescendantAdded:Connect(group)
+	for _, item in character:GetDescendants() do
+		group(item)
+	end
+	refresh(player)
+	humanoid.Died:Once(function()
+		lose(player)
+		task.wait(3)
+		if player.Parent and player.Character == character then
+			player:LoadCharacter()
+		end
+	end)
 end
 
 local function join(player)
@@ -216,44 +352,61 @@ local function join(player)
 		player:Kick("This server is full. Please join another one.")
 		return
 	end
-	local s = { plot = index, data = Rules.newData(Config), loaded = false }
+	local s = { plot = index, robbedBy = {} }
 	sessions[player] = s
 
-	if storeOk then
-		local ok, saved = pcall(store.GetAsync, store, tostring(player.UserId))
-		if ok then
-			s.data = Rules.sanitize(saved, Config)
-			s.loaded = true
+	local data = Data.load(player)
+	if not player.Parent then
+		if data then
+			Data.save(player, data, true)
 		end
+		sessions[player] = nil
+		return
+	end
+	s.loaded = data ~= nil
+	s.data = data or Rules.newData(Config)
+	local wait = math.min(s.data.powerReady - os.time(), Config.PowerDuration + Config.Cooldown)
+	if wait > 0 then
+		s.power = { activeUntil = 0, readyAt = os.clock() + wait }
 	end
 	if Config.CooldownPassId > 0 then
 		local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, Config.CooldownPassId)
 		s.hasPass = ok and owns
 	end
 	if not player.Parent then
+		if s.loaded then
+			Data.save(player, s.data, true)
+		end
 		sessions[player] = nil
 		return
 	end
+	s.ready = true
 
-	local plot = World.plots[index]
-	plot.sign.Text = player.DisplayName .. "'s plot"
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local coins = Instance.new("NumberValue")
+	coins.Name = "Coins"
+	coins.Parent = stats
+	stats.Parent = player
+	s.coinStat = coins
+
+	local plot = plots[index]
+	plot.sign.Text = player.DisplayName .. "'s home"
+	player:SetAttribute("Plot", index)
 	player.RespawnLocation = plot.spawn
 	player.CharacterAdded:Connect(function(character)
-		s.carrying = nil
-		local humanoid = character:WaitForChild("Humanoid")
-		humanoid.Died:Connect(function()
-			dropCarried(player)
-			task.delay(3, function()
-				if player.Parent then
-					player:LoadCharacter()
-				end
-			end)
-		end)
+		onCharacter(player, character)
 	end)
-	player:SetAttribute("Plot", index)
+	drawPlot(player)
 	player:LoadCharacter()
-	drawPets(player)
-	send(player)
+	sync(player)
+	player:SetAttribute("Ready", true)
+	if wait > 0 then
+		PowerUsed:FireClient(player, nil, 0, wait)
+	end
+	if not s.loaded then
+		Notice:FireClient(player, "Your save couldn't be loaded. Please rejoin: progress now won't be kept.")
+	end
 end
 
 Players.PlayerAdded:Connect(join)
@@ -263,98 +416,159 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	local s = sessions[player]
-	if not s then
-		return
+	if not s or not s.ready then
+		return -- join() cleans up a player who leaves while loading
 	end
-	save(player)
-	World.plots[s.plot].pets:ClearAllChildren()
-	World.plots[s.plot].sign.Text = "Empty plot"
+	local plot = plots[s.plot]
+	if plot.live then
+		plot.live:Destroy()
+		plot.live = nil
+	end
+	plot.sign.Text = "Empty plot"
+	plot.prompt.Enabled = false
 	sessions[player] = nil
+	for _, other in sessions do
+		other.robbedBy[s] = nil
+	end
+	if s.loaded then
+		Data.save(player, s.data, true)
+	end
 end)
 
 game:BindToClose(function()
-	for player in sessions do
-		save(player)
+	local waiting = 0
+	for player, s in sessions do
+		if s.loaded then
+			waiting += 1
+			task.spawn(function()
+				Data.save(player, s.data, true)
+				waiting -= 1
+			end)
+		end
+	end
+	local started = os.clock()
+	while waiting > 0 and os.clock() - started < 25 do
+		task.wait(0.1)
 	end
 end)
 
--- guard: chases the nearest visible player in the wild zone
-local HOME = Vector3.new(0, 5, -170)
-local guard = World.part("Guardian", Vector3.new(10, 10, 10), HOME, Color3.fromRGB(180, 40, 40))
-guard.CanCollide = false
-World.label(guard, "Guardian", 8)
+-- the Guardian ----------------------------------------------------------
+-- The server moves one hidden part; each player's device draws the monster smoothly.
 
-local function sendHome(player)
-	local s = sessions[player]
-	local _, root = humanoidOf(player)
-	if s and root then
-		dropCarried(player)
-		player.Character:PivotTo(World.plots[s.plot].spawn.CFrame + Vector3.new(0, 4, 0))
-		Notice:FireClient(player, "The Guardian caught you!", "caught")
-	end
-end
+local guard = Build.part(workspace, Vector3.new(4, 4, 4), CFrame.new(World.Lair), Color3.new(), { solid = false, shadow = false, transparency = 1, name = "Guardian" })
 
-RunService.Heartbeat:Connect(function(dt)
-	local target, best, targetPosition = nil, 90, HOME
+local function guardStep(dt)
+	local here = guard.Position
+	local target, best, goal = nil, Config.GuardSight, World.Lair
 	for player, s in sessions do
-		local _, root = humanoidOf(player)
-		if root and root.Position.Z < -40 and root.Position.Y < 15 and not active(s, "Invisible") then
-			local distance = (root.Position - guard.Position).Magnitude
-			if distance < best then
-				target, best, targetPosition = player, distance, root.Position
-			end
-		end
-	end
-	local offset = Vector3.new(targetPosition.X, HOME.Y, targetPosition.Z) - guard.Position
-	if offset.Magnitude > 0.5 then
-		guard.Position += offset.Unit * math.min(14 * dt, offset.Magnitude)
-	end
-	if target and best < 8 then
-		sendHome(target)
-	end
-
-	-- delivering and stealing
-	for player, s in sessions do
-		local _, root = humanoidOf(player)
-		if not s.carrying or not root then
-			continue
-		end
-		local offsetHome = root.Position - World.plots[s.plot].floor.Position
-		if math.abs(offsetHome.X) < 22 and math.abs(offsetHome.Z) < 22 then
-			Rules.tutorial(s.data, "hatch") -- before dropping, which counts as losing it
-			local nestName = dropCarried(player)
-			local creature = Rules.hatch(Config.Nests[nestName], math.random())
-			Rules.addCreature(s.data, creature)
-			drawPets(player)
-			send(player)
-			Notice:FireClient(player, `Your egg hatched: {creature}!`, "hatch")
-		elseif os.clock() >= s.immuneUntil then
-			for thief, other in sessions do
-				local _, thiefRoot = humanoidOf(thief)
-				if thief ~= player and not other.carrying and thiefRoot and (thiefRoot.Position - root.Position).Magnitude < Config.StealRange then
-					local nestName = dropCarried(player)
-					carry(thief, nestName)
-					Notice:FireClient(player, `{thief.DisplayName} stole your egg!`, "stolen")
-					Notice:FireClient(thief, "Egg stolen! Run home!", "grab")
-					break
+		local root = s.ready and rootOf(player)
+		-- learners are ignored, and so is anyone it can't see or reach
+		if root and s.data.step >= 3 and root.Position.Z < World.Border and root.Position.Y < 15 and not active(s, "Invisible") then
+			local flat = Vector3.new(root.Position.X, 0, root.Position.Z)
+			local distance = (flat - here).Magnitude
+			if distance < Config.GuardReach then
+				lose(player)
+				moveHome(player)
+				Notice:FireClient(player, "The Guardian caught you!", "caught")
+			else
+				distance *= s.carrying and 0.6 or 1 -- it wants its eggs back
+				if distance < best then
+					target, best, goal = player, distance, flat
 				end
 			end
 		end
 	end
-end)
+	guard:SetAttribute("Chasing", target and target.UserId or 0)
+	local offset = goal - here
+	if offset.Magnitude > 0.5 then
+		local step = math.min(Config.GuardSpeed * dt, offset.Magnitude)
+		guard.CFrame = CFrame.lookAt(here + offset.Unit * step, here + offset.Unit * (step + 1))
+	end
+end
 
--- coins and autosave
-task.spawn(function()
-	local ticks = 0
-	while true do
-		task.wait(1)
-		ticks += 1
-		for player, s in sessions do
-			s.data.coins += Rules.income(s.data, Config)
-			State:FireClient(player, s.data)
-			if ticks % 120 == 0 then
-				task.spawn(save, player)
+-- carrying: delivery, theft and movement checks -------------------------
+
+local function carryStep()
+	local now = os.clock()
+	for player, s in sessions do
+		local root = s.ready and rootOf(player)
+		if not root then
+			continue
+		end
+		if s.climbed and root.Position.Y < 10 and not active(s, "Climb") then
+			s.climbed = false
+		end
+		if not s.carrying then
+			continue
+		end
+		local elapsed = now - s.lastCheck
+		if elapsed >= 0.5 then
+			local moved = (root.Position - s.lastSpot) * Vector3.new(1, 0, 1)
+			if not Rules.moveOk(moved.Magnitude, elapsed, Config.CarrySpeed + Config.SpeedBonus) then
+				lose(player)
+				Notice:FireClient(player, "You dropped the egg.")
+				continue
+			end
+			s.lastSpot, s.lastCheck = root.Position, now
+		end
+		local fromHome = root.Position - plots[s.plot].center
+		if math.abs(fromHome.X) < 21 and math.abs(fromHome.Z) < 21 then
+			-- the last hop counts too, or a teleport straight home would slip through
+			local hop = (root.Position - s.lastSpot) * Vector3.new(1, 0, 1)
+			if Rules.moveOk(hop.Magnitude, now - s.lastCheck, Config.CarrySpeed + Config.SpeedBonus) then
+				deliver(player)
+			else
+				lose(player)
+			end
+			continue
+		end
+		for thief, other in sessions do
+			local thiefRoot = thief ~= player and other.ready and rootOf(thief)
+			if
+				thiefRoot
+				and (thiefRoot.Position - root.Position).Magnitude < Config.StealRange
+				and Rules.canSteal(s, other, now, root.Position.Z, thiefRoot.Position.Z, Config, World.Border)
+			then
+				local kind = drop(player)
+				sync(player)
+				endInvisible(thief) -- thieves don't stay hidden
+				carry(thief, kind)
+				s.robbedBy[other] = now + Config.RepeatStealDelay
+				other.robbedBy[s] = now + Config.StealImmunity * 2
+				Notice:FireClient(player, `{thief.DisplayName} stole your egg! Chase them!`, "stolen")
+				Notice:FireClient(thief, "Egg stolen! Get it to town!", "grab")
+				break
 			end
 		end
 	end
+end
+
+local since = 0
+RunService.Heartbeat:Connect(function(dt)
+	since += dt
+	if since >= 0.05 then
+		guardStep(since)
+		carryStep()
+		since = 0
+	end
 end)
+
+-- coins and autosave ----------------------------------------------------
+
+while true do
+	for _ = 1, 120 do
+		task.wait(1)
+		for player, s in sessions do
+			if s.ready then
+				s.data.coins += Rules.income(s.data, Config)
+				s.coinStat.Value = math.floor(s.data.coins)
+				player:SetAttribute("Coins", s.data.coins)
+			end
+		end
+	end
+	for player, s in sessions do
+		if s.loaded and s.ready then
+			task.spawn(Data.save, player, s.data, false)
+		end
+	end
+end
