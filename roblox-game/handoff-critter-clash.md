@@ -100,7 +100,7 @@ Session rules:
 - Townsfolk: Mira (shop), Rook (quests, daily bounty), Fen (training). Daily gifts: 7-day cycle of ×2 coins / XP / damage for 30 or 60 minutes and eggs.
 
 - House cost / multiplier: 0 / 1, 150 / 1.5, 1500 / 2, 12000 / 3, 100000 / 5
-- 12 plots, 9 nests in 3 zones. `CooldownPassId = 0`, so the pass is not on sale yet.
+- 12 plots, 9 nests in 3 zones. All `Config.Passes` are 0, so passes are not on sale yet.
 - Roblox rules given to the user: free publishing reaches players 16+ and Trusted Friends. Under-16s need a one-time 1,000 Robux fee or 2 months of Roblox Plus/Premium, plus 2-step verification, a suitable rating and 100 plays from engaged 16+ players within 60 days.
 - Selling others' avatar items earns 40%; own items earn 70% in-game and 30% elsewhere. Item earnings are held 30 days.
 - About 10 audio uploads used in December 2026 (limit 10 a month without ID verification, 100 with).
@@ -135,8 +135,8 @@ How to work:
 
 ## 11. Next steps
 1. **Next action:** get the user's playtest feedback on version 24 (user played 23: grass was too long, now shortened) (Studio → File → Open from Roblox → My Game → Play) and fix what they find.
-2. Build the cosmetic shop (save field, pass checks on join, live prices). Then: friend duels, build choices at levels 10 and 20, carrying boss eggs home.
-3. Cooldown pass: user creates it on Roblox, then set `CooldownPassId`.
+2. Next ideas: friend duels, build choices at levels 10 and 20, carrying boss eggs home.
+3. Passes: the user creates the four passes, then set their numbers in `Config.Passes`.
 4. Shop with avatar items.
 5. Before opening to players: the user sets the name, description, icon, thumbnail (all in `store/`) and max players 12 in the Creator Dashboard, and answers the content questions. The API key may not change these ("Scope not authorized").
 
