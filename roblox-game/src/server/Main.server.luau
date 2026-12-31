@@ -10,7 +10,9 @@ local Config = require(Shared.Config)
 local Rules = require(Shared.Rules)
 local World = require(Shared.World)
 local Zones = require(Shared.Zones)
+local Journey = require(Shared.Journey)
 local Data = require(script.Parent.Data)
+local Wild = require(script.Parent.Wild)
 
 -- players pass through each other, so nobody can block a gate or be used as a ladder
 PhysicsService:RegisterCollisionGroup("Players")
@@ -22,7 +24,8 @@ local function remote(name)
 	r.Parent = ReplicatedStorage
 	return r
 end
-local UsePower, Equip = remote("UsePower"), remote("Equip")
+local UsePower, Equip, Train = remote("UsePower"), remote("Equip"), remote("Train")
+local Fight, Shop = remote("Fight"), remote("Shop")
 local State, Notice, Hatched, PowerUsed = remote("State"), remote("Notice"), remote("Hatched"), remote("PowerUsed")
 
 local plots = World.build(workspace)
@@ -46,6 +49,10 @@ local function sync(player)
 		player:SetAttribute("Coins", s.data.coins)
 		player:SetAttribute("Income", Rules.income(s.data, Config))
 		player:SetAttribute("Beast", s.data.equipped)
+		player:SetAttribute("Form", s.data.forms[s.data.equipped] or 1)
+		player:SetAttribute("BestForm", s.data.forms[Rules.best(s.data, Config)] or 1)
+		player:SetAttribute("Stage", s.data.stage)
+		player:SetAttribute("Level", s.data.level)
 		player:SetAttribute("Best", Rules.best(s.data, Config))
 		player:SetAttribute("BestLevel", s.data.creatures[Rules.best(s.data, Config)])
 		player:SetAttribute("Score", math.floor(s.data.earned))
@@ -75,6 +82,39 @@ end
 -- makes the player's beast attack once on every screen; for show only
 local function act(player)
 	player:SetAttribute("Act", (player:GetAttribute("Act") or 0) + 1)
+end
+
+-- coins and XP from anything but the beasts at home
+local function reward(player, coins, xp, position)
+	local s = sessions[player]
+	coins *= Journey.boost(s.data, "coins")
+	xp *= Journey.boost(s.data, "xp")
+	Rules.gain(s.data, coins)
+	player:SetAttribute("Coins", s.data.coins)
+	local gained = Journey.addXp(s.data, xp)
+	Fight:FireClient(player, "loot", position, coins, xp)
+	if gained > 0 then
+		Fight:FireClient(player, "level", s.data.level)
+		local _, humanoid = rootOf(player)
+		if humanoid then
+			humanoid.Health = humanoid.MaxHealth
+		end
+	end
+end
+
+local function whole(low, high)
+	return math.random(low, high)
+end
+
+local function quest(player, kind)
+	local s = sessions[player]
+	local done = Journey.progress(s.data, kind, whole)
+	if done then
+		local coins, xp = Journey.questReward(s.data.stage, kind)
+		local root = rootOf(player)
+		reward(player, coins, xp, root and root.Position or Vector3.zero)
+		Notice:FireClient(player, `Quest done: {Journey.questText(done)}`, "upgrade")
+	end
 end
 
 local function moveHome(player)
@@ -110,8 +150,10 @@ local function drawPlot(player)
 		-- only a marker: each player's device draws and moves the beast itself
 		local spot = Build.part(live, Vector3.one, plot.slots[slot], info.color, { transparency = 1, solid = false, shadow = false, name = "BeastSpot" })
 		spot:SetAttribute("Beast", name)
+		local form = Config.Forms[s.data.forms[name] or 1]
+		spot:SetAttribute("Form", s.data.forms[name] or 1)
 		spot:AddTag("Critter")
-		Build.label(spot, `{name} Lv.{s.data.creatures[name]}\n{info.tier}`, 3 + 4.4 * info.scale ^ 2, Config.Tiers[info.tier].color)
+		Build.label(spot, `{form.name} {name} Lv.{s.data.creatures[name]}\n{info.tier}`, 3 + 4.4 * info.scale ^ 2, Config.Tiers[info.tier].color)
 	end
 	live.Parent = workspace.Island
 
@@ -252,24 +294,33 @@ for _, nest in World.Nests do
 	end)
 end
 
-local function deliver(player)
+local function hatch(player, kind)
 	local s = sessions[player]
-	local kind = drop(player)
-	local name = Rules.hatch(Config.Eggs[kind].odds, math.random())
+	local name = Rules.hatch(Journey.odds(s.data, kind, Config), math.random())
+	local lucky = Wild.event ~= nil and Wild.event.name == "LuckyEggs"
+	local form = Journey.form(math.random(), lucky and 5 or 1, Config)
 	local isNew = s.data.creatures[name] == nil
-	Rules.addCreature(s.data, name)
+	local better = Journey.hatched(s.data, name, form, Config)
+	quest(player, "hatch")
+	if lucky then
+		Wild.joined(player, 1)
+	end
 	Rules.tutorial(s.data, "hatch")
 	drawPlot(player)
 	sync(player)
-	Hatched:FireClient(player, name, s.data.creatures[name], isNew, kind)
+	Hatched:FireClient(player, name, s.data.creatures[name], isNew or better, kind, form)
 	local tier = Config.Creatures[name].tier
-	if Config.Tiers[tier].order >= Config.AnnounceTier then
+	if Config.Tiers[tier].order >= Config.AnnounceTier or form >= 3 then
 		for other in sessions do
 			if other ~= player then
-				Notice:FireClient(other, `{player.DisplayName} hatched {name} ({tier})!`, "upgrade")
+				Notice:FireClient(other, `{player.DisplayName} hatched {Config.Forms[form].name} {name} ({tier})!`, "upgrade")
 			end
 		end
 	end
+end
+
+local function deliver(player)
+	hatch(player, (drop(player)))
 end
 
 -- powers ----------------------------------------------------------------
@@ -307,6 +358,8 @@ UsePower.OnServerEvent:Connect(function(player)
 	end
 	s.power = state
 	s.activePower = Config.Creatures[s.data.equipped].power
+	s.special = true -- the next bite hits four times as hard
+	s.nextBite = 0
 	s.data.powerReady = os.time() + math.ceil(state.readyAt - os.clock()) -- survives rejoining
 	if s.activePower == "Climb" then
 		s.climbed = true
@@ -325,6 +378,51 @@ Equip.OnServerEvent:Connect(function(player, name)
 		s.data.equipped = name
 		sync(player)
 	end
+end)
+
+Train.OnServerEvent:Connect(function(player)
+	local s = allowed(player)
+	if s and Journey.train(s.data) then
+		quest(player, "train")
+		sync(player)
+	end
+end)
+
+local function today()
+	return os.time() // 86400
+end
+
+-- action is "daily" or the id of something the trader sells
+Shop.OnServerEvent:Connect(function(player, action)
+	local s = allowed(player)
+	if not s or type(action) ~= "string" then
+		return
+	end
+	if action == "daily" then
+		local gift = s.loaded and Journey.claimDaily(s.data, today())
+		if gift then
+			Notice:FireClient(player, `Daily gift: {(gift.text:gsub("\n", " "))}!`, "upgrade")
+			if gift.egg then
+				hatch(player, gift.egg)
+			end
+			sync(player)
+		end
+		return
+	end
+	local root = rootOf(player)
+	if not root or (root.Position - World.Npcs.shop.position).Magnitude > 30 then
+		return
+	end
+	local item = Journey.buy(s.data, action)
+	if not item then
+		Notice:FireClient(player, "You can't buy that right now.")
+		return
+	end
+	Notice:FireClient(player, `Bought: {item.title or Journey.Boosts[item.kind].title}!`, "upgrade")
+	if item.egg then
+		hatch(player, item.egg)
+	end
+	sync(player)
 end)
 
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
@@ -401,6 +499,7 @@ local function join(player)
 		sessions[player] = nil
 		return
 	end
+	Journey.fillQuests(s.data, whole)
 	s.ready = true
 
 	local stats = Instance.new("Folder")
@@ -494,7 +593,7 @@ local function guardStep(dt)
 				Notice:FireClient(player, "The Guardian caught you!", "caught")
 			elseif distance < Config.GuardSight then
 				distance *= s.carrying and 0.6 or 1 -- of those it sees, it prefers egg thieves
-				if distance < best then
+				if distance < best and (s.carrying or distance < Config.GuardNear and os.clock() - (s.fighting or -9) > 5) then
 					target, best, goal = player, distance, flat
 				end
 			end
@@ -567,9 +666,39 @@ local function carryStep()
 	end
 end
 
-local since = 0
+Wild.start({
+	sessions = sessions,
+	rootOf = rootOf,
+	hidden = function(s)
+		return active(s, "Invisible")
+	end,
+	tell = function(player, ...)
+		Notice:FireClient(player, ...)
+	end,
+	fight = function(player, ...)
+		Fight:FireClient(player, ...)
+	end,
+	reward = reward,
+	quest = quest,
+	hatch = hatch,
+	act = act,
+	sync = sync,
+	bounty = function(player)
+		if Journey.bounty(sessions[player].data, today()) then
+			Notice:FireClient(player, "Rook's bounty is done. Here's a boss egg!", "upgrade")
+			hatch(player, "Boss")
+		end
+	end,
+})
+
+local since, wildSince = 0, 0
 RunService.Heartbeat:Connect(function(dt)
 	since += dt
+	wildSince += dt
+	if wildSince >= 0.1 then
+		Wild.step(math.min(wildSince, 0.3))
+		wildSince = 0
+	end
 	if since >= 0.05 then
 		guardStep(since)
 		carryStep()
@@ -585,9 +714,17 @@ while true do
 		for player, s in sessions do
 			if s.ready then
 				Rules.earn(s.data, Config)
+				if Journey.tickBoosts(s.data) then
+					sync(player)
+				end
 				player:SetAttribute("Score", math.floor(s.data.earned))
 				s.coinStat.Value = math.floor(s.data.coins)
 				player:SetAttribute("Coins", s.data.coins)
+				-- wounds close quickly in town, slowly after a fight
+				local root, humanoid = rootOf(player)
+				if root and humanoid.Health < humanoid.MaxHealth and (root.Position.Z > World.Border or os.clock() - (s.hurtAt or 0) > 4) then
+					humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + (root.Position.Z > World.Border and 20 or 6))
+				end
 				-- respawn after about three seconds, however the character was lost
 				s.deadFor = rootOf(player) and 0 or (s.deadFor or 0) + 1
 				if s.deadFor >= 3 then

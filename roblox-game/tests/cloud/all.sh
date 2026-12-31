@@ -1,0 +1,7 @@
+#!/bin/bash
+# tests/cloud/all.sh VERSION: runs every live test at once and prints what isn't a pass
+cd "$(dirname "$0")"
+out=$(mktemp -d)
+for t in server journey client models; do python3 run.py $t.luau "$1" > "$out/$t" 2>&1 & done
+wait
+for t in server journey client models; do echo "== $t: $(grep -c '^PASS\|^ok' "$out/$t") passed"; grep -v '^PASS\|^ok' "$out/$t" | cut -c1-600; done

@@ -125,4 +125,51 @@ end
 for z = -145, -45, 5 do
 	assert(Zones.height(0, z) == 0, "main path must be level")
 end
+
+-- the journey: never ends, never stalls, and saves can't be broken
+local Journey = load("Journey")
+assert(Journey.short(999) == "999" and Journey.short(1000) == "1.0K" and Journey.short(54321) == "54.3K" and Journey.short(999999) == "1.0M" and Journey.short(2.5e15) == "2.5aa")
+local realm, zone = Journey.place(9)
+assert(realm == 2 and zone == "Meadow" and Journey.stageIn(12, "Moor") == 16)
+for stage = 1, 3499 do
+	for _, f in { "advised", "coins", "xp" } do
+		local now, after = Journey[f](stage), Journey[f](stage + 1)
+		assert(after > now and after < 1e299, `{f} at {stage}`)
+	end
+end
+assert(Journey.trainCost(3500) < 1e299 and Journey.xpNeed(4000) < 1e299)
+local j = Rules.newData(Config)
+assert(Journey.edge(Journey.power(j, Config), 1) == 1, "the starter matches stage 1")
+assert(not Journey.conquer(j, "Meadow"))
+for _ = 1, 9 do Journey.hunted(j, "Frost") Journey.hunted(j, "Meadow") end
+assert(j.hunts == Journey.hunts(1))
+assert(not Journey.conquer(j, "Frost") and Journey.conquer(j, "Meadow") and j.stage == 2 and j.hunts == 0)
+assert(Journey.addXp(j, 1000) > 3 and j.xp < Journey.xpNeed(j.level))
+local function low(a) return a end
+Journey.fillQuests(j, low)
+assert(#j.quests == 3)
+local first = j.quests[1]
+for _ = 1, first.need - 1 do assert(Journey.progress(j, first.kind, low) == nil) end
+assert(Journey.progress(j, first.kind, low) == first and #j.quests == 3)
+j.dry = Journey.PITY
+for name in Journey.odds(j, "Meadow", Config) do assert(Config.Tiers[Config.Creatures[name].tier].order >= 4) end
+assert(Journey.form(0.5, 1, Config) == 1 and Journey.form(0.00005, 1, Config) == 4 and Journey.form(0.0005, 1, Config) == 3 and Journey.form(0.005, 1, Config) == 2)
+assert(Journey.claimDaily(j, 100).boosts.coins == 30 and Journey.claimDaily(j, 100) == nil and Journey.claimDaily(j, 105).boosts.xp == 30)
+local plain = Rules.income(Rules.newData(Config), Config)
+j = Rules.newData(Config) Journey.addBoost(j, "coins", 30) Journey.addBoost(j, "power", 30)
+assert(Rules.income(j, Config) == plain * 2 and Journey.power(j, Config) == 20)
+assert(Journey.buy(j, "xp30") == nil)
+j.coins = 1e6
+assert(Journey.buy(j, "xp30") and j.boosts.xp == 1800 and j.coins == 1e6 - 350)
+for _ = 1, 9 do Journey.buy(j, "xp30") end
+assert(j.boosts.xp <= 4 * 3600)
+for _ = 1, Journey.BOUNTY - 1 do assert(not Journey.bounty(j, 5)) end
+assert(Journey.bounty(j, 5) and not Journey.bounty(j, 5) and not Journey.bounty(j, 6) and j.bounty == 1)
+local bad = Rules.sanitize({ level = -5, xp = 1e99, train = "x", stage = 0 / 0, hunts = 900, forms = { Shade = 4, Sparkit = 99 }, quests = { 1, { kind = "hack" }, { kind = "hunt", need = -3, have = 50 }, { kind = "hunt" } }, boosts = { xp = 1e9, hack = 5 }, creatures = { Sparkit = 1 } }, Config)
+assert(bad.level == 1 and bad.xp < Journey.xpNeed(1) and bad.train == 0 and bad.stage == 1 and bad.hunts == Journey.hunts(1))
+assert(bad.forms.Shade == nil and bad.forms.Sparkit == #Config.Forms and #bad.quests == 1 and bad.quests[1].have < bad.quests[1].need and bad.boosts.xp == 4 * 3600 and bad.boosts.hack == nil)
+for a, one in Journey.Zones do -- bosses keep their distance from each other
+	assert(Zones.at(one.arena.X, one.arena.Z) == a, a .. " boss is outside its area")
+	for b_, two in Journey.Zones do assert(a == b_ or (one.arena - two.arena).Magnitude > 45, a .. b_) end
+end
 print("rules ok")

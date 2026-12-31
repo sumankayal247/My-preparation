@@ -31,3 +31,12 @@
 | Losing or duplicating saves | Save lock per server, retries, no overwrite after a failed load |
 
 **Non-goals:** copying another game; stealing critters already at home; paid random items without shown odds.
+
+## Endless journey (added later; replaces anything above that disagrees)
+
+- Eight areas, each with wild cursed beasts and one boss. Hunt, beat the boss, open the next stage. After eight, a new realm: same island, new light, stronger foes, triple income, better luck. No last stage.
+- Foes keep health as a share, so each player fights at their own stage and mixed groups can hunt together. A share of the fight is needed for rewards; a boss only opens a stage for someone who did the hunts and at least a fifth of the damage.
+- One number, power: beast × form × level × training × boost. Coins feed training, whose price outgrows income slowly.
+- Boost time runs only while playing. The daily gift never resets. Prices follow the buyer's stage.
+- Commons are small and cute on purpose; each tier up is larger and fiercer.
+- Guards: shop needs to be near the trader, chests need to be near, one gift a day by server clock, all saved numbers are clamped, gifts are only given when the save loaded.

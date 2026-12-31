@@ -111,12 +111,25 @@ function Build.mesh(name, cf, scale, parent, colors)
 end
 
 -- beasts stand with their feet 1.6 * scale below cf, facing -Z
-function Build.critter(name, cf, scale, parent)
-	return Build.mesh(name, cf, scale, parent, { Glow = Config.Creatures[name].glow })
+-- form is an index into Config.Forms; "Cursed" gives wild ones their burning red eyes
+function Build.critter(name, cf, scale, parent, form)
+	local special = Config.Forms[form] and form > 1 and Config.Forms[form]
+	local m = Build.mesh(name, cf, scale, parent, { Glow = special and special.glow or form == "Cursed" and rgb(255, 45, 35) or Config.Creatures[name].glow })
+	if special then
+		for _, p in m:GetChildren() do
+			if p.Material ~= Enum.Material.Neon then
+				p.TextureID = ""
+				p.Color = special.color
+				p.Material = Enum.Material[special.material]
+				p.Reflectance = 0.15
+			end
+		end
+	end
+	return m
 end
 
 function Build.egg(kind, cf, scale, parent)
-	local m = Build.mesh(kind .. "Egg", cf, scale, parent, { Glow = Config.Eggs[kind].glow })
+	local m = Build.mesh((Config.Eggs[kind].model or kind) .. "Egg", cf, scale, parent, { Glow = Config.Eggs[kind].glow })
 	m.Name = "Egg"
 	return m
 end
@@ -150,6 +163,30 @@ function Build.aura(model, name)
 		light.Brightness = 1.6
 		light.Parent = model.PrimaryPart
 	end
+end
+
+function Build.chest(cf, parent)
+	local m = Build.model("Chest")
+	local wood, gold = rgb(122, 74, 44), rgb(255, 200, 70)
+	m.PrimaryPart = part(m, Vector3.new(3.4, 1.7, 2.2), cf * CFrame.new(0, 0.85, 0), wood, { material = "Wood", name = "Main" })
+	part(m, Vector3.new(3.4, 2.1, 2.1), cf * CFrame.new(0, 1.75, 0), wood:Lerp(BLACK, 0.15), { shape = "Cylinder", material = "Wood" })
+	for _, x in { -1.35, 0, 1.35 } do
+		part(m, Vector3.new(0.35, 2.3, 2.3), cf * CFrame.new(x, 1.75, 0), gold, { shape = "Cylinder", material = "Metal", solid = false })
+		part(m, Vector3.new(0.35, 1.8, 2.3), cf * CFrame.new(x, 0.88, 0), gold, { material = "Metal", solid = false })
+	end
+	part(m, Vector3.new(0.8, 0.9, 0.3), cf * CFrame.new(0, 1.7, -1.15), rgb(255, 235, 140), { material = "Neon", solid = false, shadow = false })
+	local shine = Instance.new("ParticleEmitter")
+	shine.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	shine.Color = ColorSequence.new(gold)
+	shine.LightEmission = 1
+	shine.Rate = 9
+	shine.Lifetime = NumberRange.new(1, 2)
+	shine.Speed = NumberRange.new(2, 4)
+	shine.Size = NumberSequence.new(0.5, 0)
+	shine.SpreadAngle = Vector2.new(30, 30)
+	shine.Parent = m.PrimaryPart
+	m.Parent = parent
+	return m
 end
 
 function Build.house(level, cf, tint, parent)

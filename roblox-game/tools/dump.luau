@@ -66,6 +66,13 @@ for i, name in { "Dreadlich", "Infernyx", "Sparkit" } do
 	local s = Config.Creatures[name].scale * 1.15
 	Build.critter(name, World.Podium * CFrame.new(spot[1], spot[2] + 1.6 * s, 0), s, map)
 end
+local Journey = load("Journey")
+for opens, npc in World.Npcs do
+	Build.critter(npc.beast, CFrame.new(npc.position + Vector3.new(0, 0.3 + 1.6 * npc.grow * Config.Creatures[npc.beast].scale, 0)) * CFrame.Angles(0, opens == "train" and 2.5 or math.pi, 0), npc.grow * Config.Creatures[npc.beast].scale, map)
+end
+for _, zone in Journey.Zones do
+	Build.critter(zone.beast, CFrame.new(zone.arena + Vector3.new(0, 1.6 * 2.7, 0)) * CFrame.Angles(0, math.pi, 0), 2.7, map, "Cursed")
+end
 local mapMeshes = takeMeshes()
 local lineup = roblox.Instance.new("Folder")
 for i, name in names do

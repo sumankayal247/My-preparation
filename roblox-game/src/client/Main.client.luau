@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Journey = require(ReplicatedStorage.Shared.Journey)
+local Zones = require(ReplicatedStorage.Shared.Zones)
 local Hud = require(script.Parent.Hud)
 local play = require(script.Parent.Sounds)
 
@@ -13,6 +15,7 @@ local function remote(name)
 	return ReplicatedStorage:WaitForChild(name)
 end
 local UsePower, Equip = remote("UsePower"), remote("Equip")
+local Train, Shop = remote("Train"), remote("Shop")
 
 local data, hasPass
 local activeName
@@ -51,12 +54,17 @@ local function showGuide(new)
 	end
 	local finished = step == 3 and new == 4
 	step = new
-	Hud.guide(GUIDE[new] or (finished and "Now watch out for the Guardian and egg thieves!") or nil)
+	Hud.guide(GUIDE[new] or (finished and "Now hunt the cursed beasts! Your goal is at the top left") or nil)
 	if finished then
 		task.delay(7, function()
 			Hud.guide(nil)
 		end)
 	end
+end
+
+local guideUntil = 0
+function Hud.onGuide()
+	guideUntil = os.clock() + 30
 end
 
 local function guideTarget(position)
@@ -74,6 +82,23 @@ local function guideTarget(position)
 	elseif step == 2 then
 		local spawn = player.RespawnLocation
 		return spawn and spawn.Position
+	elseif data and step == 4 and (data.stage <= 2 or os.clock() < guideUntil) then
+		-- to the hunting ground, then to its boss
+		local _, zone = Journey.place(data.stage)
+		local info = Journey.Zones[zone]
+		if data.hunts >= Journey.hunts(data.stage) then
+			return (info.arena - position).Magnitude > 26 and info.arena or nil
+		end
+		local best, nearest
+		for _, foe in CollectionService:GetTagged("Foe") do
+			if foe:GetAttribute("Zone") == zone and not foe:GetAttribute("Boss") and foe:GetAttribute("Health") > 0 then
+				local distance = (foe.Position - position).Magnitude
+				if not nearest or distance < nearest then
+					best, nearest = foe.Position, distance
+				end
+			end
+		end
+		return best and nearest > 20 and best + Vector3.new(0, 2, 0) or nil
 	end
 	return nil
 end
@@ -119,6 +144,31 @@ function Hud.onEquip(name)
 	else
 		Hud.toast("You haven't hatched this one yet.")
 	end
+end
+
+function Hud.onTrain()
+	Train:FireServer()
+end
+function Hud.onShop(id)
+	Shop:FireServer(id)
+end
+
+-- talking to someone in town opens their panel
+local function addNpc(spot)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Talk"
+	prompt.ObjectText = require(ReplicatedStorage.Shared.World).Npcs[spot:GetAttribute("Opens")].name
+	prompt.MaxActivationDistance = 13
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = spot
+	prompt.Triggered:Connect(function()
+		play("swap")
+		Hud.open(spot:GetAttribute("Opens"))
+	end)
+end
+CollectionService:GetInstanceAddedSignal("Npc"):Connect(addNpc)
+for _, spot in CollectionService:GetTagged("Npc") do
+	addNpc(spot)
 end
 
 local function usePower()
@@ -181,4 +231,8 @@ task.spawn(function()
 		task.wait(0.1)
 	end
 	Scene.opening()
+	if data and data.step >= 4 and Hud.dailyReady() then
+		Hud.open("daily")
+	end
 end)
+remote("Fight").OnClientEvent:Connect(require(script.Parent.Fights).on)

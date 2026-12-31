@@ -2,6 +2,7 @@
 local Build = require("./Build")
 local Config = require("./Config")
 local Zones = require("./Zones")
+local Journey = require("./Journey")
 
 local World = { Border = -40, Lair = Vector3.new(0, 0, -170), Podium = CFrame.new(0, 0.3, 10) * CFrame.Angles(0, math.pi, 0) }
 
@@ -33,6 +34,15 @@ for _, nest in World.Nests do
 	Zones.keepFlat(nest.position.X, nest.position.Z, 24)
 end
 Zones.keepFlat(World.Lair.X, World.Lair.Z, 36)
+-- friendly talking beasts in town; opens = the panel they show
+World.Npcs = {
+	shop = { name = "Mira", job = "Trader", beast = "Mothkin", grow = 2.3, position = Vector3.new(-31, 0, 37), says = "Shiny things for shiny coins!" },
+	quests = { name = "Rook", job = "Hunt Master", beast = "Voltfang", grow = 1.35, position = Vector3.new(31, 0, 37), says = "The curse won't hunt itself." },
+	train = { name = "Fen", job = "Trainer", beast = "Nibbin", grow = 2, position = Vector3.new(26, 0, -27), says = "Again! Faster!" },
+}
+for _, zone in Journey.Zones do
+	Zones.keepFlat(zone.arena.X, zone.arena.Z, 19)
+end
 
 -- same map on every server
 local seed = 7
@@ -296,6 +306,38 @@ local function town(root)
 		part(root, Vector3.new(4, 0.4, 0.4), b * at(side * 17.2, 18.7, 0), DARKWOOD, { solid = false, shadow = false })
 	end
 
+	-- townsfolk, each at a stall with a striped awning
+	for opens, npc in World.Npcs do
+		local c = at(npc.position) * CFrame.Angles(0, opens == "train" and 2.5 or math.pi, 0)
+		local tint = opens == "shop" and rgb(205, 70, 80) or opens == "quests" and rgb(70, 105, 190) or rgb(80, 150, 85)
+		disc(root, 0.4, 17, c * at(0, 0.06, 0), rgb(222, 205, 180), { material = "Cobblestone", shadow = false })
+		for _, x in { -5, 5 } do
+			part(root, Vector3.new(0.6, 9, 0.6), c * at(x, 4.5, 3.4), DARKWOOD)
+			part(root, Vector3.new(0.6, 7.6, 0.6), c * at(x, 3.8, -2.6), DARKWOOD)
+			Build.mesh("Lantern", c * at(x, 5.6, -3.1), 0.7, root, { Glow = rgb(255, 205, 120) })
+		end
+		for i = 0, 6 do
+			part(root, Vector3.new(1.7, 0.25, 7.6), c * at(-5.1 + i * 1.7, 8.3, 0.2) * CFrame.Angles(-0.23, 0, 0), i % 2 == 0 and tint or rgb(250, 240, 220), { material = "Fabric" })
+			part(root, Vector3.new(1.7, 1.1, 0.2), c * at(-5.1 + i * 1.7, 6.95, -3.5), i % 2 == 0 and tint or rgb(250, 240, 220), { material = "Fabric", solid = false })
+		end
+		part(root, Vector3.new(10, 5.4, 0.4), c * at(0, 2.7, 3.5), WOOD, { material = "WoodPlanks" })
+		for _, crate in { { -4, 1.1, 1.6, 2.2 }, { 4.1, 0.9, 1.8, 1.8 }, { -3.8, 2.9, 1.8, 1.4 } } do
+			part(root, Vector3.new(crate[4], crate[4], crate[4]), c * at(crate[1], crate[2], crate[3]) * CFrame.Angles(0, crate[1], 0), WOOD, { material = "WoodPlanks" })
+		end
+		if opens == "shop" then
+			Build.egg("Cave", c * at(4.1, 2.8, 1.8), 0.45, root)
+			Build.egg("Meadow", c * at(-3.8, 4.5, 1.8), 0.4, root)
+		end
+		local spot = part(root, Vector3.one, c * at(0, 0.3, -1.3), tint, { transparency = 1, solid = false, shadow = false, name = "Npc" })
+		spot:SetAttribute("Beast", npc.beast)
+		spot:SetAttribute("Grow", npc.grow)
+		spot:SetAttribute("Opens", opens)
+		spot:SetAttribute("Calm", true)
+		spot:AddTag("Critter")
+		spot:AddTag("Npc")
+		Build.label(spot, `{npc.name}\n{npc.job}`, 10.4, rgb(255, 240, 200))
+	end
+
 	for i = 0, 7 do -- between the roads, never on them
 		local a = i / 8 * math.pi * 2 + math.pi / 8
 		lamp(root, Vector3.new(math.cos(a) * 31, 0, 8 + math.sin(a) * 31), -a + math.pi / 2)
@@ -404,6 +446,21 @@ local function wild(root)
 		part(root, Vector3.new(1.6, 1.6, 0.3), base * at(0, height * 0.6, -1.6), rgb(255, 120, 60), { material = "Neon", solid = false, shadow = false })
 	end
 
+	-- where each area's boss waits: a ring of broken teeth around a burning rune
+	for name, zone in Journey.Zones do
+		local color = Config.Creatures[zone.beast].glow
+		disc(root, 0.4, 32, at(zone.arena) * at(0, 0.02, 0), Zones.Colors[Zones.surface(zone.arena.X, zone.arena.Z)]:Lerp(DARKROCK, 0.6), { material = "Slate", shadow = false })
+		stain(root, "Rune", zone.arena.X, zone.arena.Z, 31, 0, color).CFrame *= at(0, 0.32, 0)
+		for i = 0, 7 do
+			local base = at(zone.arena) * CFrame.Angles(0, i / 8 * math.pi * 2 + 0.2, 0) * at(0, 0, 17.5)
+			local height = random(2.5, 5.5)
+			part(root, Vector3.new(1.8, height, 1.5), base * at(0, height / 2 - 0.4, 0) * CFrame.Angles(random(0.1, 0.3), random(-0.4, 0.4), 0), DARKROCK, { material = "Slate" })
+			if i % 2 == 0 then
+				part(root, Vector3.new(0.7, 0.7, 0.2), base * at(0, height * 0.6, -0.75) * CFrame.Angles(0, 0, math.pi / 4), color, { material = "Neon", solid = false, shadow = false })
+			end
+		end
+	end
+
 	for _, nest in World.Nests do
 		local p = nest.position
 		if nest.kind == "Cave" then
@@ -468,6 +525,15 @@ local function scenery(root)
 			end
 		end
 		return (Vector3.new(x, 0, z) - World.Lair).Magnitude > room + 30 and math.abs(x) > room + 7 and math.abs(math.abs(x) - 110) > (z > -62 and room + 8 or 0) and math.abs(z - World.Border) > room + 3
+	end
+	local clearNests = clear
+	clear = function(x, z, room) -- boss grounds stay open too
+		for _, zone in Journey.Zones do
+			if (zone.arena - Vector3.new(x, 0, z)).Magnitude < room + 17 then
+				return false
+			end
+		end
+		return clearNests(x, z, room)
 	end
 	local function dry(x, z, room)
 		for _, p in Zones.Ponds do

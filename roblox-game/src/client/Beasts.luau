@@ -16,8 +16,8 @@ local moving, frames = {}, {} -- everything that moves this frame, sent to the e
 
 -- one jointed beast ------------------------------------------------------
 
-function Beasts.new(name, scale, parent)
-	local model = Build.critter(name, CFrame.new(), scale, nil)
+function Beasts.new(name, scale, parent, form)
+	local model = Build.critter(name, CFrame.new(), scale, nil, form)
 	local rig = { name = name, scale = scale, model = model, parts = {}, bones = {}, offsets = {}, seed = math.random() * 60, phase = math.random(), move = 0, run = 0, turn = 0 }
 	for _, p in model:GetChildren() do
 		table.insert(rig.parts, p)
@@ -81,8 +81,10 @@ function Beasts.jump(rig, height)
 	end
 end
 
+Beasts.burst = burst
+
 -- moves the attack and jump along; aloft holds it in mid-air while its player is still falling
-local function advance(rig, dt, aloft)
+function Beasts.advance(rig, dt, aloft)
 	if rig.attack then
 		local before = rig.attack
 		rig.attack += dt / ATTACK
@@ -133,6 +135,11 @@ local function stepCompanion(other, pet, root, dt)
 	local side = 3 + rig.scale * 1.5
 	local goal = root.CFrame * Vector3.new(side, 0, 2.6)
 	local before = pet.at
+	if pet.prey then -- right up to what it's fighting, on its player's side
+		local away = (pet.at - pet.prey.at) * Vector3.new(1, 0, 1)
+		away = away.Magnitude > 0.5 and away.Unit or Vector3.zAxis
+		goal = pet.prey.at + away * (pet.prey.scale * 1.7 + rig.scale * 1.7)
+	end
 	local flat = Vector3.new(goal.X, 0, goal.Z)
 	pet.at = (flat - before).Magnitude > 50 and flat or before:Lerp(flat, 1 - math.exp(-6 * dt))
 	local travelled = pet.at - before
@@ -142,7 +149,7 @@ local function stepCompanion(other, pet, root, dt)
 	rig.run = math.clamp((pet.speed - 7) / 8, 0, 1)
 	-- one stride per stride length, so feet grip the ground; very fast legs are capped
 	rig.phase += math.min(travelled.Magnitude / (rig.scale * Motion.stride(rig.name, rig.run)), 4.5 * dt)
-	advance(rig, dt, aloft)
+	Beasts.advance(rig, dt, aloft)
 
 	-- face where it's going, the Guardian while fighting it, or where its player looks
 	local look = root.CFrame.LookVector
@@ -177,7 +184,8 @@ local function stepCompanions(dt, eye, guardian)
 		local name = other:GetAttribute("Beast")
 		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
 		local pet = companions[other]
-		if pet and (pet.rig.name ~= name or not root) then
+		local form = other:GetAttribute("Form")
+		if pet and (pet.rig.name ~= name or pet.form ~= form or not root) then
 			dropCompanion(other)
 			pet = nil
 		end
@@ -185,10 +193,10 @@ local function stepCompanions(dt, eye, guardian)
 			continue
 		end
 		if not pet then
-			local rig = Beasts.new(name, FOLLOW * Config.Creatures[name].scale, nil)
+			local rig = Beasts.new(name, FOLLOW * Config.Creatures[name].scale, nil, form)
 			Build.aura(rig.model, name)
 			local at = root.Position
-			pet = { rig = rig, at = Vector3.new(at.X, 0, at.Z), y = at.Y - 3, floor = at.Y - 3, yaw = 0, speed = 0, act = other:GetAttribute("Act") }
+			pet = { rig = rig, form = form, at = Vector3.new(at.X, 0, at.Z), y = at.Y - 3, floor = at.Y - 3, yaw = 0, speed = 0, act = other:GetAttribute("Act") }
 			companions[other] = pet
 		end
 		local visible = other:GetAttribute("Invisible") ~= true and (root.Position - eye).Magnitude < FAR * 1.2
@@ -205,9 +213,10 @@ local function stepCompanions(dt, eye, guardian)
 			pet.act = act
 			Beasts.attack(pet.rig)
 		end
+		pet.prey = Beasts.prey and Beasts.prey(root.Position) or nil
 		local close = (guardian - pet.at) * Vector3.new(1, 0, 1)
-		pet.foe = close.Magnitude < 32 and pet.speed < 9 and guardian * Vector3.new(1, 0, 1) or nil
-		if close.Magnitude < 32 and os.clock() > (pet.rest or 0) then
+		pet.foe = close.Magnitude < 32 and pet.speed < 9 and guardian * Vector3.new(1, 0, 1) or pet.prey and pet.speed < 9 and pet.prey.at or nil
+		if close.Magnitude < 32 and not pet.prey and os.clock() > (pet.rest or 0) then
 			pet.rest = os.clock() + 1.7 + math.random() * 0.6
 			Beasts.attack(pet.rig)
 		end
@@ -241,7 +250,7 @@ local function stepSpots(dt, eye)
 			if distance < NEAR and not built then
 				built = true -- one a frame, so walking into town never stutters
 				local name = part:GetAttribute("Beast")
-				spot.rig = Beasts.new(name, Config.Creatures[name].scale * (part:GetAttribute("Grow") or 1), workspace)
+				spot.rig = Beasts.new(name, Config.Creatures[name].scale * (part:GetAttribute("Grow") or 1), workspace, part:GetAttribute("Form"))
 				Build.aura(spot.rig.model, name)
 				Beasts.place(spot.rig, part.CFrame)
 			end
@@ -252,13 +261,13 @@ local function stepSpots(dt, eye)
 			local now = os.clock()
 			if now > spot.nextShow then
 				spot.nextShow = now + math.random(7, 20)
-				if math.random() < 0.6 then
+				if math.random() < 0.6 and not part:GetAttribute("Calm") then
 					Beasts.attack(spot.rig)
 				else
 					Beasts.jump(spot.rig, 2)
 				end
 			end
-			advance(spot.rig, dt, false)
+			Beasts.advance(spot.rig, dt, false)
 			-- far ones move at half rate
 			spot.skip = distance > 60 and not spot.skip
 			if not spot.skip then

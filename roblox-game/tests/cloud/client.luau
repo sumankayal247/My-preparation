@@ -3,9 +3,9 @@ local rs = game.ReplicatedStorage
 local World = require(rs.Shared.World)
 World.build(workspace)
 local Build, Config = require(rs.Shared.Build), require(rs.Shared.Config)
-for _, name in { "UsePower", "Equip" } do local r = Instance.new("RemoteEvent") r.Name = name r.Parent = rs end
+for _, name in { "UsePower", "Equip", "Train", "Shop" } do local r = Instance.new("RemoteEvent") r.Name = name r.Parent = rs end
 local events = {}
-for _, name in { "State", "Notice", "Hatched", "PowerUsed" } do
+for _, name in { "State", "Notice", "Hatched", "PowerUsed", "Fight" } do
 	local r = Instance.new("BindableEvent") r.Name = name r.Parent = rs events[name] = r
 end
 local guard = Build.part(workspace, Vector3.new(4, 4, 4), CFrame.new(World.Lair), Color3.new(), { name = "Guardian" })
@@ -50,7 +50,9 @@ end)
 local main = Instance.new("ModuleScript") main.Source = client.Main.Source main.Parent = client
 require(main)
 local Hud = require(client.Hud)
-local data = { coins = 5, house = 1, step = 1, equipped = "Voltfang", creatures = { Voltfang = 2, Spineback = 1 } }
+local data = require(rs.Shared.Rules).newData(Config)
+data.creatures = { Voltfang = 2, Spineback = 1 } data.equipped = "Voltfang" data.forms.Voltfang = 2
+require(rs.Shared.Journey).fillQuests(data, math.random)
 local function frames(n) for _ = 1, n do frame:Fire(1 / 60) task.wait() end end
 events.State:Fire(data, false) frames(3)
 for step = 2, 4 do data.step = step events.State:Fire(data, false) frames(3) end
@@ -60,7 +62,7 @@ events.PowerUsed:Fire("Climb", 10, 50) frames(5)
 guard:SetAttribute("Chasing", 1) guard.CFrame = CFrame.new(20, 0, -150) frames(20)
 me:SetAttribute("Invisible", true) frames(3) me:SetAttribute("Invisible", false) frames(3)
 for _, kind in { "Meadow", "Cave", "Tower" } do
-	task.spawn(Hud.hatch, "Dreadlich", 1, true, kind)
+	task.spawn(Hud.hatch, "Dreadlich", 1, true, kind, #kind - 2)
 	frames(120)
 end
 Hud.onEquip("Voltfang") Hud.onEquip("Magmaw")
@@ -98,6 +100,33 @@ local board = 0
 for _, d in workspace:GetDescendants() do if d:IsA("TextLabel") and d.Text == "54.3K" then board += 1 end end
 print("ranking shows score", board >= 2, "podium beast", workspace:FindFirstChild("Winner") ~= nil, "rooms", workspace:FindFirstChild("Rooms") and #workspace.Rooms:GetChildren())
 if board < 2 or not workspace:FindFirstChild("Winner") then errors += 1 end
+-- a fight: foes near, hits, danger circles, a kill, every panel
+local foes = {}
+for i, name in { "Spineback", "Shade", "Dreadlich", "Voltfang", "Wraithcoil", "Razorclaw" } do
+	local f = Build.part(workspace, Vector3.one, CFrame.new(i * 9, 0, 40), Color3.new(), { solid = false, name = "Foe" })
+	for k, v in { Beast = name, Scale = i == 3 and 2.7 or 1.2, Title = "Cursed " .. name, Boss = i == 3, Zone = "Meadow", Health = 1, Act = 0 } do f:SetAttribute(k, v) end
+	f:AddTag("Foe") foes[i] = f
+end
+Build.disc(workspace, 0.4, 2.6, CFrame.new(10, 2, 50), Color3.new(), { name = "Coin" }):AddTag("Coin")
+frames(30)
+for i, f in foes do f:SetAttribute("Act", 1) f:SetAttribute("Health", 0.6) f.CFrame *= CFrame.new(0, 0, -4) events.Fight:Fire("hit", f, "1.2K", i == 2) end
+events.Fight:Fire("danger", Vector3.new(10, 0, 40), 8, 0.5) events.Fight:Fire("loot", Vector3.new(0, 3, 50), 1234, 50)
+frames(45)
+events.Fight:Fire("down", Vector3.new(10, 0, 40), 2.7, true) foes[1]:SetAttribute("Health", 0)
+events.Fight:Fire("level", 5) events.Fight:Fire("stage", "Frostmaw", 9) events.Fight:Fire("event", "Coin Rain", "Grab!")
+rs:SetAttribute("Event", "BloodMoon") rs:SetAttribute("EventTitle", "Blood Moon") rs:SetAttribute("EventEnds", workspace:GetServerTimeNow() + 30)
+data.coins = 1e7 data.boosts = { xp = 500 } events.State:Fire(data, false)
+for _, name in { "quests", "shop", "train", "daily" } do
+	Hud.open(name) frames(4)
+	local lines = {}
+	for _, d in guiHolder:GetDescendants() do if d:IsA("ScrollingFrame") then for _, r in d:GetChildren() do if r:IsA("Frame") and r:FindFirstChildOfClass("TextLabel") then local t = {} for _, x in r:GetChildren() do if x:IsA("TextLabel") or x:IsA("TextButton") then table.insert(t, x.Text) end end table.insert(lines, table.concat(t, " | ")) end end end end
+	print("PANEL", name, "\n   " .. table.concat(lines, "\n   "))
+	if #lines < 2 then errors += 1 end
+end
+Hud.open(nil) Hud.onGuide() frames(30)
+local drawn = 0
+for _, m in workspace:GetChildren() do if m:IsA("Model") and m.PrimaryPart and m.PrimaryPart:FindFirstChildOfClass("BillboardGui") then drawn += 1 end end
+print("foes drawn", drawn) if drawn < 4 then errors += 1 end
 local Scene = require(client.Scene)
 task.spawn(Scene.opening) frames(10)
 print("zone", require(client.Sky).zone)

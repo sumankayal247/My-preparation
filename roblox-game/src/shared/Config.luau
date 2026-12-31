@@ -14,6 +14,15 @@ return {
 	GuardSpeed = 14,
 	GuardSight = 85,
 	GuardReach = 8,
+	GuardNear = 34, -- it notices people without an egg only this close
+
+	BiteEvery = 0.8, -- seconds between a beast's attacks
+	BiteRange = 17,
+	WildPerZone = 4,
+	WildRespawn = 12,
+	BossRespawn = 60,
+	EventGap = 150,
+	EventLength = 75,
 
 	PlotCount = 12,
 	EggRespawn = 20,
@@ -24,14 +33,14 @@ return {
 
 	-- shared by everything collectible: beasts and eggs now, weapons later
 	Tiers = {
-		Common = { order = 1, color = rgb(185, 195, 205) },
-		Uncommon = { order = 2, color = rgb(95, 215, 95) },
-		Rare = { order = 3, color = rgb(70, 155, 255) },
-		Epic = { order = 4, color = rgb(180, 90, 255) },
-		Legendary = { order = 5, color = rgb(255, 185, 35) },
-		Mythical = { order = 6, color = rgb(255, 65, 90) },
-		Demigod = { order = 7, color = rgb(60, 245, 225) },
-		God = { order = 8, color = rgb(255, 245, 170) },
+		Common = { attack = 10, order = 1, color = rgb(185, 195, 205) },
+		Uncommon = { attack = 13, order = 2, color = rgb(95, 215, 95) },
+		Rare = { attack = 18, order = 3, color = rgb(70, 155, 255) },
+		Epic = { attack = 27, order = 4, color = rgb(180, 90, 255) },
+		Legendary = { attack = 42, order = 5, color = rgb(255, 185, 35) },
+		Mythical = { attack = 70, order = 6, color = rgb(255, 65, 90) },
+		Demigod = { attack = 120, order = 7, color = rgb(60, 245, 225) },
+		God = { attack = 220, order = 8, color = rgb(255, 245, 170) },
 	},
 	AnnounceTier = 6, -- hatching this tier or better is told to the whole server
 	-- small and friendly at the bottom, bigger and more frightening every tier up
@@ -49,6 +58,13 @@ return {
 		Infernyx = { power = "Speed", tier = "Demigod", income = 320, color = rgb(215, 45, 45), glow = rgb(255, 120, 20), scale = 1.2 },
 		Dreadlich = { power = "Invisible", tier = "God", income = 900, color = rgb(90, 70, 150), glow = rgb(140, 255, 90), scale = 1.3 },
 	},
+	-- any beast can hatch in a special form, worth more and stronger; bodies are recoloured
+	Forms = {
+		{ name = "", multiplier = 1 },
+		{ name = "Golden", chance = 0.01, multiplier = 2, color = rgb(255, 196, 60), glow = rgb(255, 245, 190), material = "Metal" },
+		{ name = "Void", chance = 0.001, multiplier = 4, color = rgb(30, 18, 48), glow = rgb(235, 60, 255), material = "SmoothPlastic" },
+		{ name = "Prismatic", chance = 0.0001, multiplier = 10, color = rgb(235, 245, 255), glow = rgb(110, 255, 245), material = "Glass" },
+	},
 	Powers = {
 		Speed = { icon = "⚡", text = "Run much faster" },
 		Invisible = { icon = "👻", text = "The Guardian can't see you" },
@@ -57,9 +73,11 @@ return {
 
 	-- hatch odds in percent
 	Eggs = {
-		Meadow = { tier = "Common", glow = rgb(150, 255, 90), odds = { Sparkit = 18, Mothkin = 17, Nibbin = 17, Spineback = 28, Voltfang = 7, Shade = 6, Razorclaw = 4, Venomire = 2.5, Wraithcoil = 0.5 } },
-		Cave = { tier = "Epic", glow = rgb(90, 170, 255), odds = { Spineback = 30, Voltfang = 15, Shade = 15, Razorclaw = 17, Venomire = 14, Wraithcoil = 7, Magmaw = 1.8, Infernyx = 0.2 } },
-		Tower = { tier = "Mythical", glow = rgb(255, 140, 40), odds = { Razorclaw = 30, Venomire = 28, Wraithcoil = 25, Magmaw = 12, Infernyx = 4, Dreadlich = 1 } },
+		Meadow = { tier = "Common", glow = rgb(150, 255, 90), odds = { Sparkit = 21, Mothkin = 21, Nibbin = 20, Spineback = 28, Voltfang = 4.5, Shade = 4.5, Razorclaw = 0.5, Venomire = 0.45, Wraithcoil = 0.05 } },
+		Cave = { tier = "Epic", glow = rgb(90, 170, 255), odds = { Spineback = 50, Voltfang = 20, Shade = 20, Razorclaw = 4.8, Venomire = 4.5, Wraithcoil = 0.65, Magmaw = 0.045, Infernyx = 0.005 } },
+		Tower = { tier = "Mythical", glow = rgb(255, 140, 40), odds = { Voltfang = 36, Shade = 36, Razorclaw = 13, Venomire = 12, Wraithcoil = 2.7, Magmaw = 0.27, Infernyx = 0.025, Dreadlich = 0.005 } },
+		-- won from bosses; hatches on the spot
+		Boss = { tier = "Legendary", model = "Tower", glow = rgb(255, 60, 90), odds = { Razorclaw = 46, Venomire = 43.3, Wraithcoil = 10, Magmaw = 0.6, Infernyx = 0.08, Dreadlich = 0.02 } },
 	},
 
 	-- cost to reach the level, and the coin multiplier it gives

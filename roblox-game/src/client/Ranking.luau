@@ -7,20 +7,14 @@ local Shared = ReplicatedStorage.Shared
 local Build = require(Shared.Build)
 local Config = require(Shared.Config)
 local Rules = require(Shared.Rules)
+local Journey = require(Shared.Journey)
 local World = require(Shared.World)
 
 local rgb = Color3.fromRGB
 local MEDALS = { rgb(255, 208, 70), rgb(215, 225, 240), rgb(225, 145, 85) }
 local ROWS = 10
 
-local function short(n)
-	for _, unit in { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } } do
-		if n >= unit[1] then
-			return string.format("%.1f%s", n / unit[1], unit[2])
-		end
-	end
-	return tostring(math.floor(n))
-end
+local short = Journey.short
 
 local function text(parent, x, width, props)
 	local t = Instance.new("TextLabel")
@@ -94,7 +88,7 @@ for i, spot in { { 0, 6 }, { 10.4, 4 }, { -10.4, 2.8 } } do
 end
 
 local function showPlace(place, i, entry)
-	local key = entry and `{entry.player.UserId} {entry.beast}`
+	local key = entry and `{entry.player.UserId} {entry.beast} {entry.form}`
 	if place.key ~= key then
 		place.key = key
 		if place.marker then
@@ -106,6 +100,7 @@ local function showPlace(place, i, entry)
 			local marker = Build.part(workspace, Vector3.one, place.cf, info.color, { transparency = 1, solid = false, shadow = false, name = "Winner" })
 			marker:SetAttribute("Beast", entry.beast)
 			marker:SetAttribute("Grow", 1.15)
+			marker:SetAttribute("Form", entry.form)
 			place.label = Build.label(marker, "", 4 + 5.2 * info.scale ^ 2, MEDALS[i])
 			place.label.Parent.Size = UDim2.new(11, 40, 2.4, 10)
 			place.label.Parent.MaxDistance = 170
@@ -123,7 +118,7 @@ local function update()
 	for _, player in Players:GetPlayers() do
 		local beast = player:GetAttribute("Best")
 		if beast then
-			table.insert(list, { player = player, beast = beast, level = player:GetAttribute("BestLevel") or 1, score = player:GetAttribute("Score") or 0, order = player:GetAttribute("Order") or 0 })
+			table.insert(list, { player = player, beast = beast, level = player:GetAttribute("BestLevel") or 1, score = player:GetAttribute("Score") or 0, stage = player:GetAttribute("Stage") or 1, form = player:GetAttribute("BestForm") or 1, order = player:GetAttribute("Order") or 0 })
 		end
 	end
 	list = Rules.ranking(list)
@@ -133,7 +128,7 @@ local function update()
 			row.frame.Visible = entry ~= nil
 			if entry then
 				local tier = Config.Creatures[entry.beast].tier
-				row.name.Text = entry.player.DisplayName
+				row.name.Text = `{entry.player.DisplayName} · Stage {entry.stage}`
 				row.beast.Text = `{entry.beast} Lv.{entry.level}`
 				row.beast.TextColor3 = Config.Tiers[tier].color
 				row.score.Text = short(entry.score)

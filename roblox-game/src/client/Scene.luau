@@ -333,7 +333,7 @@ local function follow(dt, guardian)
 	lag = lag:Lerp(root.CFrame:VectorToObjectSpace(-v * 0.03), 1 - math.exp(-6 * dt))
 	local fear = math.clamp(1 - (guardian - root.Position).Magnitude / 38, 0, 1)
 	local t = os.clock() * 18
-	humanoid.CameraOffset = lag + Vector3.new(math.noise(t, 1), math.noise(t, 7), 0) * fear * 0.5
+	humanoid.CameraOffset = lag + Vector3.new(math.noise(t, 1), math.noise(t, 7), 0) * (fear * 0.5 + (Scene.shake or 0) * 0.9)
 end
 
 -- every frame ------------------------------------------------------------

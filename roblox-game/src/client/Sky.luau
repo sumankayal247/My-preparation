@@ -2,21 +2,24 @@
 -- everyone sees the same sky without anything being sent.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Zones = require(Shared.Zones)
+local Journey = require(Shared.Journey)
 local Hud = require(script.Parent.Hud)
 
+local player = Players.LocalPlayer
 local Sky = { night = 0, zone = nil }
 local rgb = Color3.fromRGB
 local air, grade = Lighting:WaitForChild("Atmosphere"), Lighting:WaitForChild("Color")
 local rays, bloom = Lighting:WaitForChild("SunRays"), Lighting:WaitForChild("Bloom")
 
 -- a day lasts 14 minutes; at = share of the day. Sunset and blue hour are drawn out on purpose.
-local DAY = 14 * 60
+local DAY = Journey.DAY
 local KEYS = {
 	{ at = 0.00, clock = 8.5, sun = 2.4, outdoor = rgb(128, 133, 158), ambient = rgb(107, 102, 128), tint = rgb(255, 255, 255), haze = rgb(199, 222, 255), decay = rgb(242, 204, 178), night = 0 },
 	{ at = 0.36, clock = 16.2, sun = 2.6, outdoor = rgb(128, 133, 158), ambient = rgb(107, 102, 128), tint = rgb(255, 255, 255), haze = rgb(199, 222, 255), decay = rgb(242, 204, 178), night = 0 },
@@ -192,7 +195,11 @@ function Sky.step(dt, eye)
 	air.Decay = now.decay:Lerp(mood.air, 0.3)
 	air.Density = 0.28 + mood.thick + 0.05 * now.night + 0.05 * wet
 	air.Haze = 1.2 + 1.4 * mood.dark
-	grade.TintColor = Color3.new(now.tint.R * mood.tint.R, now.tint.G * mood.tint.G, now.tint.B * mood.tint.B)
+	-- each realm has its own light, and a blood moon turns everything red
+	local _, realm = Journey.realm((Journey.place(player:GetAttribute("Stage") or 1)))
+	local blood = ReplicatedStorage:GetAttribute("Event") == "BloodMoon" and rgb(255, 150, 140) or realm
+	mood.realm = (mood.realm or realm):Lerp(blood, k)
+	grade.TintColor = Color3.new(now.tint.R * mood.tint.R * mood.realm.R, now.tint.G * mood.tint.G * mood.realm.G, now.tint.B * mood.tint.B * mood.realm.B)
 	grade.Contrast = 0.07 + 0.08 * mood.dark
 	grade.Saturation = 0.18 - 0.12 * wet
 	rays.Intensity = 0.06 * (1 - mood.dark) * (1 - wet)

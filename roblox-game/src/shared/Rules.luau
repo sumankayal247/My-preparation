@@ -1,4 +1,6 @@
 -- Game rules with no Roblox services, so they can be tested on their own.
+local Journey = require("./Journey")
+
 local Rules = {}
 
 function Rules.activate(state, now, hasPass, config)
@@ -8,6 +10,8 @@ function Rules.activate(state, now, hasPass, config)
 	local activeUntil = now + config.PowerDuration
 	return { activeUntil = activeUntil, readyAt = activeUntil + (hasPass and config.PassCooldown or config.Cooldown) }
 end
+
+local MOST = 1e300 -- saves can hold numbers up to about 1e308
 
 -- roll is in [0, 1)
 function Rules.hatch(odds, roll)
@@ -28,7 +32,11 @@ function Rules.hatch(odds, roll)
 end
 
 function Rules.newData(config)
-	return { coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0 }
+	return {
+		coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0,
+		level = 1, xp = 0, train = 0, stage = 1, hunts = 0, dry = 0, forms = {}, quests = {},
+		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0,
+	}
 end
 
 function Rules.addCreature(data, name)
@@ -38,16 +46,19 @@ end
 function Rules.income(data, config)
 	local total = 0
 	for name, level in data.creatures do
-		total += config.Creatures[name].income * level
+		total += config.Creatures[name].income * level * config.Forms[data.forms[name] or 1].multiplier
 	end
-	return total * config.Houses[data.house].multiplier
+	return total * config.Houses[data.house].multiplier * Journey.realmIncome(data.stage) * Journey.boost(data, "coins")
 end
 
 -- coins from work: they count for the ranking even after being spent
 function Rules.earn(data, config)
-	local amount = Rules.income(data, config)
-	data.coins += amount
-	data.earned += amount
+	Rules.gain(data, Rules.income(data, config))
+end
+
+function Rules.gain(data, amount)
+	data.coins = math.min(data.coins + amount, MOST)
+	data.earned = math.min(data.earned + amount, MOST)
 end
 
 -- the beast to show off: highest tier, then the one earning most
@@ -55,7 +66,7 @@ function Rules.best(data, config)
 	local best, rank
 	for name, level in data.creatures do
 		local info = config.Creatures[name]
-		local value = config.Tiers[info.tier].order * 1e9 + info.income * level + (name == data.equipped and 0.5 or 0)
+		local value = config.Tiers[info.tier].order * 1e9 + info.income * level * config.Forms[data.forms[name] or 1].multiplier + (name == data.equipped and 0.5 or 0)
 		if not rank or value > rank or (value == rank and name < best) then
 			best, rank = name, value
 		end
@@ -97,8 +108,8 @@ function Rules.sanitize(saved, config)
 	if type(saved) ~= "table" then
 		return data
 	end
-	data.coins = whole(saved.coins, 0, 1e15, 0)
-	data.earned = whole(saved.earned, 0, 1e15, data.coins)
+	data.coins = whole(saved.coins, 0, MOST, 0)
+	data.earned = whole(saved.earned, 0, MOST, data.coins)
 	data.house = whole(saved.house, 1, #config.Houses, 1)
 	data.step = whole(saved.step, 1, 4, 1)
 	data.powerReady = whole(saved.powerReady, 0, 1e11, 0)
@@ -106,6 +117,41 @@ function Rules.sanitize(saved, config)
 		for name, level in saved.creatures do
 			if config.Creatures[name] then
 				data.creatures[name] = whole(level, 1, 1e6, 1)
+			end
+		end
+	end
+	data.level = whole(saved.level, 1, 4000, 1)
+	data.xp = whole(saved.xp, 0, Journey.xpNeed(data.level) - 1, 0)
+	data.train = whole(saved.train, 0, 3500, 0)
+	data.stage = whole(saved.stage, 1, 3500, 1)
+	data.hunts = whole(saved.hunts, 0, Journey.hunts(data.stage), 0)
+	data.dry = whole(saved.dry, 0, 1e6, 0)
+	if type(saved.forms) == "table" then
+		for name, form in saved.forms do
+			if data.creatures[name] and type(form) == "number" and form > 1 then
+				data.forms[name] = whole(form, 2, #config.Forms, 2)
+			end
+		end
+	end
+	data.dailyDay = whole(saved.dailyDay, 0, 1e6, 0)
+	data.gifts = whole(saved.gifts, 0, 1e6, 0)
+	data.bountyDay = whole(saved.bountyDay, 0, 1e6, 0)
+	data.bounty = whole(saved.bounty, 0, Journey.BOUNTY, 0)
+	if type(saved.boosts) == "table" then
+		for kind, left in saved.boosts do
+			if Journey.Boosts[kind] then
+				data.boosts[kind] = whole(left, 1, 4 * 3600, nil)
+			end
+		end
+	end
+	if type(saved.quests) == "table" then
+		local seen = {}
+		for _, quest in saved.quests do
+			local info = type(quest) == "table" and Journey.Quests[quest.kind]
+			if info and not seen[quest.kind] and #data.quests < 3 then
+				seen[quest.kind] = true
+				local need = whole(quest.need, info.low, info.high, info.low)
+				table.insert(data.quests, { kind = quest.kind, need = need, have = whole(quest.have, 0, need - 1, 0) })
 			end
 		end
 	end

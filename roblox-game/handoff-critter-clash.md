@@ -51,7 +51,7 @@ Paraphrased user requirements:
 - Review your own files for errors and better plans.
 
 Session rules:
-- Work only on branch `claude/eager-gates-hsejzm` of `sumankayal247/my-preparation`; commit and push there. No pull request unless asked.
+- Work only on branch `claude/festive-planck-a9ntxu` of `sumankayal247/my-preparation`; commit and push there. No pull request unless asked.
 - Never ask for keys in chat. No subagents unless asked.
 
 ## 5. Corrections log
@@ -84,26 +84,14 @@ Session rules:
 
 ## 8. Data & facts (exact)
 - Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
-- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 10, sent as Published.
+- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 14, sent as Published.
 - API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
 
-| Beast | Species | Power | Tier | Coins/s |
-|---|---|---|---|---|
-| Voltfang | storm wolf | Speed | Common | 1 |
-| Spineback | armoured lizard | Climb | Uncommon | 3 |
-| Shade | hooded wraith | Invisible | Rare | 7 |
-| Razorclaw | scythe raptor | Speed | Epic | 16 |
-| Venomire | crystal spider | Climb | Epic | 18 |
-| Wraithcoil | cobra | Invisible | Legendary | 45 |
-| Magmaw | lava ape | Climb | Mythical | 120 |
-| Infernyx | dragon | Speed | Demigod | 320 |
-| Dreadlich | skeletal reaper | Invisible | God | 900 |
-
-| Egg | Tier | Odds % |
-|---|---|---|
-| Meadow | Common | Voltfang 52, Spineback 28, Shade 13, Razorclaw 4, Venomire 2.5, Wraithcoil 0.5 |
-| Cave | Epic | Spineback 30, Shade 30, Razorclaw 17, Venomire 14, Wraithcoil 7, Magmaw 1.8, Infernyx 0.2 |
-| Tower | Mythical | Razorclaw 30, Venomire 28, Wraithcoil 25, Magmaw 12, Infernyx 4, Dreadlich 1 |
+- Beasts, tiers, egg odds, special forms: `Config.luau` is the truth (12 beasts; commons are small and cute, each tier up is bigger and fiercer; good ones are very rare on purpose).
+- Endless journey (`Journey.luau`): 8 areas = 1 realm, one boss each; then the next realm, forever. Advised power 10 × 1.155^(stage−1) × (1+(stage−1)/8)^3. Simulated pace: realm 1 about 20 minutes, stage 100 about 10 hours.
+- Special forms: Golden 1% ×2, Void 0.1% ×4, Prismatic 0.01% ×10. Epic or better is certain after 40 eggs without one.
+- Events every 150 s, 75 s long: Coin Rain, Blood Moon, Titan Invasion, Lucky Eggs. Day of 14 minutes; at night foes hit harder and pay ×1.5.
+- Townsfolk: Mira (shop), Rook (quests, daily bounty), Fen (training). Daily gifts: 7-day cycle of ×2 coins / XP / damage for 30 or 60 minutes and eggs.
 
 - House cost / multiplier: 0 / 1, 150 / 1.5, 1500 / 2, 12000 / 3, 100000 / 5
 - 12 plots, 9 nests in 3 zones. `CooldownPassId = 0`, so the pass is not on sale yet.
@@ -120,36 +108,36 @@ Session rules:
 | Item | Status | Version / location | Notes |
 |---|---|---|---|
 | Game code | Working, private | `roblox-game/src/` | Not played by a real person |
-| Beasts, Guardian, eggs, dead trees, spires | Done | `roblox-game/tools/beasts.py`, packed in `src/shared/Meshes.rbxm` (30 models) | Models are solid pieces; motion is whole-body, no leg animation |
+| Beasts, Guardian, eggs, dead trees, spires | Done | `roblox-game/tools/beasts.py`, packed in `src/shared/Meshes.rbxm` (53 models) | Jointed pieces moved by `Motion.luau`: walk, run, jump, attack, idle |
 | Tiers | Done for beasts and eggs | `Config.Tiers`, order 1–8 | Mythical and up is announced to the server |
 | Equipped beast follows its player; auras from Rare up; darker air deeper in the wild | Done | `src/client/Effects.luau`, `Build.aura` | Never seen in the real game |
 | Sounds and music | Uploaded | IDs in `src/shared/Config.luau` | Checked by numbers, never listened to |
-| Live tests | Pass on version 10 | `tests/cloud/` | Server 36 of 36; client 0 errors; models placed correctly |
+| Zones, sky, weather, podium, live ranking, fights, bosses, quests, shop, daily gifts, events | Done | `src/` | Never seen in the real game |
+| Live tests | Pass on version 14 | `tests/cloud/` | Server 38, journey 38; client 0 errors; models placed correctly |
 | Phone performance | Not measured | | |
 | Weapons | Not started | | Not designed |
-| Mini-game event, cooldown pass, shop | Not started | | |
+| Cooldown pass, avatar item shop | Not started | | |
 | Design notes and abuse protections | Current | `docs/superpowers/specs/2026-12-31-critter-clash-design.md` | |
 
 How to work:
 - `roblox-game/README.md` explains the tools. `tools/upload.sh Saved` checks, builds and uploads; `Published` makes it live.
-- Run `python3 tests/cloud/run.py tests/cloud/<server|client|models>.luau <version>` for each test, all three at once.
+- Run `python3 tests/cloud/run.py tests/cloud/<server|journey|client|models>.luau <version>` for one test, or `tests/cloud/all.sh <version>` for all.
 - A fresh container may need rojo, lune and Python `bpy`, `numpy`, `scipy`, `scikit-image`, `pillow` installed again. Exported model files are not in Git; `make_meshes.py` recreates them.
 - Known traps: Roblox turns imported models half a turn, and `pack_meshes.py` undoes it. Pieces named Glow, Roof and Trim are coloured by the game. The houses look white in previews only.
 
 ## 11. Next steps
-1. **Next action:** get the user's playtest feedback on version 10 (Studio → File → Open from Roblox → My Game → Play) and fix what they find.
+1. **Next action:** get the user's playtest feedback on version 14 (Studio → File → Open from Roblox → My Game → Play) and fix what they find.
 2. Design weapons with the user, then build them with the 8 tiers.
-3. Timed mini-game event for extra coins.
-4. Cooldown pass: user creates it on Roblox, then set `CooldownPassId`.
-5. Shop with avatar items.
-6. Before opening to players: user sets max players to 12, renames the game, and completes the content questionnaire and audience settings.
+3. Cooldown pass: user creates it on Roblox, then set `CooldownPassId`.
+4. Shop with avatar items.
+5. Before opening to players: user sets max players to 12, renames the game, and completes the content questionnaire and audience settings.
 
 ## 12. Open questions ⚠️
 - Weapons: what should they do? Candidates: knock the egg out of a thief's hands, stun the Guardian, or fight other players.
 - How did the playtest go?
 
 ## 13. Re-attach checklist
-- [ ] `handoff-critter-clash.md`: this file. Everything else is on branch `claude/eager-gates-hsejzm`; start the new chat with the `my-preparation` repository and the Default environment.
+- [ ] `handoff-critter-clash.md`: this file. Everything else is on branch `claude/festive-planck-a9ntxu`; start the new chat with the `my-preparation` repository and the Default environment.
 
 ---
 <sub>Audit: 13/13 sections · 7 rules · 6 corrections · 50+ data points · secrets removed: yes · generated by active-memory</sub>

@@ -1,0 +1,369 @@
+-- The endless journey: stages, power, levels, quests and rewards. Pure rules, no Roblox services.
+-- Eight areas make one realm. Beat all eight bosses and the next realm opens: same island,
+-- stronger beasts, richer rewards, better luck. Numbers grow by the same share every stage, so
+-- there is always a next step and never a last one.
+local Journey = {}
+local rgb = Color3.fromRGB
+
+Journey.Order = { "Meadow", "Blossom", "Marsh", "Frost", "Hollow", "Canyon", "Ember", "Moor" }
+local indexOf = {}
+for i, zone in Journey.Order do
+	indexOf[zone] = i
+end
+
+-- who lives there, who rules it, and where the ruler waits
+Journey.Zones = {
+	Meadow = { wild = { "Nibbin", "Spineback" }, boss = "Old Thornback", beast = "Spineback", arena = Vector3.new(36, 0, -125) },
+	Blossom = { wild = { "Mothkin", "Venomire" }, boss = "The Bloom Widow", beast = "Venomire", arena = Vector3.new(-125, 0, -135) },
+	Marsh = { wild = { "Spineback", "Wraithcoil" }, boss = "Mire King", beast = "Wraithcoil", arena = Vector3.new(104, 0, -84) },
+	Frost = { wild = { "Sparkit", "Voltfang" }, boss = "Frostmaw", beast = "Voltfang", arena = Vector3.new(-150, 0, -176) },
+	Hollow = { wild = { "Shade", "Venomire" }, boss = "Gravetalon", beast = "Razorclaw", arena = Vector3.new(-42, 0, -228) },
+	Canyon = { wild = { "Razorclaw", "Mothkin" }, boss = "Prism Brute", beast = "Magmaw", arena = Vector3.new(124, 0, -250) },
+	Ember = { wild = { "Magmaw", "Razorclaw" }, boss = "Cinderwing", beast = "Infernyx", arena = Vector3.new(-132, 0, -321) },
+	Moor = { wild = { "Shade", "Wraithcoil" }, boss = "The Hollow King", beast = "Dreadlich", arena = Vector3.new(28, 0, -335) },
+}
+
+-- every realm looks different; after the last the list starts again, one number higher
+local REALMS = {
+	{ "Dawn Realm", rgb(255, 255, 255) },
+	{ "Storm Realm", rgb(214, 226, 255) },
+	{ "Blood Realm", rgb(255, 214, 208) },
+	{ "Jade Realm", rgb(214, 255, 226) },
+	{ "Dusk Realm", rgb(255, 226, 196) },
+	{ "Void Realm", rgb(226, 206, 255) },
+}
+
+-- balanced by simulation: the first realm takes about 20 minutes, stage 100 about 10 hours
+local GROWTH = 1.155 -- how much tougher each stage is, on top of a slow curve
+local COINS = 1.21 -- how much more it pays
+local XP = 1.16
+Journey.HITS = 5 -- to beat a wild beast with exactly the advised power
+Journey.BOSS_HITS = 45
+
+function Journey.place(stage)
+	return (stage - 1) // 8 + 1, Journey.Order[(stage - 1) % 8 + 1]
+end
+
+function Journey.realm(number)
+	local item = REALMS[(number - 1) % #REALMS + 1]
+	local round = (number - 1) // #REALMS + 1
+	return round > 1 and `{item[1]} {round}` or item[1], item[2]
+end
+
+-- how hard an area is for this player, in the realm they have reached
+function Journey.stageIn(stage, zone)
+	return (Journey.place(stage) - 1) * 8 + indexOf[zone]
+end
+
+function Journey.advised(stage)
+	return 10 * GROWTH ^ (stage - 1) * (1 + (stage - 1) / 8) ^ 3
+end
+
+function Journey.beastPower(data, name, config)
+	local info = config.Creatures[name]
+	local form = config.Forms[data.forms[name] or 1]
+	return config.Tiers[info.tier].attack * (1 + 0.1 * (data.creatures[name] - 1)) * form.multiplier
+end
+
+function Journey.power(data, config)
+	return Journey.beastPower(data, data.equipped, config) * 1.06 ^ (data.level - 1) * 1.1 ^ data.train * Journey.boost(data, "power")
+end
+
+-- compared with the advised power; kept in bounds so no fight is instant or hopeless
+function Journey.edge(power, stage)
+	return math.clamp(power / Journey.advised(stage), 0.05, 5)
+end
+
+function Journey.coins(stage)
+	return math.ceil(5 * COINS ^ (stage - 1))
+end
+
+function Journey.xp(stage)
+	return math.ceil(10 * XP ^ (stage - 1))
+end
+
+function Journey.xpNeed(level)
+	return math.ceil(90 * 1.17 ^ (level - 1))
+end
+
+function Journey.trainCost(train)
+	return math.ceil(80 * 1.2 ^ train)
+end
+
+function Journey.hunts(stage)
+	return math.min(5 + stage // 2, 15)
+end
+
+function Journey.realmIncome(stage)
+	return 3 ^ (Journey.place(stage) - 1)
+end
+
+-- returns how many levels were gained
+function Journey.addXp(data, amount)
+	local before = data.level
+	data.xp += amount
+	while data.xp >= Journey.xpNeed(data.level) do
+		data.xp -= Journey.xpNeed(data.level)
+		data.level += 1
+	end
+	return data.level - before
+end
+
+function Journey.train(data)
+	local cost = Journey.trainCost(data.train)
+	if data.coins < cost then
+		return false
+	end
+	data.coins -= cost
+	data.train += 1
+	return true
+end
+
+-- hunting in the current area counts toward meeting its boss
+function Journey.hunted(data, zone)
+	local _, current = Journey.place(data.stage)
+	if zone == current and data.hunts < Journey.hunts(data.stage) then
+		data.hunts += 1
+		return true
+	end
+	return false
+end
+
+-- returns true when beating this boss moved the player on
+function Journey.conquer(data, zone)
+	local _, current = Journey.place(data.stage)
+	if zone ~= current or data.hunts < Journey.hunts(data.stage) then
+		return false
+	end
+	data.stage += 1
+	data.hunts = 0
+	return true
+end
+
+-- boosts, the daily gift and the shop --------------------------------------
+-- a boost doubles something for a while; its time only runs while its owner is playing
+
+Journey.Boosts = {
+	coins = { icon = "💰", title = "Double Coins" },
+	xp = { icon = "⭐", title = "Double XP" },
+	power = { icon = "⚔", title = "Double Damage" },
+}
+local MOST_BOOST = 4 * 3600
+
+function Journey.boost(data, kind)
+	return data.boosts[kind] and 2 or 1
+end
+
+function Journey.addBoost(data, kind, minutes)
+	data.boosts[kind] = math.min((data.boosts[kind] or 0) + minutes * 60, MOST_BOOST)
+end
+
+-- returns true when one has just run out
+function Journey.tickBoosts(data)
+	local ended = false
+	for kind, left in data.boosts do
+		if left <= 1 then
+			data.boosts[kind] = nil
+			ended = true
+		else
+			data.boosts[kind] = left - 1
+		end
+	end
+	return ended
+end
+
+-- seven gifts, then around again; missing a day never loses your place
+Journey.Daily = {
+	{ text = "Double Coins\n30 min", boosts = { coins = 30 } },
+	{ text = "Double XP\n30 min", boosts = { xp = 30 } },
+	{ text = "Double Damage\n30 min", boosts = { power = 30 } },
+	{ text = "Cave egg", egg = "Cave" },
+	{ text = "Double Coins\n1 hour", boosts = { coins = 60 } },
+	{ text = "Double XP\n1 hour", boosts = { xp = 60 } },
+	{ text = "Boss egg + all boosts 1 hour", boosts = { coins = 60, xp = 60, power = 60 }, egg = "Boss" },
+}
+
+-- today is a day number; returns the gift, or nil when today's was already taken
+function Journey.claimDaily(data, today)
+	if today <= data.dailyDay then
+		return nil
+	end
+	data.dailyDay = today
+	data.gifts += 1
+	local gift = Journey.Daily[(data.gifts - 1) % 7 + 1]
+	for kind, minutes in gift.boosts or {} do
+		Journey.addBoost(data, kind, minutes)
+	end
+	return gift
+end
+
+-- what the trader sells; prices follow the buyer's stage, so they always mean something
+Journey.Shop = {
+	{ id = "xp30", kind = "xp", minutes = 30, price = 70 },
+	{ id = "power30", kind = "power", minutes = 30, price = 70 },
+	{ id = "coins30", kind = "coins", minutes = 30, price = 100 },
+	{ id = "egg", egg = "Cave", price = 150, title = "Cave egg", note = "Hatches at once" },
+	{ id = "bossegg", egg = "Boss", price = 600, title = "Boss egg", note = "Epic or better" },
+}
+
+function Journey.price(stage, item)
+	return Journey.coins(stage) * item.price
+end
+
+-- returns the item when it was paid for
+function Journey.buy(data, id)
+	for _, item in Journey.Shop do
+		if item.id == id then
+			local price = Journey.price(data.stage, item)
+			if data.coins < price or (item.kind and (data.boosts[item.kind] or 0) + item.minutes * 60 > MOST_BOOST) then
+				return nil
+			end
+			data.coins -= price
+			if item.kind then
+				Journey.addBoost(data, item.kind, item.minutes)
+			end
+			return item
+		end
+	end
+	return nil
+end
+
+-- one big hunt a day from the hunt master, for a boss egg
+Journey.BOUNTY = 40
+function Journey.bounty(data, today)
+	if data.bountyDay ~= today then
+		data.bountyDay, data.bounty = today, 0
+	end
+	if data.bounty >= Journey.BOUNTY then
+		return false
+	end
+	data.bounty += 1
+	return data.bounty == Journey.BOUNTY
+end
+
+-- the clock everyone shares: a day lasts 14 minutes, about five of them dark
+Journey.DAY = 14 * 60
+function Journey.isNight(seconds)
+	local share = (seconds % Journey.DAY) / Journey.DAY
+	return share > 0.58 and share < 0.94
+end
+
+-- luck -------------------------------------------------------------------
+
+Journey.PITY = 40 -- eggs without an Epic or better before the next one must be
+
+-- the odds this player really has: later realms favour Legendary and up
+function Journey.odds(data, kind, config)
+	local luck = math.min(1 + 0.25 * (Journey.place(data.stage) - 1), 5)
+	local result = {}
+	for name, weight in config.Eggs[kind].odds do
+		local order = config.Tiers[config.Creatures[name].tier].order
+		if data.dry < Journey.PITY or order >= 4 then
+			result[name] = order >= 5 and weight * luck or weight
+		end
+	end
+	return result
+end
+
+-- roll is in [0, 1); boost multiplies the chance of a special form
+function Journey.form(roll, boost, config)
+	for i = #config.Forms, 2, -1 do
+		roll -= config.Forms[i].chance * boost
+		if roll < 0 then
+			return i
+		end
+	end
+	return 1
+end
+
+-- records a hatched beast; returns true when its form is better than the one owned
+function Journey.hatched(data, name, form, config)
+	data.creatures[name] = (data.creatures[name] or 0) + 1
+	data.dry = config.Tiers[config.Creatures[name].tier].order >= 4 and 0 or data.dry + 1
+	if form > (data.forms[name] or 1) then
+		data.forms[name] = form
+		return true
+	end
+	return false
+end
+
+-- quests -----------------------------------------------------------------
+-- always three; each one done is replaced at once
+
+Journey.Quests = {
+	hunt = { low = 6, high = 12, worth = 7, text = "Defeat %d wild beasts" },
+	boss = { low = 1, high = 1, worth = 14, text = "Defeat %d boss" },
+	hatch = { low = 2, high = 3, worth = 9, text = "Hatch %d eggs" },
+	chest = { low = 1, high = 3, worth = 8, text = "Find %d hidden chests" },
+	event = { low = 1, high = 1, worth = 10, text = "Join %d event" },
+	train = { low = 2, high = 4, worth = 5, text = "Train %d times" },
+}
+local KINDS = { "hunt", "boss", "hatch", "chest", "event", "train" }
+
+-- random(low, high) returns a whole number
+function Journey.newQuest(quests, random)
+	local taken = {}
+	for _, quest in quests do
+		taken[quest.kind] = true
+	end
+	local free = {}
+	for _, kind in KINDS do
+		if not taken[kind] then
+			table.insert(free, kind)
+		end
+	end
+	local kind = free[random(1, #free)]
+	local info = Journey.Quests[kind]
+	return { kind = kind, need = random(info.low, info.high), have = 0 }
+end
+
+function Journey.fillQuests(data, random)
+	while #data.quests < 3 do
+		table.insert(data.quests, Journey.newQuest(data.quests, random))
+	end
+end
+
+function Journey.questText(quest)
+	local line = Journey.Quests[quest.kind].text:format(quest.need)
+	return quest.need == 1 and line:gsub("chests", "chest") or line
+end
+
+function Journey.questReward(stage, kind)
+	local worth = Journey.Quests[kind].worth
+	return Journey.coins(stage) * worth, Journey.xp(stage) * worth
+end
+
+-- returns the finished quest, already replaced by a new one
+function Journey.progress(data, kind, random)
+	for i, quest in data.quests do
+		if quest.kind == kind then
+			quest.have += 1
+			if quest.have >= quest.need then
+				table.remove(data.quests, i)
+				Journey.fillQuests(data, random)
+				return quest
+			end
+			return nil
+		end
+	end
+	return nil
+end
+
+-- 1.2K, 3.4M ... then aa, ab and so on without end
+function Journey.short(n)
+	if n < 1000 then
+		return tostring(math.floor(n))
+	end
+	local group = math.floor(math.log10(n) / 3 + 1e-9)
+	local value = n / 1000 ^ group
+	if value >= 999.95 then
+		group += 1
+		value /= 1000
+	end
+	local names = { "K", "M", "B", "T" }
+	local extra = group - 5
+	local unit = names[group] or string.char(97 + extra // 26 % 26, 97 + extra % 26)
+	return string.format(value < 100 and "%.1f%s" or "%.0f%s", value, unit)
+end
+
+return Journey

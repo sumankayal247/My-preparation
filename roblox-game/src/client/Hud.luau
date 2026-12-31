@@ -9,6 +9,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Build = require(ReplicatedStorage.Shared.Build)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Journey = require(ReplicatedStorage.Shared.Journey)
+local Zones = require(ReplicatedStorage.Shared.Zones)
 local Beasts = require(script.Parent.Beasts)
 local play = require(script.Parent.Sounds)
 
@@ -150,12 +152,12 @@ function Hud.showPower(name, color, activeLeft, activeTotal, coolLeft, coolTotal
 end
 
 -- beast book
-local function portrait(parent, name, props)
+local function portrait(parent, name, props, form)
 	local view = make("ViewportFrame", parent, { BackgroundTransparency = 1, Ambient = rgb(190, 190, 200), LightColor = rgb(255, 250, 235), LightDirection = Vector3.new(0.4, -1, 0.8) })
 	for key, value in props do
 		view[key] = value
 	end
-	local rig = Beasts.new(name, 1, view)
+	local rig = Beasts.new(name, 1, view, form)
 	local beast = rig.model
 	rig.seed = -os.clock() -- same neutral pose in every card
 	Beasts.place(rig, CFrame.new(0, -1.6, 0), true)
@@ -170,7 +172,7 @@ end
 local book = round(make("Frame", gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.86, 0.8), BackgroundColor3 = PAPER, Visible = false, Active = true }), UDim.new(0, 18))
 make("UISizeConstraint", book, { MaxSize = Vector2.new(640, 420) })
 outline(book, INK, 4)
-text(book, { Position = UDim2.new(0, 18, 0, 8), Size = UDim2.new(0.6, 0, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, Text = "Pick your power" })
+local bookTitle = text(book, { Position = UDim2.new(0, 18, 0, 8), Size = UDim2.new(0.55, 0, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, Text = "Your beasts" })
 local close = round(make("TextButton", book, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(40, 34), BackgroundColor3 = rgb(255, 110, 100), Font = Enum.Font.FredokaOne, TextSize = 20, TextColor3 = PAPER, Text = "X" }))
 local offer = round(make("TextButton", book, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -56, 0, 6), Size = UDim2.fromOffset(170, 34), BackgroundColor3 = GREEN, Font = Enum.Font.FredokaOne, TextSize = 17, TextColor3 = PAPER, Text = `Cooldown {Config.PassCooldown}s`, Visible = false }))
 offer.Activated:Connect(function()
@@ -191,7 +193,7 @@ local function buildCards()
 		text(card, { Position = UDim2.new(0, 6, 0, 4), Size = UDim2.fromOffset(24, 22), Text = Config.Powers[info.power].icon })
 		local title = text(card, { Position = UDim2.new(0, 4, 1, -34), Size = UDim2.new(1, -8, 0, 17), Text = "" })
 		local detail = text(card, { Position = UDim2.new(0, 4, 1, -17), Size = UDim2.new(1, -8, 0, 13), Text = "", TextColor3 = rgb(95, 100, 125) })
-		cards[name] = { ring = ring, view = view, title = title, detail = detail, tier = tier }
+		cards[name] = { card = card, form = 1, ring = ring, view = view, title = title, detail = detail, tier = tier }
 		card.Activated:Connect(function()
 			if Hud.onEquip then
 				Hud.onEquip(name)
@@ -205,13 +207,29 @@ function Hud.update(data, hasPass)
 		local info = Config.Creatures[name]
 		local level = data.creatures[name]
 		local equipped = data.equipped == name
+		local form = data.forms[name] or 1
+		if form ~= card.form then
+			card.form = form
+			card.view:Destroy()
+			card.view = portrait(card.card, name, { Size = UDim2.new(1, 0, 1, -34), Position = UDim2.fromOffset(0, 2) }, form)
+		end
 		card.view.ImageColor3 = level and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
 		card.view.ImageTransparency = level and 0 or 0.45
-		card.title.Text = level and `{name} Lv.{level}` or "???"
-		card.detail.Text = equipped and "IN USE" or level and `{info.tier} +{info.income * level}/s` or info.tier
+		card.title.Text = level and `{Config.Forms[form].name} {name} Lv.{level}` or "???"
+		card.detail.Text = level and `{equipped and "IN USE" or info.tier}  ⚔{Journey.short(Journey.beastPower(data, name, Config))}` or info.tier
 		card.ring.Color = equipped and GREEN or card.tier.color
 		card.ring.Thickness = equipped and 5 or 3
 	end
+	local found = 0
+	for name in data.creatures do
+		found += data.forms[name] or 1
+	end
+	local total = 0
+	for _ in Config.Creatures do
+		total += #Config.Forms
+	end
+	bookTitle.Text = `Your beasts  {found}/{total}`
+	Hud.showJourney(data)
 	offer.Visible = Config.CooldownPassId > 0 and not hasPass
 end
 
@@ -227,6 +245,7 @@ local function toggleBook(open)
 end
 bookButton.Activated:Connect(function()
 	play("swap")
+	Hud.open(nil)
 	toggleBook(not book.Visible)
 end)
 close.Activated:Connect(function()
@@ -235,7 +254,8 @@ end)
 
 -- hatching reveal
 local reveal
-function Hud.hatch(name, level, isNew, kind)
+function Hud.hatch(name, level, isNew, kind, form)
+	form = form or 1
 	if reveal then
 		reveal:Destroy()
 	end
@@ -260,9 +280,9 @@ function Hud.hatch(name, level, isNew, kind)
 	end
 	eggView:Destroy()
 	play("hatch")
-	local view, _, rig = portrait(card, name, { Size = UDim2.new(1, 0, 0, 160), Position = UDim2.fromOffset(0, 10) })
+	local view, _, rig = portrait(card, name, { Size = UDim2.new(1, 0, 0, 160), Position = UDim2.fromOffset(0, 10) }, form)
 	pop(view)
-	text(card, { Position = UDim2.new(0, 10, 0, 168), Size = UDim2.new(1, -20, 0, 32), Text = name })
+	text(card, { Position = UDim2.new(0, 10, 0, 168), Size = UDim2.new(1, -20, 0, 32), Text = `{Config.Forms[form].name} {name}` })
 	text(card, { Position = UDim2.new(0, 10, 0, 200), Size = UDim2.new(1, -20, 0, 18), Text = (isNew and "NEW! " or `Level {level}! `) .. info.tier, TextColor3 = tier.color:Lerp(INK, 0.35) })
 	text(card, { Position = UDim2.new(0, 10, 0, 221), Size = UDim2.new(1, -20, 0, 17), Text = `{Config.Powers[info.power].icon} {Config.Powers[info.power].text}`, TextColor3 = rgb(95, 100, 125) })
 	card.Activated:Connect(function()
@@ -280,15 +300,217 @@ function Hud.hatch(name, level, isNew, kind)
 end
 
 function Hud.coins(coins, income)
-	local amount = tostring(math.floor(coins))
-	if coins >= 1e6 then
-		amount = string.format("%.2fM", coins / 1e6)
-	elseif coins >= 1e4 then
-		amount = string.format("%.1fK", coins / 1e3)
-	end
-	coinText.Text = amount
-	incomeText.Text = `+{income}/s`
+	coinText.Text = Journey.short(coins)
+	incomeText.Text = `+{Journey.short(income)}/s`
 end
+
+-- the journey: one small card says what to do next; tapping it opens the full journal --------
+
+local goal = round(make("TextButton", gui, { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(204, 54), BackgroundColor3 = PAPER, Text = "", AutoButtonColor = true, Visible = false }))
+outline(goal)
+local goalTitle = text(goal, { Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 16), TextXAlignment = Enum.TextXAlignment.Left })
+local goalText = text(goal, { Position = UDim2.fromOffset(10, 20), Size = UDim2.new(1, -20, 0, 14), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(200, 70, 60) })
+local function bar(parent, position, size, color)
+	local back = round(make("Frame", parent, { Position = position, Size = size, BackgroundColor3 = rgb(222, 216, 206), BorderSizePixel = 0 }), UDim.new(1, 0))
+	return round(make("Frame", back, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = color, BorderSizePixel = 0 }), UDim.new(1, 0))
+end
+local xpBar = bar(goal, UDim2.new(0, 48, 1, -14), UDim2.new(1, -58, 0, 8), rgb(90, 175, 255))
+local levelText = text(goal, { Position = UDim2.new(0, 10, 1, -17), Size = UDim2.fromOffset(34, 14), TextXAlignment = Enum.TextXAlignment.Left })
+
+-- running boosts and the current event, in one quiet line below
+local status = text(gui, { Position = UDim2.fromOffset(12, 66), Size = UDim2.fromOffset(230, 16), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = PAPER, Text = "" })
+status.TextStrokeTransparency = 0.3
+status.TextStrokeColor3 = INK
+
+local bossFrame = make("Frame", gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 94), Size = UDim2.new(0.44, 0, 0, 34), BackgroundTransparency = 1, Visible = false })
+make("UISizeConstraint", bossFrame, { MaxSize = Vector2.new(430, 34) })
+local bossName = text(bossFrame, { Size = UDim2.new(1, 0, 0, 18), TextColor3 = rgb(255, 215, 205), TextStrokeTransparency = 0.2, TextStrokeColor3 = INK })
+local bossBar = bar(bossFrame, UDim2.fromOffset(0, 20), UDim2.new(1, 0, 0, 12), rgb(240, 60, 60))
+function Hud.boss(title, health)
+	bossFrame.Visible = title ~= nil
+	if title then
+		bossName.Text = title
+		bossBar.Size = UDim2.fromScale(math.max(health, 0.02), 1)
+	end
+end
+
+-- panels share one frame: journal, shop, training and the daily gift
+local panel = round(make("Frame", gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.86, 0.82), BackgroundColor3 = PAPER, Visible = false, Active = true, ZIndex = 3 }), UDim.new(0, 18))
+make("UISizeConstraint", panel, { MaxSize = Vector2.new(560, 400) })
+outline(panel, INK, 4)
+local panelTitle = text(panel, { Position = UDim2.fromOffset(18, 8), Size = UDim2.new(1, -80, 0, 28), TextXAlignment = Enum.TextXAlignment.Left })
+local panelClose = round(make("TextButton", panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(40, 34), BackgroundColor3 = rgb(255, 110, 100), Font = Enum.Font.FredokaOne, TextSize = 20, TextColor3 = PAPER, Text = "X" }))
+local list = make("ScrollingFrame", panel, { Position = UDim2.fromOffset(12, 46), Size = UDim2.new(1, -24, 1, -56), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y })
+make("UIListLayout", list, { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
+
+local shown, latest, stamp -- which panel is open, the last data, and when it came
+local rows = 0
+local function row(title, note, share, button, color, onPress)
+	rows += 1
+	local item = round(make("Frame", list, { Size = UDim2.new(1, -8, 0, 46), BackgroundColor3 = color or rgb(240, 234, 222), LayoutOrder = rows, BorderSizePixel = 0 }))
+	local width = button and -150 or -24
+	text(item, { Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, width, 0, 19), TextXAlignment = Enum.TextXAlignment.Left, Text = title })
+	if note then
+		text(item, { Position = UDim2.fromOffset(12, 25), Size = UDim2.new(1, width, 0, 14), TextXAlignment = Enum.TextXAlignment.Left, Text = note, TextColor3 = rgb(95, 100, 125) })
+	end
+	if share then
+		bar(item, UDim2.new(0, 12, 1, -6), UDim2.new(1, -24, 0, 4), GREEN).Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
+	end
+	if button then
+		local b = round(make("TextButton", item, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(122, 34), BackgroundColor3 = onPress and GREEN or rgb(200, 196, 190), Font = Enum.Font.FredokaOne, TextSize = 16, TextColor3 = PAPER, Text = button, AutoButtonColor = onPress ~= nil }))
+		if onPress then
+			b.Activated:Connect(onPress)
+		end
+	end
+end
+
+local function clock(seconds)
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+local function today()
+	return workspace:GetServerTimeNow() // 86400
+end
+
+local function trainRow(data)
+	local cost = Journey.trainCost(data.train)
+	row(`Training {data.train}`, "+10% power for every beast, forever", nil, `💰 {Journey.short(cost)}`, nil, data.coins >= cost and function()
+		play("power")
+		Hud.onTrain()
+	end or nil)
+end
+
+local PANELS = {
+	quests = function(data)
+		local realm, zone = Journey.place(data.stage)
+		local info = Journey.Zones[zone]
+		local need = Journey.hunts(data.stage)
+		panelTitle.Text = `{(Journey.realm(realm))} · Stage {data.stage}`
+		local power, advised = Journey.power(data, Config), Journey.advised(data.stage)
+		row(`Power {Journey.short(power)}  ·  Level {data.level}`, `Stage {data.stage} advises {Journey.short(advised)}` .. (power < advised and ". Train or hunt more!" or ". You're ready!"), power / advised, nil, power < advised and rgb(255, 226, 214) or rgb(218, 244, 212))
+		row(data.hunts < need and `Hunt in {Zones.List[zone].title}` or `Defeat {info.boss}`, data.hunts < need and `{data.hunts} of {need} wild beasts, then {info.boss}` or "It waits in the burning circle", data.hunts / need, "Show me", nil, function()
+			Hud.open(nil)
+			Hud.onGuide()
+		end)
+		trainRow(data)
+		for _, quest in data.quests do
+			local coins, xp = Journey.questReward(data.stage, quest.kind)
+			row(Journey.questText(quest), `{quest.have}/{quest.need}   reward 💰{Journey.short(coins)}  ⭐{Journey.short(xp)}`, quest.have / quest.need)
+		end
+		local have = data.bountyDay == today() and data.bounty or 0
+		row(`Rook's daily bounty: defeat {Journey.BOUNTY}`, have >= Journey.BOUNTY and "Done! A new one tomorrow" or `{have}/{Journey.BOUNTY}   reward a boss egg`, have / Journey.BOUNTY, nil, rgb(226, 232, 250))
+		local luck = math.min(1 + 0.25 * (realm - 1), 5)
+		row(`Luck x{luck} for Legendary and up`, `An Epic or better is certain within {math.max(Journey.PITY - data.dry, 0) + 1} eggs`)
+		row("Special forms", "Golden 1 in 100 (x2) · Void 1 in 1,000 (x4) · Prismatic 1 in 10,000 (x10)")
+	end,
+	train = function(data)
+		panelTitle.Text = "Fen, the Trainer"
+		row(`Power {Journey.short(Journey.power(data, Config))}`, `Your next stage advises {Journey.short(Journey.advised(data.stage))}`)
+		trainRow(data)
+	end,
+	shop = function(data)
+		panelTitle.Text = "Mira, the Trader"
+		for _, item in Journey.Shop do
+			local price = Journey.price(data.stage, item)
+			local boost = item.kind and Journey.Boosts[item.kind]
+			local left = item.kind and data.boosts[item.kind]
+			local odds = {}
+			for name, percent in item.egg and Config.Eggs[item.egg].odds or {} do
+				if Config.Tiers[Config.Creatures[name].tier].order >= 5 then
+					table.insert(odds, `{name} {percent}%`)
+				end
+			end
+			table.sort(odds)
+			row(boost and `{boost.icon} {boost.title}` or `🥚 {item.title}`, boost and `{item.minutes} minutes` .. (left and `, {left // 60 + 1} left now` or "") or `{item.note}. {table.concat(odds, ", ")}`, nil, `💰 {Journey.short(price)}`, nil, data.coins >= price and function()
+				Hud.onShop(item.id)
+			end or nil)
+		end
+	end,
+	daily = function(data)
+		panelTitle.Text = "Daily gifts"
+		local taken = data.dailyDay >= today()
+		local nextGift = data.gifts % 7 + 1
+		for day, gift in Journey.Daily do
+			local mine = day == nextGift
+			local past = day < nextGift
+			row(`Day {day}`, (gift.text:gsub("\n", " ")), nil, past and "Taken" or mine and (taken and "Tomorrow" or "Claim!") or nil, mine and rgb(255, 238, 180) or nil, mine and not taken and function()
+				play("hatch")
+				Hud.open(nil)
+				Hud.onShop("daily")
+			end or nil)
+		end
+	end,
+}
+
+local function fill()
+	for _, item in list:GetChildren() do
+		if item:IsA("Frame") then
+			item:Destroy()
+		end
+	end
+	rows = 0
+	if shown and latest then
+		PANELS[shown](latest)
+	end
+end
+
+function Hud.open(name)
+	shown = name
+	panel.Visible = name ~= nil
+	if name then
+		toggleBook(false)
+		fill()
+		list.CanvasPosition = Vector2.zero
+		pop(panel)
+	end
+end
+panelClose.Activated:Connect(function()
+	Hud.open(nil)
+end)
+goal.Activated:Connect(function()
+	play("swap")
+	Hud.open(shown ~= "quests" and "quests" or nil)
+end)
+
+function Hud.dailyReady()
+	return latest ~= nil and latest.dailyDay < today()
+end
+
+function Hud.showJourney(data)
+	latest, stamp = data, os.clock()
+	goal.Visible = data.step >= 4
+	local _, zone = Journey.place(data.stage)
+	local need = Journey.hunts(data.stage)
+	goalTitle.Text = `Stage {data.stage} · {Zones.List[zone].title}`
+	goalText.Text = data.hunts < need and `Hunt wild beasts {data.hunts}/{need}` or `Defeat {Journey.Zones[zone].boss}!`
+	levelText.Text = `Lv {data.level}`
+	xpBar.Size = UDim2.fromScale(math.clamp(data.xp / Journey.xpNeed(data.level), 0, 1), 1)
+	if shown then
+		fill()
+	end
+end
+
+-- once a second: boosts tick down, the event counts down
+task.spawn(function()
+	while true do
+		task.wait(1)
+		if latest then
+			local line = { Journey.isNight(workspace:GetServerTimeNow()) and "🌙" or "☀" }
+			local passed = os.clock() - stamp
+			for kind, info in Journey.Boosts do
+				local left = (latest.boosts[kind] or 0) - passed
+				if left > 0 then
+					table.insert(line, `{info.icon}x2 {clock(left)}`)
+				end
+			end
+			local ends = ReplicatedStorage:GetAttribute("EventEnds")
+			if ReplicatedStorage:GetAttribute("Event") and ends then
+				table.insert(line, `{ReplicatedStorage:GetAttribute("EventTitle")} {clock(math.max(ends - workspace:GetServerTimeNow(), 0))}`)
+			end
+			status.Text = table.concat(line, "  ")
+		end
+	end
+end)
 
 -- keep the power button beside Roblox's own jump button, whatever the screen
 local function layout()
