@@ -1,3 +1,4 @@
+-- Critter Clash: the server. Rules live in shared modules; this file joins them together.
 local MarketplaceService = game:GetService("MarketplaceService")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
