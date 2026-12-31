@@ -107,8 +107,8 @@ function Hud.guide(message)
 end
 
 -- the name of the area you just walked into, large but brief
-local zoneTitle = text(gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.27), Size = UDim2.new(0.6, 0, 0, 44), TextColor3 = PAPER, Text = "", TextTransparency = 1 })
-local zoneNote = text(gui, { AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0.27, 34), Size = UDim2.new(0.6, 0, 0, 20), TextColor3 = rgb(225, 230, 245), Text = "", TextTransparency = 1 })
+local zoneTitle = text(gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.new(0.6, 0, 0, 40), TextColor3 = PAPER, Text = "", TextTransparency = 1 })
+local zoneNote = text(gui, { AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0.3, 30), Size = UDim2.new(0.6, 0, 0, 20), TextColor3 = rgb(225, 230, 245), Text = "", TextTransparency = 1 })
 for _, label in { zoneTitle, zoneNote } do
 	label.TextStrokeColor3 = INK
 end
@@ -164,7 +164,7 @@ local function fightButton(size, color, icon)
 	local note = text(b, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.79), Size = UDim2.fromScale(0.8, 0.2), Text = "", ZIndex = 2 })
 	return b, cover, face, note
 end
-local special, specialShade, specialIcon, specialNote = fightButton(76, rgb(255, 120, 60), "")
+local special, specialShade, _, specialNote = fightButton(76, rgb(255, 120, 60), "💥")
 local dodge, dodgeShade, _, dodgeNote = fightButton(62, rgb(150, 225, 255), "💨")
 Hud.special, Hud.dodge = special, dodge
 local coolEnds, coolFull, dodgeEnds, wasReady = 0, 1, 0, true
@@ -190,7 +190,6 @@ function Hud.fighting(on, beast)
 	local info = Combat.Elements[Combat.Moves[beast].element]
 	local left, rest = coolEnds - os.clock(), dodgeEnds - os.clock()
 	special.BackgroundColor3 = info.color
-	specialIcon.Text = info.icon
 	specialShade.Size = UDim2.fromScale(1, math.clamp(left / coolFull, 0, 1))
 	specialNote.Text = left > 0 and `{math.ceil(left)}s` or keys and "R" or "SPECIAL"
 	specialNote.TextColor3 = left > 0 and PAPER or INK
@@ -206,7 +205,7 @@ end
 -- combo at the right, big words in the middle, red edges when hurt
 local comboText = text(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.36, 0), Size = UDim2.fromOffset(120, 40), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = YELLOW, Text = "" })
 local comboNote = text(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.36, 28), Size = UDim2.fromOffset(120, 16), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = PAPER, Text = "" })
-local callout = text(gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.new(0.6, 0, 0, 38), Text = "", TextTransparency = 1 })
+local callout = text(gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.new(0.6, 0, 0, 34), Text = "", TextTransparency = 1 })
 for _, label in { comboText, comboNote, callout } do
 	label.TextStrokeColor3 = INK
 	label.TextStrokeTransparency = 0.3
@@ -421,17 +420,17 @@ local xpBar = bar(goal, UDim2.new(0, 48, 1, -14), UDim2.new(1, -58, 0, 8), rgb(9
 local levelText = text(goal, { Position = UDim2.new(0, 10, 1, -17), Size = UDim2.fromOffset(34, 14), TextXAlignment = Enum.TextXAlignment.Left })
 
 -- running boosts and the current event, in one quiet line below
-local status = text(gui, { Position = UDim2.fromOffset(12, 66), Size = UDim2.fromOffset(230, 16), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = PAPER, Text = "" })
+local status = text(gui, { Position = UDim2.fromOffset(12, 66), Size = UDim2.new(0.27, -16, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = PAPER, Text = "" })
 status.TextStrokeTransparency = 0.3
 status.TextStrokeColor3 = INK
 
-local bossFrame = make("Frame", gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 94), Size = UDim2.new(0.44, 0, 0, 34), BackgroundTransparency = 1, Visible = false })
+local bossFrame = make("Frame", gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.new(0.44, 0, 0, 34), BackgroundTransparency = 1, Visible = false })
 make("UISizeConstraint", bossFrame, { MaxSize = Vector2.new(430, 34) })
 local bossName = text(bossFrame, { Size = UDim2.new(1, 0, 0, 18), TextColor3 = rgb(255, 215, 205), TextStrokeTransparency = 0.2, TextStrokeColor3 = INK })
 local bossBar = bar(bossFrame, UDim2.fromOffset(0, 20), UDim2.new(1, 0, 0, 12), rgb(240, 60, 60))
 local guardBar = bar(bossFrame, UDim2.fromOffset(0, 35), UDim2.new(1, 0, 0, 6), rgb(255, 215, 80))
 function Hud.boss(title, health, guard, broken)
-	bossFrame.Visible = title ~= nil
+	bossFrame.Visible = title ~= nil and not guide.Visible
 	if title then
 		bossName.Text = broken and "BROKEN! HIT IT NOW!" or title
 		bossName.TextColor3 = broken and YELLOW or rgb(255, 215, 205)
