@@ -227,4 +227,23 @@ do
 	assert(Journey.claimComeback(d) and d.boosts.coins == 1800 and not Journey.claimComeback(d), "only once")
 	assert(Rules.sanitize(d, Config).comeback and Rules.sanitize({ visits = 0 / 0 }, Config).visits == 0)
 end
+do -- looks: earned or bought, never both, never strength
+	local Style = load("Style")
+	local d = Rules.newData(Config)
+	assert(not Style.wear(d, {}, "Flower") and not Style.wear(d, {}, "Crown") and not Style.wear(d, {}, "nope") and not Style.wear(d, {}, 5))
+	d.level = 5
+	local before = Journey.power(d, Config)
+	assert(Style.wear(d, {}, "Flower") and Style.worn(d, {}).hat == "Flower" and Journey.power(d, Config) == before)
+	assert(Style.wear(d, { Hats = true }, "Crown") and Style.worn(d, { Hats = true }).hat == "Crown")
+	assert(Style.worn(d, {}).hat == nil, "a bought look shows only while it is owned")
+	assert(Rules.sanitize(d, Config).style.hat == "Crown" and next(Rules.sanitize({ style = { hat = "Frost", trail = 4, hack = "Crown" } }, Config).style) == nil)
+	assert(Style.wear(d, { Hats = true }, "Crown") and d.style.hat == nil, "tapping again takes it off")
+	for id, item in Style.Items do
+		assert((item.pack ~= nil) ~= (item.earned ~= nil) and (not item.pack or Style.Packs[item.pack] and Config.Passes[item.pack]) and (item.pack or item.how), id)
+	end
+	for name in Config.Creatures do
+		assert(Style.Fit[name], name)
+	end
+	assert(#Style.list("hat", { Hats = 0 }, {}) == 3 and #Style.list("hat", { Hats = 7 }, {}) == 7 and #Style.list("hat", {}, { Hats = true }) == 7)
+end
 print("rules ok")

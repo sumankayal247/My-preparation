@@ -10,6 +10,7 @@ local Build = require(Shared.Build)
 local Combat = require(Shared.Combat)
 local Config = require(Shared.Config)
 local Rules = require(Shared.Rules)
+local Style = require(Shared.Style)
 local World = require(Shared.World)
 local Zones = require(Shared.Zones)
 local Journey = require(Shared.Journey)
@@ -45,6 +46,7 @@ local function rootOf(player)
 	return nil
 end
 
+local drawPlot
 local function sync(player)
 	local s = sessions[player]
 	if s and s.ready then
@@ -58,7 +60,22 @@ local function sync(player)
 		player:SetAttribute("Best", Rules.best(s.data, Config))
 		player:SetAttribute("BestLevel", s.data.creatures[Rules.best(s.data, Config)])
 		player:SetAttribute("Score", math.floor(s.data.earned))
-		State:FireClient(player, s.data, s.hasPass)
+		local look = Style.worn(s.data, s.packs)
+		player:SetAttribute("Hat", look.hat)
+		player:SetAttribute("Trail", look.trail)
+		if look.home ~= s.home then
+			drawPlot(player)
+		end
+		-- say so when playing has earned a new look
+		local known = s.known
+		s.known = {}
+		for id, item in Style.Items do
+			s.known[id] = item.earned ~= nil and item.earned(s.data) or nil
+			if known and s.known[id] and not known[id] then
+				Notice:FireClient(player, `New look: {item.title}! Tap Beasts, then Style`, "upgrade")
+			end
+		end
+		State:FireClient(player, s.data, s.packs)
 	end
 end
 
@@ -134,7 +151,7 @@ end
 
 -- plots -----------------------------------------------------------------
 
-local function drawPlot(player)
+function drawPlot(player)
 	local s = sessions[player]
 	local plot = plots[s.plot]
 	if plot.live then
@@ -142,7 +159,15 @@ local function drawPlot(player)
 	end
 	local live = Build.model("Live")
 	plot.live = live
-	Build.house(math.min(s.data.house, #Config.Houses), plot.house, plot.tint, live)
+	s.home = Style.worn(s.data, s.packs).home
+	local theme = Style.Items[s.home]
+	plot.floor.Color = theme and theme.floor or plot.floorColor
+	plot.floor.Material = theme and Enum.Material[theme.material] or Enum.Material.Grass
+	plot.trim.Color = theme and theme.trim or plot.trimColor
+	if theme then
+		Build.home(s.home, CFrame.new(plot.center), live)
+	end
+	Build.house(math.min(s.data.house, #Config.Houses), plot.house, theme and theme.roof or plot.tint, live)
 	local windows = Build.part(live, Vector3.one, plot.house, plot.tint, { transparency = 1, solid = false, shadow = false, name = "Windows" })
 	windows:SetAttribute("Level", math.min(s.data.house, #Config.Houses))
 	windows:AddTag("Windows")
@@ -173,6 +198,8 @@ local function drawPlot(player)
 end
 
 for _, plot in plots do
+	plot.trim = plot.floor.Parent.Trim
+	plot.floorColor, plot.trimColor = plot.floor.Color, plot.trim.Color
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Upgrade house"
 	prompt.HoldDuration = 0.5
@@ -361,7 +388,7 @@ UsePower.OnServerEvent:Connect(function(player)
 	if not s or not rootOf(player) then
 		return
 	end
-	local state = Rules.activate(s.power, os.clock(), s.hasPass, Config)
+	local state = Rules.activate(s.power, os.clock(), s.packs.Quick, Config)
 	if not state then
 		return
 	end
@@ -397,7 +424,7 @@ Train.OnServerEvent:Connect(function(player)
 	end
 end)
 
--- fighting and growing: special, dodge, learn + talent, forget, forge + piece
+-- fighting and growing: special, dodge, learn + talent, forget, forge + piece, wear + look
 local SKILLS = {
 	special = Wild.special,
 	dodge = Wild.dodge,
@@ -418,6 +445,11 @@ local SKILLS = {
 		s.data.talents = {}
 		refresh(player)
 		sync(player)
+	end,
+	wear = function(player, s, id)
+		if Style.wear(s.data, s.packs, id) then
+			sync(player)
+		end
 	end,
 	forge = function(player, s, id)
 		if type(id) == "string" and Combat.forge(s.data, id) then
@@ -482,10 +514,12 @@ end)
 
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
 	local s = sessions[player]
-	if s and bought and passId == Config.CooldownPassId and passId > 0 then
-		s.hasPass = true
-		sync(player)
-		Notice:FireClient(player, "Faster powers unlocked. Thank you!", "upgrade")
+	for pack, id in Config.Passes do
+		if s and bought and id > 0 and passId == id then
+			s.packs[pack] = true
+			sync(player)
+			Notice:FireClient(player, `{Style.Packs[pack].title} is yours. Thank you!`, "upgrade")
+		end
 	end
 end)
 
@@ -527,7 +561,7 @@ local function join(player)
 		player:Kick("This server is full. Please join another one.")
 		return
 	end
-	local s = { plot = index, robbedBy = {} }
+	local s = { plot = index, robbedBy = {}, packs = {} }
 	sessions[player] = s
 
 	local data = Data.load(player)
@@ -543,17 +577,6 @@ local function join(player)
 	local wait = math.min(s.data.powerReady - os.time(), Config.PowerDuration + Config.Cooldown)
 	if wait > 0 then
 		s.power = { activeUntil = 0, readyAt = os.clock() + wait }
-	end
-	if Config.CooldownPassId > 0 then
-		local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, Config.CooldownPassId)
-		s.hasPass = ok and owns
-	end
-	if not player.Parent then
-		if s.loaded then
-			Data.save(player, s.data, true)
-		end
-		sessions[player] = nil
-		return
 	end
 	Journey.fillQuests(s.data, whole)
 	if s.loaded and s.data.seen > 0 then
@@ -589,6 +612,26 @@ local function join(player)
 	player:LoadCharacter()
 	sync(player)
 	player:SetAttribute("Ready", true)
+	-- what they bought arrives a moment later, so a slow answer never holds up joining
+	for pack, id in Config.Passes do
+		if id > 0 then
+			task.spawn(function()
+				for try = 1, 4 do
+					local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, id)
+					if sessions[player] ~= s then
+						return
+					elseif ok then
+						if owns and not s.packs[pack] then
+							s.packs[pack] = true
+							sync(player)
+						end
+						return
+					end
+					task.wait(3 * try)
+				end
+			end)
+		end
+	end
 	if wait > 0 then
 		PowerUsed:FireClient(player, nil, 0, wait)
 	end
@@ -613,6 +656,7 @@ Players.PlayerRemoving:Connect(function(player)
 		plot.live = nil
 	end
 	plot.sign.Text = "Empty plot"
+	plot.floor.Color, plot.floor.Material, plot.trim.Color = plot.floorColor, Enum.Material.Grass, plot.trimColor
 	plot.prompt.Enabled = false
 	sessions[player] = nil
 	for _, other in sessions do

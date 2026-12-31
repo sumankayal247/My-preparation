@@ -4,7 +4,8 @@ return {
 	PowerDuration = 10,
 	Cooldown = 40,
 	PassCooldown = 25,
-	CooldownPassId = 0, -- set after creating the game pass; 0 hides the offer
+	-- game pass numbers from the Creator Dashboard; 0 keeps that offer hidden
+	Passes = { Hats = 0, Trails = 0, Homes = 0, Quick = 0 },
 
 	WalkSpeed = 16,
 	CarrySpeed = 13,

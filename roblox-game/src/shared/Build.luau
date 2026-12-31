@@ -2,6 +2,7 @@
 -- tools/make_meshes.py sculpts; in game the sculpted meshes are used, and the parts
 -- remain as a fallback and as simple colliders.
 local Config = require("./Config")
+local Style = require("./Style")
 
 local Build = {}
 local rgb = Color3.fromRGB
@@ -126,6 +127,97 @@ function Build.critter(name, cf, scale, parent, form)
 		end
 	end
 	return m
+end
+
+-- the hat for a beast of this size, where its head is when it stands at the origin
+function Build.hat(id, name, scale)
+	local item, fit = Style.Items[id], Style.Fit[name]
+	if not item or item.kind ~= "hat" then
+		return nil
+	end
+	return Build.mesh(item.mesh, CFrame.new(0, fit[1] * scale, fit[2] * scale) * CFrame.Angles(fit[4], 0, 0), fit[3] * scale, nil, { Glow = item.glow })
+end
+
+local function colors(list)
+	local points = {}
+	for i, color in list do
+		table.insert(points, ColorSequenceKeypoint.new((i - 1) / (#list - 1), color))
+	end
+	return ColorSequence.new(points)
+end
+
+local function dust(parent, picture, color, size, fall, rate)
+	local p = Instance.new("ParticleEmitter")
+	p.Texture = Config.Textures[picture] or "rbxasset://textures/particles/sparkles_main.dds"
+	p.Color = color
+	p.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.4), NumberSequenceKeypoint.new(0.25, size), NumberSequenceKeypoint.new(1, size * 0.3) })
+	p.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.6, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	p.Acceleration = Vector3.new(0, fall, 0)
+	p.Rotation = NumberRange.new(0, 360)
+	p.RotSpeed = NumberRange.new(-90, 90)
+	p.Rate = rate
+	p.Parent = parent
+	return p
+end
+
+-- what a running beast leaves behind; returns the pieces to switch on and off
+function Build.trail(id, body, scale)
+	local item, made = Style.Items[id], {}
+	if not item or item.kind ~= "trail" then
+		return made
+	end
+	if item.ribbon then
+		local ends = {}
+		for i, y in { 0.45, -0.45 } do
+			ends[i] = Instance.new("Attachment")
+			ends[i].Position = Vector3.new(0, y * scale, 0)
+			ends[i].Parent = body
+		end
+		local band = Instance.new("Trail")
+		band.Attachment0, band.Attachment1 = ends[1], ends[2]
+		band.Color = colors(item.colors)
+		band.Transparency = NumberSequence.new(0.25, 1)
+		band.WidthScale = NumberSequence.new(1, 0.25)
+		band.Lifetime = 0.7
+		band.LightEmission = 0.6
+		band.FaceCamera = true
+		band.Parent = body
+		table.insert(made, band)
+	end
+	if item.dust then
+		local p = dust(body, item.dust, colors(item.colors), item.size * (0.5 + scale * 0.5), item.fall, item.rate)
+		p.Lifetime = NumberRange.new(0.7, 1.3)
+		p.Speed = NumberRange.new(0.5, 2)
+		p.SpreadAngle = Vector2.new(180, 180)
+		p.LightEmission = item.bright and 1 or 0
+		if item.soft then
+			p.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 1) })
+		end
+		table.insert(made, p)
+	end
+	return made
+end
+
+-- dresses a home: decorations on the lawn and something in the air; c is the middle of the plot
+function Build.home(id, c, parent)
+	local item = Style.Items[id]
+	for i, thing in item.decor do
+		local source = meshes and meshes:FindFirstChild(thing[1])
+		local tall = 0
+		for _, p in source and source:GetChildren() or {} do
+			tall = math.max(tall, p.Position.Y + p.Size.Y / 2)
+		end
+		if tall > 0 then
+			Build.mesh(thing[1], c * CFrame.new(thing[2], 0.45, thing[3]) * CFrame.Angles(0, i * 2.1, 0), thing[4] / tall, parent, { Glow = item.glow })
+		end
+	end
+	local sky = part(parent, Vector3.new(42, 1, 42), c * CFrame.new(0, item.air.fall < 0 and 15 or 1, 0), WHITE, { transparency = 1, solid = false, shadow = false, name = "Air" })
+	local p = dust(sky, item.air.picture, ColorSequence.new(item.air.color), item.air.size, item.air.fall * 0.2, 14)
+	p.Speed = NumberRange.new(math.abs(item.air.fall))
+	p.EmissionDirection = item.air.fall < 0 and Enum.NormalId.Bottom or Enum.NormalId.Top
+	p.SpreadAngle = Vector2.new(20, 20)
+	p.Lifetime = NumberRange.new(4, 6)
+	p.LightEmission = item.air.picture == "Spark" and 1 or 0.2
 end
 
 function Build.egg(kind, cf, scale, parent)

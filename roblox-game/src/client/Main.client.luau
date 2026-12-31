@@ -17,7 +17,7 @@ end
 local UsePower, Equip = remote("UsePower"), remote("Equip")
 local Train, Shop, Skill = remote("Train"), remote("Shop"), remote("Skill")
 
-local data, hasPass
+local data, packs
 local activeName
 local activeUntil, readyAt, coolTotal = 0, 0, Config.Cooldown
 
@@ -132,12 +132,12 @@ end
 
 function Hud.refresh()
 	if data then
-		Hud.update(data, hasPass)
+		Hud.update(data, packs)
 	end
 end
 
-remote("State").OnClientEvent:Connect(function(newData, pass)
-	data, hasPass = newData, pass
+remote("State").OnClientEvent:Connect(function(newData, bought)
+	data, packs = newData, bought or {}
 	Hud.refresh()
 	showGuide(data.step)
 end)

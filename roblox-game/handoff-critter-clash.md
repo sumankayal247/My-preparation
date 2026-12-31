@@ -84,9 +84,10 @@ Session rules:
 
 ## 8. Data & facts (exact)
 - Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
-- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 26, sent as Published (players still can't join: the game is private).
+- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 28, sent as Published (players still can't join: the game is private).
 - API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
 
+- Looks (version 28): `shared/Style.luau` lists 7 hats, 6 trails, 4 home themes; 6 are earned by playing, 11 come in 3 packs. Window: Beasts > Style, or Mira's shop (`client/Wardrobe.luau`). Packs and Quick Powers stay hidden until their pass numbers are set in `Config.Passes`; the API key can't create passes (403), so the user makes them (text, prices and images in `store/`) and sends the numbers. Real purchases are untested until then.
 - Beasts, tiers, egg odds, special forms: `Config.luau` is the truth (12 beasts; commons are small and cute, each tier up is fiercer; good ones are very rare on purpose). User rule: below Epic always smaller than the player; Epic and up may differ, never huge. Real heights 1.8 to 4.0 studs below Epic, 4.1 to 8.1 above; checked by `tests/cloud/models.luau`.
 - Endless journey (`Journey.luau`): 8 areas = 1 realm, one boss each; then the next realm, forever. Advised power: `Journey.advised`. Simulated non-stop pace (`tools/pace.luau`): realm 1 about 14 minutes, stage 100 about 4.5 to 5 hours. Being too strong helps at most ×2 (`MOST_EDGE`).
 - Combat (`Combat.luau` is the truth): 5 elements in a ring, 12 special moves, dodge, combos, boss guard breaks, talents (1 point a level), gear Fang/Shell/Charm in 8 tiers with a forge.
@@ -118,7 +119,7 @@ Session rules:
 | Equipped beast follows its player; auras from Rare up; darker air deeper in the wild | Done | `src/client/Effects.luau`, `Build.aura` | Never seen in the real game |
 | Sounds and music | Uploaded | IDs in `src/shared/Config.luau` | Checked by numbers, never listened to |
 | Zones, sky, weather, podium, live ranking, fights, bosses, quests, shop, daily gifts, events | Done | `src/` | Never seen in the real game |
-| Live tests | Pass on version 26 | `tests/cloud/` | Server 38, journey 52; client 0 errors; models placed correctly |
+| Live tests | Pass on version 28 | `tests/cloud/` | Server 38, journey 52; client 0 errors; models placed correctly |
 | Phone performance | Not measured | | |
 | Weapons | Gear tiers done (Fang, Shell, Charm) | `Combat.luau` | No weapons a player holds yet |
 | Painted textures, 12 special-move effects, battle sounds and music | Done | `tools/paint.py`, `src/client/Moves.luau`, `tools/make_battle_sounds.py` | Seen in offline previews only; sounds never listened to |

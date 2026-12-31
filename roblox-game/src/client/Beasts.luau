@@ -16,7 +16,8 @@ local moving, frames = {}, {} -- everything that moves this frame, sent to the e
 
 -- one jointed beast ------------------------------------------------------
 
-function Beasts.new(name, scale, parent, form)
+-- look = { hat = id, trail = id }, see shared/Style
+function Beasts.new(name, scale, parent, form, look)
 	local model = Build.critter(name, CFrame.new(), scale, nil, form)
 	local rig = { name = name, scale = scale, model = model, parts = {}, bones = {}, offsets = {}, seed = math.random() * 60, phase = math.random(), move = 0, run = 0, turn = 0 }
 	for _, p in model:GetChildren() do
@@ -24,6 +25,17 @@ function Beasts.new(name, scale, parent, form)
 		table.insert(rig.bones, (p.Name:gsub("_Glow$", "")))
 		table.insert(rig.offsets, p.CFrame)
 	end
+	local hat = look and look.hat and Build.hat(look.hat, name, scale)
+	if hat then -- it moves as part of the head
+		for _, p in hat:GetChildren() do
+			table.insert(rig.parts, p)
+			table.insert(rig.bones, "Head")
+			table.insert(rig.offsets, p.CFrame)
+			p.Name = "Hat"
+			p.Parent = model
+		end
+	end
+	rig.trail = look and look.trail and Build.trail(look.trail, model.PrimaryPart, scale) or {}
 	model.Parent = parent
 	return rig
 end
@@ -149,6 +161,13 @@ local function stepCompanion(other, pet, root, dt)
 	-- one stride per stride length, so feet grip the ground; very fast legs are capped
 	rig.phase += math.min(travelled.Magnitude / (rig.scale * Motion.stride(rig.name, rig.run)), 4.5 * dt)
 	Beasts.advance(rig, dt, aloft)
+	local running = pet.speed > 3
+	if running ~= pet.running then
+		pet.running = running
+		for _, item in rig.trail do
+			item.Enabled = running
+		end
+	end
 
 	-- face where it's going, the Guardian while fighting it, or where its player looks
 	local look = root.CFrame.LookVector
@@ -188,8 +207,8 @@ local function stepCompanions(dt, eye, guardian)
 		local name = other:GetAttribute("Beast")
 		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
 		local pet = companions[other]
-		local form = other:GetAttribute("Form")
-		if pet and (pet.rig.name ~= name or pet.form ~= form or not root) then
+		local form, hat, trail = other:GetAttribute("Form"), other:GetAttribute("Hat"), other:GetAttribute("Trail")
+		if pet and (pet.rig.name ~= name or pet.form ~= form or pet.hat ~= hat or pet.trail ~= trail or not root) then
 			dropCompanion(other)
 			pet = nil
 		end
@@ -197,7 +216,7 @@ local function stepCompanions(dt, eye, guardian)
 			continue
 		end
 		if not pet then
-			local rig = Beasts.new(name, Config.Creatures[name].scale, nil, form)
+			local rig = Beasts.new(name, Config.Creatures[name].scale, nil, form, { hat = hat, trail = trail })
 			Build.aura(rig.model, name)
 			if other ~= Players.LocalPlayer then -- others see what you have, in the color of its tier
 				local info = Config.Creatures[name]
@@ -205,7 +224,7 @@ local function stepCompanions(dt, eye, guardian)
 				rig.model.PrimaryPart.Label.Size = UDim2.new(5, 30, 0.9, 6)
 			end
 			local at = root.Position
-			pet = { rig = rig, form = form, at = Vector3.new(at.X, 0, at.Z), y = at.Y - 3, floor = at.Y - 3, yaw = 0, speed = 0, act = other:GetAttribute("Act") }
+			pet = { rig = rig, form = form, hat = hat, trail = trail, at = Vector3.new(at.X, 0, at.Z), y = at.Y - 3, floor = at.Y - 3, yaw = 0, speed = 0, act = other:GetAttribute("Act") }
 			companions[other] = pet
 		end
 		local visible = other:GetAttribute("Invisible") ~= true and (root.Position - eye).Magnitude < FAR * 1.2
@@ -259,7 +278,7 @@ local function stepSpots(dt, eye)
 			if distance < NEAR and not built then
 				built = true -- one a frame, so walking into town never stutters
 				local name = part:GetAttribute("Beast")
-				spot.rig = Beasts.new(name, Config.Creatures[name].scale * (part:GetAttribute("Grow") or 1), workspace, part:GetAttribute("Form"))
+				spot.rig = Beasts.new(name, Config.Creatures[name].scale * (part:GetAttribute("Grow") or 1), workspace, part:GetAttribute("Form"), { hat = part:GetAttribute("Hat") })
 				Build.aura(spot.rig.model, name)
 				Beasts.place(spot.rig, part.CFrame)
 			end

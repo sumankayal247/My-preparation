@@ -278,12 +278,17 @@ end
 local book = round(make("Frame", gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.86, 0.8), BackgroundColor3 = PAPER, Visible = false, Active = true }), UDim.new(0, 18))
 make("UISizeConstraint", book, { MaxSize = Vector2.new(640, 420) })
 outline(book, INK, 4)
-local bookTitle = text(book, { Position = UDim2.new(0, 18, 0, 8), Size = UDim2.new(0.55, 0, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, Text = "Your beasts" })
+local bookTitle = text(book, { Position = UDim2.new(0, 18, 0, 8), Size = UDim2.new(0.4, 0, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, Text = "Your beasts" })
 local close = round(make("TextButton", book, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(40, 34), BackgroundColor3 = rgb(255, 110, 100), Font = Enum.Font.FredokaOne, TextSize = 20, TextColor3 = PAPER, Text = "X" }))
-local offer = round(make("TextButton", book, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -56, 0, 6), Size = UDim2.fromOffset(170, 34), BackgroundColor3 = GREEN, Font = Enum.Font.FredokaOne, TextSize = 17, TextColor3 = PAPER, Text = `Cooldown {Config.PassCooldown}s`, Visible = false }))
+local offer = round(make("TextButton", book, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -164, 0, 6), Size = UDim2.fromOffset(140, 34), BackgroundColor3 = GREEN, Font = Enum.Font.FredokaOne, TextSize = 17, TextColor3 = PAPER, Text = `Cooldown {Config.PassCooldown}s`, Visible = false }))
 offer.Activated:Connect(function()
-	MarketplaceService:PromptGamePassPurchase(player, Config.CooldownPassId)
+	MarketplaceService:PromptGamePassPurchase(player, Config.Passes.Quick)
 end)
+local styleButton = round(make("TextButton", book, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -56, 0, 6), Size = UDim2.fromOffset(100, 34), BackgroundColor3 = rgb(225, 170, 255), Font = Enum.Font.FredokaOne, TextSize = 18, TextColor3 = INK, Text = "👑 Style" }))
+local Wardrobe = require(script.Parent.Wardrobe)(gui, { make = make, round = round, outline = outline, text = text, pop = pop }, function(id)
+	Hud.onSkill("wear", id)
+end)
+Hud.style = Wardrobe
 local grid = make("ScrollingFrame", book, { Position = UDim2.new(0, 12, 0, 46), Size = UDim2.new(1, -24, 1, -56), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y })
 make("UIGridLayout", grid, { CellSize = UDim2.new(1 / 3, -10, 0, 108), CellPadding = UDim2.fromOffset(9, 9), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
 make("UIPadding", grid, { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) })
@@ -308,7 +313,8 @@ local function buildCards()
 	end
 end
 
-function Hud.update(data, hasPass)
+function Hud.update(data, packs)
+	Wardrobe.update(data, packs)
 	for name, card in cards do
 		local info = Config.Creatures[name]
 		local level = data.creatures[name]
@@ -336,7 +342,7 @@ function Hud.update(data, hasPass)
 	end
 	bookTitle.Text = `Your beasts  {found}/{total}`
 	Hud.showJourney(data)
-	offer.Visible = Config.CooldownPassId > 0 and not hasPass
+	offer.Visible = Config.Passes.Quick > 0 and not (packs and packs.Quick)
 end
 
 local function toggleBook(open)
@@ -346,6 +352,7 @@ local function toggleBook(open)
 	end
 	book.Visible = open
 	if open then
+		Wardrobe.open(false)
 		pop(book)
 	end
 end
@@ -356,6 +363,12 @@ bookButton.Activated:Connect(function()
 end)
 close.Activated:Connect(function()
 	toggleBook(false)
+end)
+styleButton.Activated:Connect(function()
+	play("swap")
+	Hud.open(nil)
+	toggleBook(false)
+	Wardrobe.open(true)
 end)
 
 -- hatching reveal
@@ -610,6 +623,11 @@ local PANELS = {
 	end,
 	shop = function(data)
 		panelTitle.Text = "Mira, the Trader"
+		row("👑 Hats, trails and home themes", "Dress up your beast and your home", nil, "Try on", rgb(244, 226, 255), function()
+			play("swap")
+			Hud.open(nil)
+			Wardrobe.open(true)
+		end)
 		local base = Rules.base(data, Config)
 		local eggs = {}
 		for _, item in Journey.Shop do
@@ -683,6 +701,7 @@ function Hud.open(name)
 	panel.Visible = name ~= nil
 	if name then
 		toggleBook(false)
+		Wardrobe.open(false)
 		fill()
 		list.CanvasPosition = Vector2.zero
 		pop(panel)
@@ -701,7 +720,7 @@ goal.Activated:Connect(function()
 end)
 
 function Hud.isOpen()
-	return shown ~= nil or book.Visible or reveal ~= nil and reveal.Parent ~= nil
+	return shown ~= nil or book.Visible or Wardrobe.isOpen() or reveal ~= nil and reveal.Parent ~= nil
 end
 
 function Hud.dailyReady()

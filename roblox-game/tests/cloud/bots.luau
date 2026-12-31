@@ -34,6 +34,12 @@ end
 server.Data.Source = swap(server.Data.Source, "CritterClash_v1", "Test_" .. game:GetService("HttpService"):GenerateGUID(false):sub(1, 8))
 local source = server.Main.Source
 source = swap(source, 'game:GetService("Players")', "shared.Mock.Players")
+local shop = { PromptGamePassPurchaseFinished = signal(), owned = {} }
+function shop.UserOwnsGamePassAsync(_, user, id)
+	return shop.owned[`{user} {id}`] == true
+end
+shared.Mock.shop = shop
+source = swap(source, 'game:GetService("MarketplaceService")', "shared.Mock.shop")
 source = swap(source, "local function remote(name)", "local remote = shared.Mock.remote\nlocal function unused(name)")
 source = source:gsub("prompt%.Triggered:Connect%(", "shared.Mock.hook(prompt, ")
 server.Wild.Source = server.Wild.Source:gsub("prompt%.Triggered:Connect%(", "shared.Mock.hook(prompt, ")

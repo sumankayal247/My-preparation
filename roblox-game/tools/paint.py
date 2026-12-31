@@ -74,9 +74,10 @@ def kinds(model, c):
         out[~wood] = 3
     if model in ("RockA", "RockB", "Ruin", "Spire", "LavaRock", "Cave", "CaveFrost", "CaveCanyon", "Podium", "MountainA", "MountainB"):
         out[:] = 2
-    if model == "Mushroom":
+    if model == "Mushroom" or model.startswith("Hat"):
         out[:] = 0
-    out[(low > 0.84)] = 6
+    if not model.startswith("Hat"):
+        out[low > 0.84] = 6
     return out
 
 def layout(pieces):

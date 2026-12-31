@@ -88,7 +88,7 @@ for i, spot in { { 0, 6 }, { 10.4, 4 }, { -10.4, 2.8 } } do
 end
 
 local function showPlace(place, i, entry)
-	local key = entry and `{entry.player.UserId} {entry.beast} {entry.form}`
+	local key = entry and `{entry.player.UserId} {entry.beast} {entry.form} {entry.hat}`
 	if place.key ~= key then
 		place.key = key
 		if place.marker then
@@ -101,6 +101,7 @@ local function showPlace(place, i, entry)
 			marker:SetAttribute("Beast", entry.beast)
 			marker:SetAttribute("Grow", 1)
 			marker:SetAttribute("Form", entry.form)
+			marker:SetAttribute("Hat", entry.hat)
 			place.label = Build.label(marker, "", 4 + 5.2 * info.scale ^ 2, MEDALS[i])
 			place.label.Parent.Size = UDim2.new(11, 40, 2.4, 10)
 			place.label.Parent.MaxDistance = 170
@@ -118,7 +119,7 @@ local function update()
 	for _, player in Players:GetPlayers() do
 		local beast = player:GetAttribute("Best")
 		if beast then
-			table.insert(list, { player = player, beast = beast, level = player:GetAttribute("BestLevel") or 1, score = player:GetAttribute("Score") or 0, stage = player:GetAttribute("Stage") or 1, form = player:GetAttribute("BestForm") or 1, order = player:GetAttribute("Order") or 0 })
+			table.insert(list, { player = player, beast = beast, level = player:GetAttribute("BestLevel") or 1, score = player:GetAttribute("Score") or 0, stage = player:GetAttribute("Stage") or 1, form = player:GetAttribute("BestForm") or 1, hat = player:GetAttribute("Hat"), order = player:GetAttribute("Order") or 0 })
 		end
 	end
 	list = Rules.ranking(list)

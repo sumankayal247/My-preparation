@@ -1,6 +1,7 @@
 -- Game rules with no Roblox services, so they can be tested on their own.
 local Combat = require("./Combat")
 local Journey = require("./Journey")
+local Style = require("./Style")
 
 local Rules = {}
 
@@ -36,7 +37,7 @@ function Rules.newData(config)
 	return {
 		coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0,
 		level = 1, xp = 0, train = 0, stage = 1, hunts = 0, dry = 0, forms = {}, quests = {},
-		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false,
+		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {},
 	}
 end
 
@@ -154,6 +155,7 @@ function Rules.sanitize(saved, config)
 	end
 	data.visits = whole(saved.visits, 0, 1e6, 0)
 	data.comeback = saved.comeback == true
+	data.style = Style.clean(saved.style)
 	data.seen = whole(saved.seen, 0, 1e11, 0)
 	data.dailyDay = whole(saved.dailyDay, 0, 1e6, 0)
 	data.gifts = whole(saved.gifts, 0, 1e6, 0)

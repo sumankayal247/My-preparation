@@ -109,6 +109,43 @@ old.HumanoidRootPart.Anchored = false
 old.Humanoid.Health = 0
 task.wait(6)
 check("respawns at home after dying", a.Character.Humanoid.Health > 0 and not sa.carrying)
+-- looks
+do
+	local passes = require(game.ReplicatedStorage.Shared.Config).Passes
+	passes.Hats, passes.Homes = 701, 702
+	local function skill(...) task.wait(0.15) remotes.Skill.OnServerEvent:Fire(...) end
+	local plot = game_.plots[sa.plot]
+	local grass = plot.floor.Color
+	sa.data.level = 1
+	skill(a, "wear", "Flower") skill(a, "wear", "Crown") skill(a, "wear", "Frost") skill(a, "wear", { "Crown" })
+	check("looks not owned are refused", next(sa.data.style) == nil)
+	sa.data.level = 6
+	skill(a, "wear", "Flower")
+	check("an earned hat is worn", a:GetAttribute("Hat") == "Flower" and said("Notice", "Flower Crown"))
+	shop.PromptGamePassPurchaseFinished:Fire(a, 701, false)
+	skill(a, "wear", "Crown")
+	check("a cancelled purchase gives nothing", a:GetAttribute("Hat") == "Flower")
+	shop.PromptGamePassPurchaseFinished:Fire(a, 701, true)
+	skill(a, "wear", "Crown")
+	check("a bought hat is worn", a:GetAttribute("Hat") == "Crown" and not sb.packs.Hats)
+	shop.PromptGamePassPurchaseFinished:Fire(a, 702, true)
+	skill(a, "wear", "Frost")
+	check("a home theme redraws the home", plot.floor.Material == Enum.Material.Snow and plot.live:FindFirstChild("SnowPine") ~= nil and plot.live:FindFirstChild("Air") ~= nil)
+	local solid = 0
+	for _, p in plot.live:GetChildren() do
+		if p.Name == "SnowPine" or p.Name == "IceShard" then
+			for _, q in p:GetChildren() do solid += q.CanCollide and 1 or 0 end
+		end
+	end
+	check("decorations never block the way", solid == 0)
+	leave(a)
+	check("the plot goes back to grass", plot.floor.Color == grass and plot.floor.Material == Enum.Material.Grass)
+	shop.owned["1 701"] = true
+	join(a)
+	task.wait(0.5)
+	sa = game_.sessions[a]
+	check("looks come back only while owned", a:GetAttribute("Hat") == "Crown" and game_.plots[sa.plot].floor.Material == Enum.Material.Grass and sa.data.style.home == "Frost")
+end
 for i = 3, 13 do
 	task.spawn(join, bot(i, "Bot" .. i))
 end

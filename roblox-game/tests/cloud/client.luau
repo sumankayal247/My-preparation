@@ -137,6 +137,42 @@ for _, name in { "quests", "hero", "shop", "train", "daily", "thanks" } do
 	print("PANEL", name, "\n   " .. table.concat(lines, "\n   "))
 	if #lines < 2 then errors += 1 end
 end
+-- the wardrobe: every look on every beast, owned or not
+do
+	local Style = require(rs.Shared.Style)
+	for pack in Config.Passes do Config.Passes[pack] = 1 end
+	data.house = 4
+	for name in Config.Creatures do data.creatures[name] = 1 data.equipped = name
+		events.State:Fire(data, {}) Hud.style.open(true, "hat") frames(3)
+	end
+	local shown_ = 0
+	for _, kind in Style.Kinds do
+		Hud.style.open(true, kind) frames(6)
+		for _, d in guiHolder:GetDescendants() do if d:IsA("TextButton") and d.Visible and d:FindFirstChildOfClass("UIStroke") and d.Parent:IsA("ScrollingFrame") then shown_ += 1 end end
+	end
+	print("looks offered", shown_ >= 17, shown_)
+	if shown_ < 17 or not Hud.isOpen() then errors += 1 end
+	events.State:Fire(data, { Hats = true, Trails = true, Homes = true }) frames(3)
+	Hud.style.open(false) frames(3)
+	local back = root.CFrame
+	root.CFrame = CFrame.new(-60, 3, 150) workspace.CurrentCamera.CFrame = CFrame.new(-60, 8, 164) frames(20) -- away from the fight
+	for id, item in Style.Items do
+		if item.kind == "hat" then
+			for name in Config.Creatures do me:SetAttribute("Beast", name) me:SetAttribute("Hat", id) frames(1)
+				local hats = 0
+				for _, m in workspace:GetChildren() do if m.Name == name and m:FindFirstChild("Hat") then hats += 1 end end
+				if hats == 0 then errors += 1 print("no hat", id, name) end
+			end
+		elseif item.kind == "trail" then
+			me:SetAttribute("Trail", id)
+			for i = 1, 8 do root.CFrame *= CFrame.new(0, 0, -1.5) frames(1) end
+			local on = 0
+			for _, d in workspace:GetDescendants() do if d.Parent:IsA("BasePart") and (d:IsA("Trail") or d:IsA("ParticleEmitter") and d.Rate == item.rate) and d.Enabled then on += 1 end end
+			if on == 0 then errors += 1 print("no trail", id) end
+		end
+	end
+	root.CFrame = back workspace.CurrentCamera.CFrame = CFrame.new(20, 8, 84)
+end
 Hud.open(nil) Hud.onGuide() frames(30)
 local drawn = 0
 for _, m in workspace:GetChildren() do if m:IsA("Model") and m.PrimaryPart and m.PrimaryPart:FindFirstChildOfClass("BillboardGui") then drawn += 1 end end

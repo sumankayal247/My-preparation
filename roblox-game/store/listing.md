@@ -15,3 +15,11 @@ Playing with friends is more fun: up to 12 players in each server.
 
 Max players: 12
 Genre: RPG
+
+Passes (Creator Dashboard > game > Monetization > Passes), images in store/passes/:
+| Name | Price | Image | Description |
+|---|---|---|---|
+| Hat Pack | 129 | hat_pack.png | Royal Crown, Wizard Hat, Pirate Hat and Halo for your beast. Looks only. |
+| Trail Pack | 99 | trail_pack.png | Flames, Stardust, Rainbow and Blossom Petals behind your beast. Looks only. |
+| Home Pack | 149 | home_pack.png | Frostland, Volcano and Moonlight Garden for your home. Looks only. |
+| Quick Powers | 149 | quick_powers.png | Your beast's power is ready again after 25 seconds instead of 40. |

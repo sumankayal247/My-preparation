@@ -468,7 +468,192 @@ def thorn():
         cone(s, a, b, r1, r2, (1, 1, 1), 7)
     return {"Trim": s}
 
+# hats for beasts: the head's top is at 0, the opening is about 1 wide, the front is -Z ----
+
+def tube(s, pts, radii, rgb, sides=7, shade=None):
+    pts = [Vector(p) for p in pts]
+    for a, b, r1, r2 in zip(pts, pts[1:], radii, radii[1:]):
+        cone(s, a, b, r1, r2, rgb, sides, shade)
+
+def hoop(s, radius, y, thick, rgb, sides=24, tilt=0.0, shade=None, wide=1.0):
+    pts = [(math.cos(k / sides * math.tau) * radius, y + math.cos(k / sides * math.tau) * tilt, math.sin(k / sides * math.tau) * radius * wide) for k in range(sides + 1)]
+    tube(s, pts, [thick] * (sides + 1), rgb, 6, shade)
+
+def lathe(s, profile, rgb, sides=20, shade=None):
+    """profile: (radius, y) from bottom to top, turned around the middle"""
+    bm = bmesh.new()
+    rings = [[bm.verts.new((math.cos(k / sides * math.tau) * r, y, math.sin(k / sides * math.tau) * r)) for k in range(sides)] for r, y in profile]
+    for a, b in zip(rings, rings[1:]):
+        for k in range(sides):
+            bm.faces.new((a[k], b[k], b[(k + 1) % sides], a[(k + 1) % sides]))
+    bm.faces.new(rings[0]); bm.faces.new(rings[-1][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    s.add(bm, rgb, True, shade)
+
+def party_hat():
+    s = Sculpt()
+    reds = ((0.95, 0.3, 0.42), (1, 0.85, 0.3), (0.3, 0.7, 0.95), (0.98, 0.96, 0.92))
+    turn = lambda c: reds[int(((math.atan2(c.z, c.x) / math.tau) + c.y * 0.55) * 8) % 4]
+    lathe(s, [(0.5 * (1 - t) + 0.02, 1.25 * t) for t in [i / 14 for i in range(15)]], reds[0], 32, lambda c, n: turn(c))
+    for k in range(16):
+        a = k / 16 * math.tau
+        s.add(lump((math.cos(a) * 0.5, 0.02, math.sin(a) * 0.5), (0.2, 0.15, 0.2), 2, 0.3, k), reds[3], True)
+    for k in range(18):
+        v = Vector((math.sin(k * 2.4) * math.cos(k), math.cos(k * 2.4) * 0.8, math.sin(k * 2.4) * math.sin(k))) * 0.15
+        cone(s, (0, 1.28, 0), Vector((0, 1.28, 0)) + v * 1.5, 0.07, 0.015, reds[1], 5)
+    return {"Main": s}
+
+def flower_crown():
+    s = Sculpt()
+    green, petals = (0.3, 0.58, 0.26), ((1, 0.55, 0.68), (1, 0.93, 0.6), (0.75, 0.6, 1), (1, 0.8, 0.86))
+    for j in range(3):
+        pts = [(math.cos(k / 24 * math.tau) * (0.52 + 0.03 * math.sin(k * 1.5 + j * 2.1)), 0.06 + 0.05 * math.cos(k * 1.5 + j * 2.1), math.sin(k / 24 * math.tau) * (0.52 + 0.03 * math.sin(k * 1.5 + j * 2.1))) for k in range(25)]
+        tube(s, pts, [0.035] * 25, mixc(green, (0.4, 0.26, 0.16), 0.3 * j), 5)
+    for k in range(22):
+        a = k * 2.4
+        o = Vector((math.cos(a), 0, math.sin(a)))
+        cone(s, o * 0.52 + Vector((0, 0.08, 0)), o * 0.72 + Vector((o.z * 0.12, 0.1 + 0.12 * (k % 3), -o.x * 0.12)), 0.07, 0.01, mixc(green, (0.75, 0.85, 0.35), 0.2 * (k % 3)), 4)
+    for k in range(9):
+        a = k / 9 * math.tau - math.pi / 2
+        o, big = Vector((math.cos(a), 0, math.sin(a))), 1.35 if k == 0 else 0.85 + 0.15 * (k % 2)
+        c, up = o * 0.56 + Vector((0, 0.12, 0)), (o * 0.75 + Vector((0, 0.66, 0))).normalized()
+        across = up.cross(Vector((0, 1, 0.01))).normalized()
+        other = up.cross(across)
+        rgb = petals[k % 4]
+        for j in range(6):
+            w = across * math.cos(j / 6 * math.tau) + other * math.sin(j / 6 * math.tau)
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.5)
+            m = Matrix((w, up, w.cross(up))).transposed().to_4x4()
+            bm.transform(Matrix.Translation(c + w * 0.09 * big + up * 0.03) @ m @ Matrix.Diagonal((0.16 * big, 0.05, 0.12 * big, 1)))
+            s.add(bm, rgb, True, lambda q, n, c=c, rgb=rgb: mixc((1, 1, 0.92), rgb, min(1, round((q - c).length / (0.13 * big) * 4) / 4)))
+        s.add(lump(c + up * 0.055, (0.1 * big, 0.1 * big, 0.1 * big), 2, 0.1, k), (1, 0.78, 0.25), True)
+    return {"Main": s}
+
+def horn_helm():
+    s = Sculpt()
+    iron, brass, bone = (0.42, 0.44, 0.52), (0.92, 0.68, 0.3), (0.9, 0.84, 0.7)
+    lathe(s, [(0.56 * math.cos(t), 0.6 * math.sin(t) - 0.02) for t in [i / 9 * 1.5 for i in range(10)]], iron, 24)
+    hoop(s, 0.56, 0.02, 0.06, brass)
+    for turn in (0, math.pi / 2):
+        pts = [Vector((0.585 * math.cos(t), 0.62 * math.sin(t), 0)) for t in [i / 12 * math.pi for i in range(13)]]
+        tube(s, [(p.x * math.cos(turn), p.y, p.x * math.sin(turn)) for p in pts], [0.045] * 13, brass, 6)
+    for k in range(12):
+        a = (k + 0.5) / 12 * math.tau
+        s.add(lump((math.cos(a) * 0.61, 0.02, math.sin(a) * 0.61), (0.08, 0.08, 0.08), 1, 0, 0), mixc(brass, (1, 1, 1), 0.35), True)
+    cone(s, (0, 0.05, -0.6), (0, -0.28, -0.64), 0.09, 0.05, brass, 5)
+    for side in (-1, 1):
+        cone(s, (side * 0.44, 0.2, 0), (side * 0.66, 0.28, 0), 0.2, 0.17, brass, 10)
+        t = [i / 7 for i in range(8)]
+        pts = [(side * (0.6 + 0.62 * math.sin(k * 1.75)), 0.26 + 0.95 * k ** 1.7, -0.22 * k * k) for k in t]
+        tube(s, pts, [0.16 * (1 - k) ** 0.8 + 0.008 for k in t], bone, 9, lambda c, n: mixc(bone, (0.35, 0.26, 0.24), max(0, min(1, round((c.y - 0.55) * 5) / 5)) if c.y > 0.55 else 0))
+    return {"Main": s}
+
+def crown():
+    s, g = Sculpt(), Sculpt()
+    gold, deep, red = (1, 0.77, 0.24), (0.85, 0.52, 0.14), (0.62, 0.1, 0.2)
+    lathe(s, [(0.5, 0), (0.52, 0.02), (0.55, 0.3), (0.5, 0.31), (0.47, 0.05)], gold, 28)
+    hoop(s, 0.53, 0.03, 0.05, deep, 28); hoop(s, 0.555, 0.28, 0.035, deep, 28)
+    s.add(lump((0, 0.24, 0), (0.92, 0.52, 0.92), 3, 0.06, 2), red, True)
+    for k in range(8):
+        a = k / 8 * math.tau - math.pi / 2
+        o, tall = Vector((math.cos(a), 0, math.sin(a))), 0.5 if k % 2 == 0 else 0.3
+        side = Vector((-o.z, 0, o.x))
+        root = o * 0.54 + Vector((0, 0.28, 0))
+        for w in (-1, 1):
+            cone(s, root + side * w * 0.13, o * 0.62 + Vector((0, 0.28 + tall, 0)), 0.055, 0.04, gold, 6)
+        cone(s, root, o * 0.62 + Vector((0, 0.28 + tall * 0.95, 0)), 0.12, 0.03, gold, 4)
+        tip = o * 0.62 + Vector((0, 0.32 + tall, 0))
+        s.add(lump(tip, (0.13, 0.13, 0.13), 2, 0, 0), mixc(gold, (1, 1, 1), 0.3), True)
+        gem = o * 0.585 + Vector((0, 0.165, 0))
+        r = 0.085 if k % 2 == 0 else 0.055
+        cone(s, gem - o * 0.06, gem - o * 0.01, r * 1.35, r * 1.3, deep, 8)
+        cone(g, gem - o * 0.02, gem + o * 0.05, r, r * 0.5, (1, 1, 1), 6)
+    return {"Main": s, "Glow": g}
+
+def wizard_hat():
+    s, g = Sculpt(), Sculpt()
+    cloth, light, band = (0.3, 0.2, 0.62), (0.48, 0.34, 0.86), (0.96, 0.74, 0.3)
+    shade = lambda c, n: mixc(cloth, light, max(0, min(1, round((0.45 + 0.4 * n.y + 0.3 * noise.noise(c * 3)) * 6) / 6)))
+    bm = bmesh.new(); sides, rings = 28, []
+    for r, y in ((0.4, 0.05), (0.7, 0.0), (0.98, -0.05), (1.0, -0.01), (0.7, 0.07), (0.5, 0.12)):
+        rings.append([bm.verts.new((math.cos(k / sides * math.tau) * r, y + (0.09 * math.sin(k / sides * math.tau * 2 + 0.6) * max(0, r - 0.5) * 2), math.sin(k / sides * math.tau) * r)) for k in range(sides)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(sides):
+            bm.faces.new((a[k], b[k], b[(k + 1) % sides], a[(k + 1) % sides]))
+    bm.faces.new(rings[0])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    s.add(bm, cloth, True, shade)
+    t = [i / 9 for i in range(10)]
+    pts = [Vector((0.28 * k ** 3, 0.08 + 1.35 * k - 0.22 * k ** 4, 0.42 * k ** 2.6)) for k in t]
+    radii = [0.5 * (1 - k) ** 0.9 * (1 + 0.07 * math.sin(i * 2.2)) + 0.02 for i, k in enumerate(t)]
+    tube(s, pts, radii, cloth, 16, shade)
+    lathe(s, [(0.52, 0.08), (0.53, 0.1), (0.5, 0.24), (0.47, 0.25)], band, 24)
+    box(s, (0, 0.17, -0.53), (0.22, 0.2, 0.07), mixc(band, (1, 1, 1), 0.4), 0, 0.02)
+    for k in range(7):
+        a, h = k * 2.4 + 0.9, 0.36 + (k % 4) * 0.17
+        r = 0.5 * (1 - (h - 0.08) / 1.35) ** 0.9 + 0.02
+        o = Vector((math.cos(a), 0.3, math.sin(a))).normalized()
+        c = Vector((math.cos(a) * r, h, math.sin(a) * r + 0.42 * ((h - 0.08) / 1.35) ** 2.6))
+        side = o.cross(Vector((0, 1, 0))).normalized(); up = side.cross(o)
+        for j in range(5):
+            b = j / 5 * math.tau
+            cone(g, c, c + (side * math.sin(b) + up * math.cos(b)) * 0.085 + o * 0.015, 0.035, 0.004, (1, 1, 1), 4)
+    g.add(lump(pts[-1], (0.13, 0.13, 0.13), 2, 0, 0), (1, 1, 1), True)
+    return {"Main": s, "Glow": g}
+
+def pirate_hat():
+    s = Sculpt()
+    felt, trim, bone = (0.17, 0.15, 0.21), (0.95, 0.72, 0.28), (0.95, 0.93, 0.86)
+    lathe(s, [(0.52, 0), (0.53, 0.2), (0.44, 0.42), (0.2, 0.5), (0.02, 0.5)], felt, 24)
+    bm, n = bmesh.new(), 40
+    low, high = [], []
+    for k in range(n):
+        a = k / n * math.tau
+        x, z = math.cos(a), math.sin(a)
+        lift = 0.26 + 0.44 * max(0, -z) ** 1.5 + 0.26 * max(0, z) ** 2 - 0.12 * abs(x) ** 8
+        low.append(((x * 0.55, -0.03, z * 0.52), (x * 0.5, 0.0, z * 0.48)))
+        high.append(((x * (0.66 + 0.4 * abs(x) ** 5), lift, z * 0.68), (x * (0.6 + 0.4 * abs(x) ** 5), lift, z * 0.62)))
+    outer = [[bm.verts.new(q[i]) for q in low] for i in (0, 1)] + [[bm.verts.new(q[i]) for q in high] for i in (0, 1)]
+    lo, li, ho, hi = outer
+    for k in range(n):
+        j = (k + 1) % n
+        for a, b in ((lo, ho), (hi, li), (ho, hi), (li, lo)):
+            bm.faces.new((a[k], b[k], b[j], a[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    s.add(bm, felt, True)
+    rim = [Vector(q[0]) for q in high]
+    tube(s, rim + rim[:1], [0.032] * (n + 1), trim, 5)
+    s.add(lump((0, 0.4, -0.67), (0.3, 0.28, 0.12), 2, 0, 0), bone, True)
+    box(s, (0, 0.27, -0.665), (0.17, 0.1, 0.09), bone, 0, 0.02)
+    for side in (-1, 1):
+        s.add(lump((side * 0.065, 0.4, -0.725), (0.085, 0.09, 0.05), 1, 0, 0), (0.08, 0.06, 0.1), True)
+        cone(s, (side * -0.23, 0.17, -0.62), (side * 0.23, 0.31, -0.63), 0.03, 0.03, bone, 6)
+        for d in (-0.025, 0.025):
+            s.add(lump((side * 0.24, 0.31 + d, -0.63), (0.07, 0.07, 0.07), 1, 0, 0), bone, True)
+    for k in range(9):  # a feather
+        t = k / 8
+        c = Vector((0.5 + 0.38 * t, 0.42 + 0.62 * t - 0.2 * t * t, 0.12 + 0.34 * t))
+        for side in (-1, 1):
+            cone(s, c, c + Vector((0.12 * side * (1.2 - t), 0.13, 0.1 * side)), 0.05, 0.01, mixc((0.9, 0.22, 0.25), (1, 0.6, 0.4), t), 4)
+    return {"Main": s}
+
+def halo():
+    s, g = Sculpt(), Sculpt()
+    hoop(g, 0.62, 0.62, 0.065, (1, 1, 1), 32)
+    hoop(s, 0.74, 0.62, 0.028, (1, 0.8, 0.3), 32)
+    for k in range(8):
+        a = k / 8 * math.tau - math.pi / 2
+        o = Vector((math.cos(a), 0, math.sin(a)))
+        c = o * 0.74 + Vector((0, 0.62, 0))
+        cone(s, c, c + o * (0.24 if k % 2 == 0 else 0.14), 0.05, 0.004, (1, 0.84, 0.36), 5)
+        cone(s, c, o * 0.66 + Vector((0, 0.62, 0)), 0.03, 0.03, (1, 0.8, 0.3), 5)
+    return {"Main": s, "Glow": g}
+
+HATS = {"HatParty": party_hat, "HatFlower": flower_crown, "HatHorns": horn_helm, "HatCrown": crown, "HatWizard": wizard_hat, "HatPirate": pirate_hat, "HatHalo": halo}
+
 NATURE = {
+    **HATS,
     "Thorn": thorn,
     "SnowPine": snowpine, "Willow": willow, "Mushroom": mushroom, "Reeds": reeds, "Lily": lily, "Ruin": ruin, "Log": log,
     "IceShard": lambda: shards((0.5, 0.7, 0.9), (0.92, 0.98, 1), False),
