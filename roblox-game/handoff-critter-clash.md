@@ -84,7 +84,7 @@ Session rules:
 
 ## 8. Data & facts (exact)
 - Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
-- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 24, sent as Published (players still can't join: the game is private).
+- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 26, sent as Published (players still can't join: the game is private).
 - API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
 
 - Beasts, tiers, egg odds, special forms: `Config.luau` is the truth (12 beasts; commons are small and cute, each tier up is fiercer; good ones are very rare on purpose). User rule: below Epic always smaller than the player; Epic and up may differ, never huge. Real heights 1.8 to 4.0 studs below Epic, 4.1 to 8.1 above; checked by `tests/cloud/models.luau`.
@@ -118,7 +118,7 @@ Session rules:
 | Equipped beast follows its player; auras from Rare up; darker air deeper in the wild | Done | `src/client/Effects.luau`, `Build.aura` | Never seen in the real game |
 | Sounds and music | Uploaded | IDs in `src/shared/Config.luau` | Checked by numbers, never listened to |
 | Zones, sky, weather, podium, live ranking, fights, bosses, quests, shop, daily gifts, events | Done | `src/` | Never seen in the real game |
-| Live tests | Pass on version 24 | `tests/cloud/` | Server 38, journey 52; client 0 errors; models placed correctly |
+| Live tests | Pass on version 26 | `tests/cloud/` | Server 38, journey 52; client 0 errors; models placed correctly |
 | Phone performance | Not measured | | |
 | Weapons | Gear tiers done (Fang, Shell, Charm) | `Combat.luau` | No weapons a player holds yet |
 | Painted textures, 12 special-move effects, battle sounds and music | Done | `tools/paint.py`, `src/client/Moves.luau`, `tools/make_battle_sounds.py` | Seen in offline previews only; sounds never listened to |
@@ -137,7 +137,7 @@ How to work:
 2. Build the cosmetic shop (save field, pass checks on join, live prices). Then: friend duels, build choices at levels 10 and 20, carrying boss eggs home.
 3. Cooldown pass: user creates it on Roblox, then set `CooldownPassId`.
 4. Shop with avatar items.
-5. Before opening to players: user sets max players to 12, renames the game, and completes the content questionnaire and audience settings.
+5. Before opening to players: the user sets the name, description, icon, thumbnail (all in `store/`) and max players 12 in the Creator Dashboard, and answers the content questions. The API key may not change these ("Scope not authorized").
 
 ## 12. Open questions ⚠️
 - Weapons: what should they do? Candidates: knock the egg out of a thief's hands, stun the Guardian, or fight other players.

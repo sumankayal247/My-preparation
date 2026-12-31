@@ -60,6 +60,20 @@ Zones.sculpt(workspace.Terrain)
 print("terrain seconds", os.clock() - t2)
 print("map seconds", os.clock() - t, "objects", #workspace.Island:GetDescendants())
 task.wait(1)
+-- no grass may grow through the paths
+local grassy, seen = 0, 0
+for _, p in workspace.Island:GetDescendants() do
+	if p:IsA("BasePart") and (p.Material == Enum.Material.Sand or p.Material == Enum.Material.Cobblestone) and p.Size.Y < 0.7 and p.Position.Y < 1 then
+		for u = -0.5, 0.5, 0.1 do for w = -0.5, 0.5, 0.02 do
+			local at_ = p.CFrame * Vector3.new(u * p.Size.X, 0, w * p.Size.Z)
+			local cell = workspace.Terrain:ReadVoxels(Region3.new(Vector3.new(at_.X // 4 * 4, -4, at_.Z // 4 * 4), Vector3.new(at_.X // 4 * 4 + 4, 4, at_.Z // 4 * 4 + 4)), 4)
+			seen += 1
+			if cell[1][1][1] == Enum.Material.Grass or cell[1][2][1] == Enum.Material.Grass then grassy += 1 end
+		end end
+	end
+end
+print("path spots", seen, "with grass", grassy)
+if grassy > 0 or seen < 500 then bad += 1 end
 -- the ground must be where the numbers say, so props and beasts neither float nor sink
 local worst, where = 0, nil
 local only = RaycastParams.new() only.FilterType = Enum.RaycastFilterType.Include only.FilterDescendantsInstances = { workspace.Terrain } only.IgnoreWater = true

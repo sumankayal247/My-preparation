@@ -122,7 +122,28 @@ Zones.Colors = {
 	Limestone = rgb(158, 106, 138), Basalt = rgb(50, 43, 48), CrackedLava = rgb(255, 110, 40), Slate = rgb(82, 68, 108),
 }
 
--- fills in the ground; the server does this once
+-- is anything laid on the ground here or a step away? Grass would grow straight through it
+local NEAR = { { 0, 0 }, { 3.2, 0 }, { -3.2, 0 }, { 0, 3.2 }, { 0, -3.2 }, { 2.6, 2.6 }, { -2.6, 2.6 }, { 2.6, -2.6 }, { -2.6, -2.6 } }
+local bare = {} -- { x, z, radius } where no grass grows: the egg nests; filled in by World
+function Zones.keepBare(x, z, radius)
+	table.insert(bare, { x, z, radius })
+end
+local function covered(x, z)
+	for _, b in bare do
+		if (x - b[1]) ^ 2 + (z - b[2]) ^ 2 < b[3] ^ 2 then
+			return true
+		end
+	end
+	for _, step in NEAR do
+		local px, pz = x + step[1], z + step[2]
+		if workspace:Raycast(Vector3.new(px, Zones.height(px, pz) + 2.2, pz), Vector3.new(0, -3.2, 0)) then
+			return true
+		end
+	end
+	return false
+end
+
+-- fills in the ground; the server does this once, after everything else is built
 function Zones.sculpt(terrain)
 	for name, color in Zones.Colors do
 		terrain:SetMaterialColor(Enum.Material[name], color)
@@ -151,6 +172,9 @@ function Zones.sculpt(terrain)
 			for k = 1, nz do
 				local x, z = X0 + i * 4 - 2, z0 + k * 4 - 2
 				local height, surface = Zones.height(x, z), Enum.Material[Zones.surface(x, z)]
+				if surface == Enum.Material.Grass and covered(x, z) then
+					surface = Enum.Material.Ground -- bare earth along paths and under floors
+				end
 				local wet = SEA
 				for _, p in Zones.Ponds do
 					if not p.frozen and (x - p.x) ^ 2 + (z - p.z) ^ 2 < (p.r + 3) ^ 2 then

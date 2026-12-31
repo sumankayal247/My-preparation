@@ -51,6 +51,7 @@ World.Nests = {
 
 for _, nest in World.Nests do
 	Zones.keepFlat(nest.position.X, nest.position.Z, 24)
+	Zones.keepBare(nest.position.X, nest.position.Z, 9)
 end
 Zones.keepFlat(World.Lair.X, World.Lair.Z, 36)
 -- friendly talking beasts in town; opens = the panel they show
