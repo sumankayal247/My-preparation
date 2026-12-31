@@ -84,7 +84,7 @@ Session rules:
 
 ## 8. Data & facts (exact)
 - Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
-- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 28, sent as Published (players still can't join: the game is private).
+- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 29, sent as Published (players still can't join: the game is private).
 - API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
 
 - Looks (version 28): `shared/Style.luau` lists 7 hats, 6 trails, 4 home themes; 6 are earned by playing, 11 come in 3 packs. Window: Beasts > Style, or Mira's shop (`client/Wardrobe.luau`). Packs and Quick Powers stay hidden until their pass numbers are set in `Config.Passes`; the API key can't create passes (403), so the user makes them (text, prices and images in `store/`) and sends the numbers. Real purchases are untested until then.
@@ -100,7 +100,7 @@ Session rules:
 - Townsfolk: Mira (shop), Rook (quests, daily bounty), Fen (training). Daily gifts: 7-day cycle of ×2 coins / XP / damage for 30 or 60 minutes and eggs.
 
 - House cost / multiplier: 0 / 1, 150 / 1.5, 1500 / 2, 12000 / 3, 100000 / 5
-- 12 plots, 9 nests in 3 zones. All `Config.Passes` are 0, so passes are not on sale yet.
+- 12 plots, 9 nests in 3 zones. The four passes are on sale since version 29 (numbers in `Config.Passes`).
 - Roblox rules given to the user: free publishing reaches players 16+ and Trusted Friends. Under-16s need a one-time 1,000 Robux fee or 2 months of Roblox Plus/Premium, plus 2-step verification, a suitable rating and 100 plays from engaged 16+ players within 60 days.
 - Selling others' avatar items earns 40%; own items earn 70% in-game and 30% elsewhere. Item earnings are held 30 days.
 - About 10 audio uploads used in December 2026 (limit 10 a month without ID verification, 100 with).
@@ -136,7 +136,7 @@ How to work:
 ## 11. Next steps
 1. **Next action:** get the user's playtest feedback on version 24 (user played 23: grass was too long, now shortened) (Studio → File → Open from Roblox → My Game → Play) and fix what they find.
 2. Next ideas: friend duels, build choices at levels 10 and 20, carrying boss eggs home.
-3. Passes: the user creates the four passes, then set their numbers in `Config.Passes`.
+3. Passes are live; next the friend test (with playtesters), then the user sets the game to Public.
 4. Shop with avatar items.
 5. Before opening to players: the user sets the name, description, icon, thumbnail (all in `store/`) and max players 12 in the Creator Dashboard, and answers the content questions. The API key may not change these ("Scope not authorized").
 

@@ -5,7 +5,7 @@ return {
 	Cooldown = 40,
 	PassCooldown = 25,
 	-- game pass numbers from the Creator Dashboard; 0 keeps that offer hidden
-	Passes = { Hats = 0, Trails = 0, Homes = 0, Quick = 0 },
+	Passes = { Hats = 2136174334, Trails = 2135785136, Homes = 2136004458, Quick = 2135504025 },
 
 	WalkSpeed = 16,
 	CarrySpeed = 13,
