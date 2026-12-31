@@ -117,7 +117,7 @@ Session rules:
 | Equipped beast follows its player; auras from Rare up; darker air deeper in the wild | Done | `src/client/Effects.luau`, `Build.aura` | Never seen in the real game |
 | Sounds and music | Uploaded | IDs in `src/shared/Config.luau` | Checked by numbers, never listened to |
 | Zones, sky, weather, podium, live ranking, fights, bosses, quests, shop, daily gifts, events | Done | `src/` | Never seen in the real game |
-| Live tests | Pass on version 22 | `tests/cloud/` | Server 38, journey 50; client 0 errors; models placed correctly |
+| Live tests | Pass on version 23 | `tests/cloud/` | Server 38, journey 50; client 0 errors; models placed correctly |
 | Phone performance | Not measured | | |
 | Weapons | Gear tiers done (Fang, Shell, Charm) | `Combat.luau` | No weapons a player holds yet |
 | Painted textures, 12 special-move effects, battle sounds and music | Done | `tools/paint.py`, `src/client/Moves.luau`, `tools/make_battle_sounds.py` | Seen in offline previews only; sounds never listened to |
