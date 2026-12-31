@@ -136,9 +136,31 @@ function Hud.refresh()
 	end
 end
 
+-- the sign over every nest shows this player's own chances
+local function nestSign(egg)
+	local label = data and egg.PrimaryPart and egg.PrimaryPart:FindFirstChild("Label")
+	if label then
+		label.Text.Text = Journey.sign(data, egg:GetAttribute("Kind"), Config)
+	end
+end
+CollectionService:GetInstanceAddedSignal("NestEgg"):Connect(function(egg)
+	task.defer(nestSign, egg)
+end)
+local signed
+local function nestSigns()
+	local mark = data.stage * 2 + (data.dry >= Journey.PITY and 1 or 0)
+	if signed ~= mark then
+		signed = mark
+		for _, egg in CollectionService:GetTagged("NestEgg") do
+			nestSign(egg)
+		end
+	end
+end
+
 remote("State").OnClientEvent:Connect(function(newData, bought)
 	data, packs = newData, bought or {}
 	Hud.refresh()
+	nestSigns()
 	showGuide(data.step)
 end)
 remote("Notice").OnClientEvent:Connect(Hud.toast)

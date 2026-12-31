@@ -37,7 +37,7 @@ function Rules.newData(config)
 	return {
 		coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0,
 		level = 1, xp = 0, train = 0, stage = 1, hunts = 0, dry = 0, forms = {}, quests = {},
-		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {}, wins = 0, show = {},
+		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {}, wins = 0, show = {}, eggDay = 0,
 	}
 end
 
@@ -218,6 +218,7 @@ function Rules.sanitize(saved, config)
 	end
 	data.seen = whole(saved.seen, 0, 1e11, 0)
 	data.dailyDay = whole(saved.dailyDay, 0, 1e6, 0)
+	data.eggDay = whole(saved.eggDay, 0, 1e6, 0)
 	data.gifts = whole(saved.gifts, 0, 1e6, 0)
 	data.bountyDay = whole(saved.bountyDay, 0, 1e6, 0)
 	data.bounty = whole(saved.bounty, 0, Journey.BOUNTY, 0)

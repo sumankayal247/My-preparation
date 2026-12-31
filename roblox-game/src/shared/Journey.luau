@@ -35,9 +35,10 @@ local REALMS = {
 	{ "Void Realm", rgb(226, 206, 255) },
 }
 
--- balanced with tools/pace.luau: played without a break, the first realm takes about 14 minutes and stage 100 four and a half to five hours
+-- balanced with tools/balance.luau, which plays the whole game as many kinds of people. Beasts and
+-- training must never outgrow this for good, or fights stop mattering and stages rush by
 local EASE = { 1, 0.56, 0.66, 0.78 } -- a gentle start
-local GROWTH = 1.077 -- how much tougher each stage is, on top of a slow curve
+local GROWTH = 1.155 -- how much tougher each stage is, on top of a slow curve
 local COINS = 1.21 -- how much more it pays
 local XP = 1.16
 Journey.HITS = 5 -- to beat a wild beast with exactly the advised power
@@ -62,7 +63,7 @@ function Journey.stageIn(stage, zone)
 end
 
 function Journey.advised(stage)
-	return 10 * GROWTH ^ (stage - 1) * (1 + (stage - 1) / 4.93) ^ 5.54 * (EASE[stage] or 0.88)
+	return 10 * GROWTH ^ (stage - 1) * (1 + (stage - 1) / 4.3) ^ 4.6 * (EASE[stage] or 0.88)
 end
 
 -- copies of a beast: ten count in full, later ones less and less
@@ -102,7 +103,7 @@ function Journey.trainCost(train)
 end
 
 function Journey.hunts(stage)
-	return math.min(5 + stage // 2, 15)
+	return math.min(6 + stage, 30)
 end
 
 function Journey.realmIncome(stage)
@@ -145,9 +146,16 @@ function Journey.prize(stage, income)
 	return math.max(Journey.coins(stage), math.ceil(income * 3))
 end
 
--- the egg a beaten boss leaves: a boss egg every fourth stage, a cave egg otherwise
+-- the chance of an egg for each kind of win; read by the server and by tools/balance.luau
+Journey.EggChance = { wild = 0.004, boss = 0.03, titan = 0.15 }
+Journey.EGG_SHARE = 0.15 -- of the fight, before a boss or titan can leave you one
+-- what a win pays, in wild beasts
+Journey.Worth = { wild = 1, alpha = 5, boss = 15, titan = 30, firstWin = 20 }
+Journey.ALPHA = 0.1 -- how often a stronger one comes back
+
+-- the egg a beaten boss leaves: a boss egg at the end of a realm, a cave egg for the first win and halfway
 function Journey.bossEgg(stage)
-	return stage % 4 == 0 and "Boss" or "Cave"
+	return stage % 8 == 0 and "Boss" or (stage == 1 or stage % 4 == 0) and "Cave" or "Meadow"
 end
 
 -- the home keeps working at half speed while its owner is away, for up to four hours
@@ -248,7 +256,7 @@ Journey.Shop = {
 	{ id = "power30", kind = "power", minutes = 30, price = 70, income = 300 },
 	{ id = "coins30", kind = "coins", minutes = 30, price = 100, income = 600 },
 	{ id = "egg", egg = "Cave", price = 150, income = 180, title = "Cave egg", note = "Hatches at once" },
-	{ id = "bossegg", egg = "Boss", price = 600, income = 900, title = "Boss egg", note = "Epic or better" },
+	{ id = "bossegg", egg = "Boss", price = 1500, income = 3600, title = "Boss egg", note = "Rare or better, one a day", daily = true },
 }
 
 function Journey.price(stage, item, income)
@@ -256,12 +264,18 @@ function Journey.price(stage, item, income)
 end
 
 -- returns the item when it was paid for
-function Journey.buy(data, id, income)
+function Journey.buy(data, id, income, today)
 	for _, item in Journey.Shop do
 		if item.id == id then
 			local price = Journey.price(data.stage, item, income)
 			if data.coins < price or (item.kind and (data.boosts[item.kind] or 0) + item.minutes * 60 > MOST_BOOST) then
 				return nil
+			end
+			if item.daily then
+				if data.eggDay == today then
+					return nil
+				end
+				data.eggDay = today
 			end
 			data.coins -= price
 			if item.kind then
@@ -274,7 +288,7 @@ function Journey.buy(data, id, income)
 end
 
 -- one big hunt a day from the hunt master, for a boss egg
-Journey.BOUNTY = 40
+Journey.BOUNTY = 100
 function Journey.bounty(data, today)
 	if data.bountyDay ~= today then
 		data.bountyDay, data.bounty = today, 0
@@ -295,19 +309,65 @@ end
 
 -- luck -------------------------------------------------------------------
 
-Journey.PITY = 40 -- eggs without an Epic or better before the next one must be
+Journey.PITY = 120 -- eggs without an Epic or better before the next one is an Epic
+
+function Journey.luck(stage)
+	return math.min(1 + 0.1 * (Journey.place(stage) - 1), 3)
+end
+
+function Journey.awake(stage, tier, config)
+	return stage >= (config.Tiers[tier].from or 1)
+end
+
+-- the next tier to wake up for this player, and the stage it does
+function Journey.nextTier(stage, config)
+	local best, from
+	for tier, info in config.Tiers do
+		if info.from and info.from > stage and (not from or info.from < from) then
+			best, from = tier, info.from
+		end
+	end
+	return best, from
+end
 
 -- the odds this player really has: later realms favour Legendary and up
 function Journey.odds(data, kind, config)
-	local luck = math.min(1 + 0.25 * (Journey.place(data.stage) - 1), 5)
+	local luck = Journey.luck(data.stage)
+	local due = data.dry >= Journey.PITY and Journey.awake(data.stage, "Epic", config)
 	local result = {}
 	for name, weight in config.Eggs[kind].odds do
-		local order = config.Tiers[config.Creatures[name].tier].order
-		if data.dry < Journey.PITY or order >= 4 then
+		local tier = config.Creatures[name].tier
+		local order = config.Tiers[tier].order
+		if Journey.awake(data.stage, tier, config) and (not due or order == 4) then
 			result[name] = order >= 5 and weight * luck or weight
 		end
 	end
 	return result
+end
+
+-- the same as text, in percent, likeliest first: what every sign and shop shows
+function Journey.chances(data, kind, config)
+	local list, sum = {}, 0
+	for name, weight in Journey.odds(data, kind, config) do
+		table.insert(list, { name = name, weight = weight })
+		sum += weight
+	end
+	table.sort(list, function(a, b)
+		return a.weight > b.weight or (a.weight == b.weight and a.name < b.name)
+	end)
+	for i, item in list do
+		list[i] = string.format("%s %.3g%%", item.name, item.weight / sum * 100)
+	end
+	return list
+end
+
+-- the sign over a nest, for one player
+function Journey.sign(data, kind, config)
+	local egg = config.Eggs[kind]
+	if data.stage < egg.from then
+		return `{egg.name}\nOpens at stage {egg.from}`
+	end
+	return `{egg.name}: your chances\n{table.concat(Journey.chances(data, kind, config), "  ")}`
 end
 
 -- roll is in [0, 1); boost multiplies the chance of a special form

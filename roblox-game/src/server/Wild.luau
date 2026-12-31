@@ -143,7 +143,7 @@ local function fell(foe)
 			continue
 		end
 		local stage = stageFor(foe, s.data)
-		local worth = foe.invader and 30 or foe.boss and 15 or foe.alpha and 5 or 1
+		local worth = Journey.Worth[foe.invader and "titan" or foe.boss and "boss" or foe.alpha and "alpha" or "wild"]
 		if Wild.night then
 			worth *= 1.5
 		end
@@ -159,7 +159,7 @@ local function fell(foe)
 		if foe.invader then
 			Wild.joined(player, 1)
 			ctx.quest(player, "boss")
-			if math.random() < 0.35 then
+			if share >= Journey.EGG_SHARE and math.random() < Journey.EggChance.titan then
 				ctx.hatch(player, "Boss")
 			end
 		elseif foe.boss then
@@ -167,10 +167,20 @@ local function fell(foe)
 			-- winning ground takes a fair part in the fight, not one bite
 			local won = share >= 0.2 and Journey.conquer(s.data, foe.zone)
 			if won then
-				ctx.reward(player, Journey.coins(stage) * 20, Journey.xp(stage) * 10, foe.at)
+				ctx.reward(player, Journey.coins(stage) * Journey.Worth.firstWin, Journey.xp(stage) * 10, foe.at)
 				ctx.fight(player, "stage", foe.title, s.data.stage)
+				for tier, info in Config.Tiers do
+					if info.from == s.data.stage then
+						ctx.tell(player, `{tier} beasts have woken up. They can now hatch for you!`, "upgrade")
+					end
+				end
+				for _, egg in Config.Eggs do
+					if egg.from > 1 and egg.from == s.data.stage then
+						ctx.tell(player, `{egg.name}s are open to you now!`, "upgrade")
+					end
+				end
 			end
-			if won or math.random() < 0.12 then
+			if won or (share >= Journey.EGG_SHARE and math.random() < Journey.EggChance.boss) then
 				ctx.hatch(player, won and Journey.bossEgg(stage) or "Boss")
 			end
 		else
@@ -182,7 +192,7 @@ local function fell(foe)
 			if event and event.name == "BloodMoon" then
 				Wild.joined(player, 3)
 			end
-			if math.random() < 0.01 then
+			if math.random() < Journey.EggChance.wild then
 				ctx.tell(player, "It was guarding an egg!", "grab")
 				ctx.hatch(player, EGG[foe.zone])
 			end
@@ -452,7 +462,7 @@ local function stepFoe(foe, now, dt)
 			foe.dead = nil
 			foe.health, foe.angry = 1, false
 			if not foe.boss then -- now and then an alpha comes back instead
-				foe.alpha = math.random() < 0.1
+				foe.alpha = math.random() < Journey.ALPHA
 				foe.marker:SetAttribute("Scale", foe.scale * (foe.alpha and 1.6 or 1))
 				foe.marker:SetAttribute("Title", (foe.alpha and "Alpha " or "") .. foe.title)
 			end

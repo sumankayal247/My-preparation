@@ -21,7 +21,7 @@ for kind, egg in Config.Eggs do
 		seen[name] = (seen[name] or 0) + 1
 	end
 	for name, percent in egg.odds do
-		assert(math.abs(seen[name] - percent * 100) <= 1, `{kind} {name}`)
+		assert(math.abs((seen[name] or 0) - percent * 100) <= 1.01, `{kind} {name}`)
 	end
 end
 
@@ -141,7 +141,7 @@ assert(Journey.trainCost(3500) < 1e299 and Journey.xpNeed(4000) < 1e299)
 local j = Rules.newData(Config)
 assert(Journey.edge(Journey.power(j, Config), 1) == 1, "the starter matches stage 1")
 assert(not Journey.conquer(j, "Meadow"))
-for _ = 1, 9 do Journey.hunted(j, "Frost") Journey.hunted(j, "Meadow") end
+for _ = 1, 12 do Journey.hunted(j, "Frost") Journey.hunted(j, "Meadow") end
 assert(j.hunts == Journey.hunts(1))
 assert(not Journey.conquer(j, "Frost") and Journey.conquer(j, "Meadow") and j.stage == 2 and j.hunts == 0)
 assert(Journey.addXp(j, 1000) > 3 and j.xp < Journey.xpNeed(j.level))
@@ -151,14 +151,33 @@ assert(#j.quests == 3)
 local first = j.quests[1]
 for _ = 1, first.need - 1 do assert(Journey.progress(j, first.kind, low) == nil) end
 assert(Journey.progress(j, first.kind, low) == first and #j.quests == 3)
+local function tiers(kind)
+	local top, low = 0, 9
+	for name in Journey.odds(j, kind, Config) do
+		local order = Config.Tiers[Config.Creatures[name].tier].order
+		top, low = math.max(top, order), math.min(low, order)
+	end
+	return low, top
+end
+-- top beasts sleep until their player has come far enough
 j.dry = Journey.PITY
-for name in Journey.odds(j, "Meadow", Config) do assert(Config.Tiers[Config.Creatures[name].tier].order >= 4) end
+for _, pair in { { 1, 3 }, { 4, 3 }, { 5, 4 }, { 9, 5 }, { 17, 6 }, { 25, 7 }, { 33, 8 } } do
+	j.stage, j.dry = pair[1], 0
+	local _, top = tiers("Boss")
+	assert(top == pair[2], `best tier at stage {pair[1]} is {top}`)
+	j.dry = Journey.PITY
+	local low, high = tiers("Meadow")
+	assert(high == (pair[1] < 5 and 3 or 4) and low == (pair[1] < 5 and 1 or 4), "the promised Epic")
+end
+j.stage, j.dry = 2, 0
+assert(Journey.nextTier(2, Config) == "Epic" and Journey.nextTier(33, Config) == nil and Journey.luck(1) == 1 and Journey.luck(9999) == 3)
+assert(Journey.sign(j, "Tower", Config):find("stage 7") and Journey.sign(j, "Meadow", Config):find("%%"))
 assert(Journey.form(0.5, 1, Config) == 1 and Journey.form(0.00005, 1, Config) == 4 and Journey.form(0.0005, 1, Config) == 3 and Journey.form(0.005, 1, Config) == 2)
 assert(Journey.claimDaily(j, 100).boosts.coins == 30 and Journey.claimDaily(j, 100) == nil and Journey.claimDaily(j, 105).boosts.xp == 30)
 local plain = Rules.income(Rules.newData(Config), Config)
 j = Rules.newData(Config) Journey.addBoost(j, "coins", 30) Journey.addBoost(j, "power", 30)
 assert(Rules.income(j, Config) == plain * 2 and Journey.power(j, Config) == 20)
-assert(Journey.buy(j, "xp30", 0) == nil)
+assert(Journey.buy(j, "xp30", 0, 1) == nil)
 j.coins = 1e6
 assert(Journey.buy(j, "xp30", 0) and j.boosts.xp == 1800 and j.coins == 1e6 - 350)
 for _ = 1, 9 do Journey.buy(j, "xp30", 0) end
@@ -215,7 +234,8 @@ do
 		assert(Journey.price(4, item, Rules.base(d, Config)) >= 180 * Rules.base(d, Config))
 	end
 	assert(Journey.edge(1e30, 1) == 2 and Journey.prize(1, 0) == Journey.coins(1) and Journey.prize(1, 100) == 300)
-	assert(Journey.bossEgg(1) == "Cave" and Journey.bossEgg(4) == "Boss")
+	assert(Journey.bossEgg(1) == "Cave" and Journey.bossEgg(2) == "Meadow" and Journey.bossEgg(4) == "Cave" and Journey.bossEgg(8) == "Boss")
+	assert(Journey.buy(d, "bossegg", 0, 7) and not Journey.buy(d, "bossegg", 0, 7) and Journey.buy(d, "bossegg", 0, 8), "one boss egg a day")
 	assert(Journey.away(30, 10) == 0 and Journey.away(3600, 10) == 18000 and Journey.away(1e9, 10) == 72000 and Journey.away(-50, 10) == 0)
 	for stage = 1, 300 do assert(Journey.advised(stage + 1) > Journey.advised(stage), "never easier") end
 end

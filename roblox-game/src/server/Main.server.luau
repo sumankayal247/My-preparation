@@ -222,20 +222,6 @@ end
 
 -- eggs ------------------------------------------------------------------
 
-local function oddsText(kind)
-	local list = {}
-	for name, percent in Config.Eggs[kind].odds do
-		table.insert(list, { name = name, percent = percent })
-	end
-	table.sort(list, function(a, b)
-		return a.percent > b.percent or (a.percent == b.percent and a.name < b.name)
-	end)
-	for i, item in list do
-		list[i] = `{item.name} {item.percent}%`
-	end
-	return `{Config.Eggs[kind].tier} egg\n{table.concat(list, "  ")}`
-end
-
 local function drop(player)
 	local s = sessions[player]
 	local kind = s and s.carrying
@@ -295,11 +281,11 @@ for _, nest in World.Nests do
 	egg.Name = "NestEgg"
 	egg:SetAttribute("Kind", nest.kind)
 	egg:AddTag("NestEgg")
-	Build.label(egg.PrimaryPart, oddsText(nest.kind), 4.5, Config.Tiers[Config.Eggs[nest.kind].tier].color)
+	Build.label(egg.PrimaryPart, Config.Eggs[nest.kind].name, 4.5, Config.Tiers[Config.Eggs[nest.kind].tier].color)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by client/Prompts
 	prompt.ActionText = "Grab"
-	prompt.ObjectText = Config.Eggs[nest.kind].tier .. " egg"
+	prompt.ObjectText = Config.Eggs[nest.kind].name
 	prompt.HoldDuration = 0.8
 	prompt.MaxActivationDistance = 9
 	prompt.RequiresLineOfSight = false
@@ -312,6 +298,11 @@ for _, nest in World.Nests do
 		end
 		if s.carrying then
 			Notice:FireClient(player, "You can only carry one egg.")
+			return
+		end
+		local info = Config.Eggs[nest.kind]
+		if s.data.stage < info.from then
+			Notice:FireClient(player, `{info.name}s open for you at stage {info.from}. Beat more bosses!`)
 			return
 		end
 		-- checks a cheater's client could otherwise skip
@@ -519,7 +510,7 @@ Shop.OnServerEvent:Connect(function(player, action)
 	if not root or (root.Position - World.Npcs.shop.position).Magnitude > 30 then
 		return
 	end
-	local item = Journey.buy(s.data, action, Rules.base(s.data, Config))
+	local item = Journey.buy(s.data, action, Rules.base(s.data, Config), today())
 	if not item then
 		Notice:FireClient(player, "You can't buy that right now.")
 		return

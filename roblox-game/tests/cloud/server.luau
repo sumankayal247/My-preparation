@@ -146,6 +146,20 @@ do
 	sa = game_.sessions[a]
 	check("looks come back only while owned", a:GetAttribute("Hat") == "Crown" and game_.plots[sa.plot].floor.Material == Enum.Material.Grass and sa.data.style.home == "Frost")
 end
+do -- the far nests wait for their stage, and the trader sells one boss egg a day
+	local Shared = game.ReplicatedStorage.Shared
+	local Config, World = require(Shared.Config), require(Shared.World)
+	local s = game_.sessions[a]
+	local stage, coins, step = s.data.stage, s.data.coins, s.data.step
+	s.data.stage, s.data.coins = 1, 1e12
+	check("far nests are closed to beginners", Config.Eggs.Cave.from > 1 and Config.Eggs.Tower.from > Config.Eggs.Cave.from)
+	warp(a, World.Npcs.shop.position + Vector3.new(0, 3, 0))
+	local had = s.data.eggDay
+	for _ = 1, 3 do task.wait(0.15) remotes.Shop.OnServerEvent:Fire(a, "bossegg") end
+	local n = 0 for _, c in s.data.creatures do n += c end
+	check("one boss egg a day", s.data.eggDay ~= had and 1e12 - s.data.coins < 2 * require(Shared.Journey).price(1, { price = 1500, income = 3600 }, 1e5), s.data.coins)
+	s.data.stage, s.data.coins, s.data.step = stage, coins, step
+end
 do -- choosing who is on show
 	local s = game_.sessions[a]
 	s.data.creatures = { Sparkit = 1, Voltfang = 2, Shade = 1, Magmaw = 1, Dreadlich = 1, Nibbin = 1 }

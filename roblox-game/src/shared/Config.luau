@@ -32,16 +32,17 @@ return {
 	RepeatStealDelay = 45, -- before the same thief can rob the same player again
 	Starter = "Sparkit",
 
-	-- shared by everything collectible: beasts and eggs now, weapons later
+	-- shared by everything collectible: beasts and eggs now, weapons later.
+	-- a tier with `from` sleeps, and can't hatch, until its player reaches that stage
 	Tiers = {
 		Common = { attack = 10, order = 1, color = rgb(185, 195, 205) },
 		Uncommon = { attack = 13, order = 2, color = rgb(95, 215, 95) },
 		Rare = { attack = 18, order = 3, color = rgb(70, 155, 255) },
-		Epic = { attack = 27, order = 4, color = rgb(180, 90, 255) },
-		Legendary = { attack = 42, order = 5, color = rgb(255, 185, 35) },
-		Mythical = { attack = 70, order = 6, color = rgb(255, 65, 90) },
-		Demigod = { attack = 120, order = 7, color = rgb(60, 245, 225) },
-		God = { attack = 220, order = 8, color = rgb(255, 245, 170) },
+		Epic = { attack = 27, order = 4, from = 5, color = rgb(180, 90, 255) },
+		Legendary = { attack = 42, order = 5, from = 9, color = rgb(255, 185, 35) },
+		Mythical = { attack = 70, order = 6, from = 17, color = rgb(255, 65, 90) },
+		Demigod = { attack = 120, order = 7, from = 25, color = rgb(60, 245, 225) },
+		God = { attack = 220, order = 8, from = 33, color = rgb(255, 245, 170) },
 	},
 	AnnounceTier = 5, -- hatching this tier or better is told to the whole server
 	-- below Epic a pet is always smaller than its player; a wild one is never tiny
@@ -74,13 +75,14 @@ return {
 		Climb = { icon = "🧗", text = "Walk into a wall to climb it" },
 	},
 
-	-- hatch odds in percent
+	-- hatch odds in percent. Beasts of a tier that is still asleep for a player are left out and the rest
+	-- share their part, so what a player sees is Journey.chances. A nest opens at stage `from`
 	Eggs = {
-		Meadow = { tier = "Common", glow = rgb(150, 255, 90), odds = { Sparkit = 21, Mothkin = 21, Nibbin = 20, Spineback = 28, Voltfang = 4.5, Shade = 4.5, Razorclaw = 0.5, Venomire = 0.45, Wraithcoil = 0.05 } },
-		Cave = { tier = "Epic", glow = rgb(90, 170, 255), odds = { Spineback = 50, Voltfang = 20, Shade = 20, Razorclaw = 4.8, Venomire = 4.5, Wraithcoil = 0.65, Magmaw = 0.045, Infernyx = 0.005 } },
-		Tower = { tier = "Mythical", glow = rgb(255, 140, 40), odds = { Voltfang = 36, Shade = 36, Razorclaw = 13, Venomire = 12, Wraithcoil = 2.7, Magmaw = 0.27, Infernyx = 0.025, Dreadlich = 0.005 } },
+		Meadow = { name = "Meadow egg", from = 1, tier = "Common", glow = rgb(150, 255, 90), odds = { Sparkit = 23, Mothkin = 23, Nibbin = 23, Spineback = 26.8, Voltfang = 2, Shade = 2, Razorclaw = 0.1, Venomire = 0.1 } },
+		Cave = { name = "Cave egg", from = 4, tier = "Epic", glow = rgb(90, 170, 255), odds = { Mothkin = 12, Nibbin = 12, Spineback = 53.4, Voltfang = 10.5, Shade = 10.5, Razorclaw = 0.75, Venomire = 0.74, Wraithcoil = 0.1, Magmaw = 0.009, Infernyx = 0.001 } },
+		Tower = { name = "Tower egg", from = 7, tier = "Mythical", glow = rgb(255, 140, 40), odds = { Spineback = 58, Voltfang = 19.36, Shade = 19.35, Razorclaw = 1.5, Venomire = 1.5, Wraithcoil = 0.26, Magmaw = 0.025, Infernyx = 0.004, Dreadlich = 0.001 } },
 		-- won from bosses; hatches on the spot
-		Boss = { tier = "Legendary", model = "Tower", glow = rgb(255, 60, 90), odds = { Razorclaw = 46, Venomire = 43.3, Wraithcoil = 10, Magmaw = 0.6, Infernyx = 0.08, Dreadlich = 0.02 } },
+		Boss = { name = "Boss egg", from = 1, tier = "Legendary", model = "Tower", glow = rgb(255, 60, 90), odds = { Voltfang = 36, Shade = 35.9, Razorclaw = 12.8, Venomire = 12.7, Wraithcoil = 2.35, Magmaw = 0.21, Infernyx = 0.032, Dreadlich = 0.008 } },
 	},
 
 	-- cost to reach the level, and the coin multiplier it gives

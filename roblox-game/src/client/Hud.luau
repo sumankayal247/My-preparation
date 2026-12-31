@@ -757,8 +757,11 @@ local PANELS = {
 		end
 		local have = data.bountyDay == today() and data.bounty or 0
 		row(`💀 Rook's daily bounty: defeat {Journey.BOUNTY}`, have >= Journey.BOUNTY and "Done! A new one tomorrow" or `{have}/{Journey.BOUNTY}   reward a boss egg`, have / Journey.BOUNTY, nil, Kit.BLUE)
-		local luck = math.min(1 + 0.25 * (realm - 1), 5)
-		row(`🍀 Luck x{luck} for Legendary and up`, `An Epic or better is certain within {math.max(Journey.PITY - data.dry, 0) + 1} eggs`)
+		local asleep, from = Journey.nextTier(data.stage, Config)
+		row(`🍀 Luck x{Journey.luck(data.stage)} for Legendary and up`, Journey.awake(data.stage, "Epic", Config) and `An Epic or better is certain within {math.max(Journey.PITY - data.dry, 0) + 1} eggs` or "Every realm makes you luckier")
+		if asleep then
+			row(`🌙 {asleep} beasts are asleep`, `They can hatch for you from stage {from}`, (data.stage - 1) / (from - 1), nil, Config.Tiers[asleep].color)
+		end
 		reading("✨ Special forms", "Golden 1 in 100 (x2) · Void 1 in 1,000 (x4) · Prismatic 1 in 10,000 (x10)")
 		row("🎁 Daily gifts", Hud.dailyReady() and "Today's gift is waiting" or "Come back tomorrow for the next", nil, "Open", nil, function()
 			Hud.open("daily")
@@ -820,25 +823,13 @@ local PANELS = {
 		local eggs = {}
 		for _, item in Journey.Shop do
 			local price = Journey.price(data.stage, item, base)
+			local sold = item.daily and data.eggDay == today()
 			local boost = item.kind and Journey.Boosts[item.kind]
 			local left = item.kind and data.boosts[item.kind]
-			local odds, weights, sum = {}, item.egg and Journey.odds(data, item.egg, Config) or {}, 0
-			for _, weight in weights do
-				sum += weight
-			end
-			for name, weight in weights do -- this player's real chances, luck included
-				table.insert(odds, { weight, string.format("%s %.3g%%", name, weight / sum * 100) })
-			end
-			table.sort(odds, function(a, b)
-				return a[1] > b[1] or (a[1] == b[1] and a[2] < b[2])
-			end)
-			for i, entry in odds do
-				odds[i] = entry[2]
-			end
 			if item.egg then
-				table.insert(eggs, { `🥚 {item.title}: your chances`, table.concat(odds, " · ") })
+				table.insert(eggs, { `🥚 {item.title}: your chances`, table.concat(Journey.chances(data, item.egg, Config), " · ") })
 			end
-			row(boost and `{boost.icon} {boost.title}` or `🥚 {item.title}`, boost and `{item.minutes} minutes` .. (left and `, {left // 60 + 1} left now` or "") or `{item.note}. Chances are listed below`, nil, `💰 {Journey.short(price)}`, nil, data.coins >= price and function()
+			row(boost and `{boost.icon} {boost.title}` or `🥚 {item.title}`, boost and `{item.minutes} minutes` .. (left and `, {left // 60 + 1} left now` or "") or `{item.note}. Chances are listed below`, nil, sold and "Tomorrow" or `💰 {Journey.short(price)}`, nil, data.coins >= price and not sold and function()
 				Hud.onShop(item.id)
 			end or nil, true)
 		end
