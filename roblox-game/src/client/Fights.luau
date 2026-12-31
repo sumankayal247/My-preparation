@@ -13,6 +13,7 @@ local Journey = require(Shared.Journey)
 local Motion = require(Shared.Motion)
 local Beasts = require(script.Parent.Beasts)
 local Hud = require(script.Parent.Hud)
+local Kit = require(script.Parent.Kit)
 local Moves = require(script.Parent.Moves)
 local play = require(script.Parent.Sounds)
 
@@ -51,24 +52,11 @@ local function makeBar(foe, marker, scale)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.4 * scale + (boss and 3 or 1.6), 0)
 	gui.MaxDistance = boss and 120 or 60
 	gui.LightInfluence = 0
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(1, 0.62)
-	title.Font = Enum.Font.FredokaOne
-	title.TextScaled = true
-	title.TextStrokeTransparency = 0.3
-	title.Parent = gui
-	local back = Instance.new("Frame")
-	back.Position = UDim2.fromScale(0.1, 0.68)
-	back.Size = UDim2.fromScale(0.8, 0.26)
-	back.BackgroundColor3 = rgb(35, 28, 40)
-	back.BorderSizePixel = 0
-	back.Parent = gui
-	local fill = Instance.new("Frame")
+	local title = Kit.title(gui, { Size = UDim2.fromScale(1, 0.58), Text = "" }, boss and 2 or 1.5)
+	local fill = Kit.bar(gui, UDim2.fromScale(0.12, 0.68), UDim2.fromScale(0.76, 0.2), boss and rgb(255, 64, 64) or rgb(255, 150, 60))
+	Kit.trim(fill.Parent, boss and Kit.GOLD or rgb(190, 180, 215), boss and 2 or 1.5)
+	Kit.icon(gui, boss and "💀" or Combat.Elements[Combat.Moves[marker:GetAttribute("Beast")].element].icon, { AnchorPoint = Kit.CENTER, Position = UDim2.fromScale(0.1, 0.78), Size = UDim2.fromScale(0.7, 0.7), SizeConstraint = Enum.SizeConstraint.RelativeYY, ZIndex = 3 })
 	fill.Size = UDim2.fromScale(1, 1)
-	fill.BorderSizePixel = 0
-	fill.BackgroundColor3 = boss and rgb(255, 70, 70) or rgb(255, 150, 60)
-	fill.Parent = back
 	gui.Parent = foe.rig.model.PrimaryPart
 	foe.bar, foe.title = fill, title
 end
@@ -191,7 +179,7 @@ local function stepFoe(marker, foe, dt, eye, allow)
 	local stage = Fights.stageFor(marker)
 	if foe.stage ~= stage then
 		foe.stage = stage
-		foe.title.Text = `{Combat.Elements[Combat.Moves[rig.name].element].icon} {marker:GetAttribute("Title")}  ⚔{Journey.short(Journey.advised(stage))}`
+		foe.title.Text = `{marker:GetAttribute("Title")}  {Journey.short(Journey.advised(stage))}`
 		foe.title.TextColor3 = marker:GetAttribute("Boss") and rgb(255, 120, 110) or rgb(255, 235, 215)
 	end
 	return false
@@ -220,11 +208,15 @@ local function float(position, text, color, big)
 	showing += 1
 	local holder = Build.part(workspace, Vector3.one, CFrame.new(position + Vector3.new(math.random() * 3 - 1.5, 0, math.random() * 3 - 1.5)), color, { transparency = 1, solid = false, shadow = false, name = "Number" })
 	local label = Build.label(holder, text, 0, color)
+	label.Font, label.TextStrokeTransparency = Kit.TITLE, 1
+	local edge = Kit.make("UIStroke", label, { Color = Kit.INK, Thickness = big and 3 or 2 })
 	local gui = label.Parent
 	gui.Size = big and UDim2.new(5, 40, 2, 16) or UDim2.new(3.6, 24, 1.3, 9)
 	gui.AlwaysOnTop = true
 	TweenService:Create(gui, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = Vector3.new(0, 4, 0) }):Play()
-	TweenService:Create(label, TweenInfo.new(0.4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	local out = TweenInfo.new(0.4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.5)
+	TweenService:Create(label, out, { TextTransparency = 1 }):Play()
+	TweenService:Create(edge, out, { Transparency = 1 }):Play()
 	task.delay(0.95, function()
 		showing -= 1
 		holder:Destroy()
@@ -425,6 +417,54 @@ local handle = {
 			end
 		end)
 	end,
+	challenge = function(id, name, seconds)
+		play("swap")
+		Hud.challenge(id, name, seconds)
+	end,
+	duel = function(name, countdown, seconds)
+		Hud.open(nil)
+		Hud.duel(name, countdown, seconds)
+		task.spawn(function()
+			for i = countdown, 1, -1 do
+				Hud.callout(tostring(i), rgb(255, 225, 120))
+				play("warn", nil, 0.7)
+				task.wait(1)
+			end
+			Hud.callout("FIGHT!", rgb(255, 110, 80))
+			play("rage", nil, 0.8)
+		end)
+	end,
+	duelhealth = function(mine, theirs)
+		Hud.duelHealth(mine, theirs)
+	end,
+	duelhit = function(userId, amount, crit, kind)
+		local other = game:GetService("Players"):GetPlayerByUserId(userId)
+		local pet = other and Beasts.beside(other)
+		if not pet then
+			return
+		end
+		local top = Vector3.new(pet.at.X, (pet.y or 0) + pet.rig.scale * 3, pet.at.Z)
+		float(top, crit and amount .. "!" or tostring(amount), other == player and rgb(255, 110, 100) or crit and rgb(255, 215, 70) or rgb(255, 255, 255), crit or kind == "special")
+		sparks(top - Vector3.new(0, pet.rig.scale, 0), Config.Creatures[pet.rig.name].glow, kind == "special" and 24 or 6, 0.5)
+		play(kind == "special" and "heavy" or "hit" .. math.random(3), pet.at, 0.6)
+	end,
+	duelend = function(result, name, why, wins)
+		Hud.duel(nil)
+		if result == "won" then
+			play("hatch")
+			Hud.zone("YOU WIN!", why == "left" and `{name} left the ring` or `You beat {name}. Duel wins: {wins}`)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root then
+				sparks(root.Position + Vector3.new(0, 4, 0), rgb(255, 215, 90), 60, 0.9)
+				Moves.ring(root.Position, rgb(255, 220, 120), 16, 0.8, 3)
+			end
+		elseif result == "draw" then
+			Hud.zone("DRAW!", `You and {name} are equally strong`)
+		else
+			play("caught")
+			Hud.zone("GOOD FIGHT!", why == "left" and "You left the ring" or `{name} wins this time. Ask for a rematch!`)
+		end
+	end,
 	event = function(title, note)
 		Hud.toast(`{title}! {note}`, "roar")
 	end,
@@ -467,6 +507,9 @@ function Fights.step(dt, eye)
 			Fights.near = true
 			break
 		end
+	end
+	if player:GetAttribute("Duel") then
+		Fights.near = true
 	end
 	if Fights.near then
 		lastNear = os.clock()

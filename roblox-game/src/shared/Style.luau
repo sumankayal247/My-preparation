@@ -17,6 +17,7 @@ Style.Items = {
 	Flower = { kind = "hat", order = 1, title = "Flower Crown", mesh = "HatFlower", earned = level(5), how = "Reach level 5" },
 	Party = { kind = "hat", order = 2, title = "Party Hat", mesh = "HatParty", earned = visits, how = "Play on a second visit" },
 	Horns = { kind = "hat", order = 3, title = "Viking Helm", mesh = "HatHorns", earned = stage(9), how = `Reach {(Journey.realm(2))}` },
+	Laurel = { kind = "hat", order = 3.5, title = "Champion Laurel", mesh = "HatLaurel", glow = rgb(255, 80, 90), earned = function(data) return data.wins >= 5 end, how = "Win 5 duels" },
 	Crown = { kind = "hat", order = 4, title = "Royal Crown", mesh = "HatCrown", glow = rgb(255, 60, 90), pack = "Hats" },
 	Wizard = { kind = "hat", order = 5, title = "Wizard Hat", mesh = "HatWizard", glow = rgb(255, 235, 140), pack = "Hats" },
 	Pirate = { kind = "hat", order = 6, title = "Pirate Hat", mesh = "HatPirate", pack = "Hats" },

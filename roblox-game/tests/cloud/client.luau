@@ -21,13 +21,14 @@ local character = game.Players:CreateHumanoidModelFromDescription(Instance.new("
 character.Parent = workspace
 local face = setmetatable({ Character = character, UserId = 1, DisplayName = "Ana" }, { __index = function(_, k)
 	if k == "RespawnLocation" then return workspace.Island.Plot1.Spawn end
+	if k == "IsFriendsWithAsync" then return function() return false end end
 	local v = me[k]
 	if type(v) == "function" then return function(_, ...) return v(me, ...) end end
 	return v
 end })
 local frame = Instance.new("BindableEvent")
 shared.Mock = {
-	Players = { LocalPlayer = face, GetPlayers = function() return { face } end, GetPlayerByUserId = function() return face end, PlayerRemoving = Instance.new("BindableEvent").Event },
+	Players = { LocalPlayer = face, GetPlayers = function() return { face, shared.Mock.rival } end, GetPlayerByUserId = function() return face end, PlayerRemoving = Instance.new("BindableEvent").Event },
 	Run = { Heartbeat = frame.Event, RenderStepped = frame.Event, BindToRenderStep = function(_, _, _, f) frame.Event:Connect(f) end },
 }
 local client = game.StarterPlayer.StarterPlayerScripts.Client
@@ -130,8 +131,16 @@ events.Fight:Fire("down", Vector3.new(10, 0, 40), 2.7, true) foes[1]:SetAttribut
 events.Fight:Fire("level", 5) events.Fight:Fire("stage", "Frostmaw", 9) events.Fight:Fire("event", "Coin Rain", "Grab!")
 rs:SetAttribute("Event", "BloodMoon") rs:SetAttribute("EventTitle", "Blood Moon") rs:SetAttribute("EventEnds", workspace:GetServerTimeNow() + 30)
 data.level = 12 data.talents = { might = 2 } data.gear = { fang = { tier = 4, plus = 3 } } data.coins = 1e7 data.boosts = { xp = 500 } events.State:Fire(data, false)
-for _, name in { "quests", "hero", "shop", "train", "daily", "thanks" } do
+me:SetAttribute("Duel", 1)
+for _, e in { { "challenge", 2, "Ben", 20 }, { "duel", "Ben", 1, 60 }, { "duelhealth", 0.6, 0.4 }, { "duelhit", 1, 6, true, "bite" }, { "duelhit", 1, 20, false, "special" } } do events.Fight:Fire(table.unpack(e)) frames(8) end
+if not require(client.Fights).near then errors += 1 print("no fight buttons in a duel") end
+me:SetAttribute("Duel", nil)
+for _, e in { "won", "lost", "draw" } do events.Fight:Fire("duelend", e, "Ben", "down", 3) frames(4) end
+local rival = { UserId = 2, DisplayName = "Ben", GetAttribute = function(_, k) return ({ Beast = "Voltfang", Level = 9 })[k] end }
+for _, name in { "quests", "hero", "shop", "train", "daily", "thanks", "friends" } do
+	shared.Mock.rival = name == "friends" and rival or nil
 	Hud.open(name) frames(4)
+	shared.Mock.rival = nil
 	local lines = {}
 	for _, d in guiHolder:GetDescendants() do if d:IsA("ScrollingFrame") then for _, r in d:GetChildren() do if r:IsA("Frame") and r:FindFirstChildOfClass("TextLabel") then local t = {} for _, x in r:GetChildren() do if x:IsA("TextLabel") or x:IsA("TextButton") then table.insert(t, x.Text) end end table.insert(lines, table.concat(t, " | ")) end end end end
 	print("PANEL", name, "\n   " .. table.concat(lines, "\n   "))

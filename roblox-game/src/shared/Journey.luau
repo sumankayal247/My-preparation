@@ -48,6 +48,8 @@ function Journey.place(stage)
 	return (stage - 1) // 8 + 1, Journey.Order[(stage - 1) % 8 + 1]
 end
 
+Journey.FRIEND_XP = 1.1 -- while a friend is on the same server
+
 function Journey.realm(number)
 	local item = REALMS[(number - 1) % #REALMS + 1]
 	local round = (number - 1) // #REALMS + 1

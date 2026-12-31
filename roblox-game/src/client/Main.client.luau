@@ -185,6 +185,7 @@ end
 -- talking to someone in town opens their panel
 local function addNpc(spot)
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by client/Prompts
 	prompt.ActionText = "Talk"
 	prompt.ObjectText = require(ReplicatedStorage.Shared.World).Npcs[spot:GetAttribute("Opens")].name
 	prompt.MaxActivationDistance = 13
@@ -201,7 +202,9 @@ for _, spot in CollectionService:GetTagged("Npc") do
 end
 
 local function usePower()
-	if os.clock() >= readyAt then
+	if player:GetAttribute("Duel") then
+		Hud.toast("No powers in a duel: win with timing!")
+	elseif os.clock() >= readyAt then
 		UsePower:FireServer()
 	end
 end
@@ -280,7 +283,7 @@ RunService.Heartbeat:Connect(function()
 		return
 	end
 
-	local goal = guideTarget(root.Position)
+	local goal = not player:GetAttribute("Duel") and guideTarget(root.Position) or nil
 	beam.Enabled = goal ~= nil
 	if goal then
 		from.WorldPosition = root.Position - Vector3.new(0, 1.5, 0)
@@ -299,6 +302,7 @@ RunService.Heartbeat:Connect(function()
 end)
 
 require(script.Parent.Effects)
+require(script.Parent.Prompts)(player)
 local Scene = require(script.Parent.Scene)
 task.spawn(function()
 	while not player:GetAttribute("Ready") do

@@ -4,7 +4,7 @@ local Config = require("./Config")
 local Zones = require("./Zones")
 local Journey = require("./Journey")
 
-local World = { Border = -40, Lair = Vector3.new(0, 0, -170), Podium = CFrame.new(0, 0.3, 10) * CFrame.Angles(0, math.pi, 0) }
+local World = { Border = -40, Lair = Vector3.new(0, 0, -170), Ring = Vector3.new(150, 0, 5), RingSize = 22, Podium = CFrame.new(0, 0.3, 10) * CFrame.Angles(0, math.pi, 0) }
 
 local rgb = Color3.fromRGB
 local at = CFrame.new
@@ -326,6 +326,33 @@ local function town(root)
 		part(root, Vector3.new(4, 0.4, 0.4), b * at(side * 17.2, 18.7, 0), DARKWOOD, { solid = false, shadow = false })
 	end
 
+	-- the duel ring, open toward town
+	local r = at(World.Ring)
+	path(root, 9, Vector3.new(110, 0, 5), World.Ring - Vector3.new(24, 0, 0), 0.05)
+	disc(root, 0.4, World.RingSize * 2 + 5, r * at(0, 0.05, 0), rgb(222, 205, 180), { material = "Cobblestone", shadow = false })
+	disc(root, 0.4, World.RingSize * 2, r * at(0, 0.12, 0), rgb(96, 88, 120), { material = "Slate", shadow = false })
+	disc(root, 0.4, 10, r * at(0, 0.16, 0), rgb(150, 60, 70), { material = "Slate", shadow = false })
+	stain(root, "Rune", World.Ring.X, World.Ring.Z, 40, 0, rgb(255, 120, 90)).CFrame *= at(0, 0.34, 0)
+	for i = 0, 11 do
+		local post = r * CFrame.Angles(0, (i + 0.5) / 12 * math.pi * 2, 0) * at(-World.RingSize - 2.4, 0, 0)
+		if i % 3 == 0 then
+			Build.mesh("Lantern", post * CFrame.Angles(0, -math.pi / 2, 0), 0.9, root, { Glow = rgb(255, 130, 80) })
+		else
+			Build.mesh("Thorn", post * CFrame.Angles(0, math.pi / 2, 0), Vector3.new(6, 6.5, 6), root, { Trim = i % 2 == 0 and rgb(240, 225, 195) or rgb(70, 60, 90) })
+		end
+	end
+	for _, side in { -1, 1 } do -- a gate with banners on the side facing town
+		local g = r * at(-World.RingSize - 5, 0, side * 6.5)
+		part(root, Vector3.new(1.6, 13, 1.6), g * at(0, 6.5, 0), DARKWOOD)
+		cloth(root, g * CFrame.Angles(0, math.pi / 2, 0) * at(side * -2, 10.6, 0.9), 2.4, 6, side < 0 and rgb(200, 60, 60) or rgb(60, 95, 200), "Banner")
+		local bench = r * at(0, 0, side * (World.RingSize + 6))
+		part(root, Vector3.new(12, 0.6, 2.4), bench * at(0, 1.7, 0), WOOD)
+		part(root, Vector3.new(0.6, 1.5, 2), bench * at(-5, 0.75, 0), DARKROCK)
+		part(root, Vector3.new(0.6, 1.5, 2), bench * at(5, 0.75, 0), DARKROCK)
+	end
+	local arch = part(root, Vector3.new(1.8, 1.8, 16), r * at(-World.RingSize - 5, 13.6, 0), DARKWOOD)
+	Build.label(arch, "DUEL RING", 2.6, rgb(255, 220, 150))
+
 	-- townsfolk, each at a stall with a striped awning
 	for opens, npc in World.Npcs do
 		local c = at(npc.position) * CFrame.Angles(0, opens == "train" and 2.5 or math.pi, 0)
@@ -544,6 +571,9 @@ end
 
 local function scenery(root)
 	local function clear(x, z, room)
+		if (Vector3.new(x, 0, z) - World.Ring).Magnitude < World.RingSize + 10 + room or x > 100 and x < 130 and math.abs(z - 5) < 7 + room then
+			return false
+		end
 		for _, nest in World.Nests do
 			if (Vector3.new(nest.position.X, 0, nest.position.Z) - Vector3.new(x, 0, z)).Magnitude < room + 20 then
 				return false
@@ -681,7 +711,7 @@ local function scenery(root)
 		vapor(root, Vector3.new(p[1], 1, p[2]), Vector3.new(8, 1, 8), rgb(120, 90, 85), 4)
 		stain(root, "Lava", p[1], p[2], 16, p[1])
 	end
-	for _, corner in { { -82, 0 }, { -85, 28 }, { 84, -8 }, { 82, 26 }, { -150, 10 }, { 155, 6 }, { -48, 32 }, { -180, -15 }, { 180, -18 }, { -188, 180 }, { 188, 180 } } do
+	for _, corner in { { -82, 0 }, { -85, 28 }, { 84, -8 }, { 82, 26 }, { -150, 10 }, { -48, 32 }, { -180, -15 }, { 180, -18 }, { -188, 180 }, { 188, 180 } } do
 		tree(root, Vector3.new(corner[1], 0, corner[2]), random(0.9, 1.3))
 	end
 end

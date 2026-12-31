@@ -244,6 +244,11 @@ do -- looks: earned or bought, never both, never strength
 	for name in Config.Creatures do
 		assert(Style.Fit[name], name)
 	end
-	assert(#Style.list("hat", { Hats = 0 }, {}) == 3 and #Style.list("hat", { Hats = 7 }, {}) == 7 and #Style.list("hat", {}, { Hats = true }) == 7)
+	assert(#Style.list("hat", { Hats = 0 }, {}) == 4 and #Style.list("hat", { Hats = 7 }, {}) == 8 and #Style.list("hat", {}, { Hats = true }) == 8)
+	-- the laurel is won, never bought; wins survive saving
+	d.wins = 4
+	assert(not Style.wear(d, { Hats = true }, "Laurel"))
+	d.wins = 5
+	assert(Style.wear(d, {}, "Laurel") and Rules.sanitize(d, Config).wins == 5 and Rules.sanitize({ wins = "x" }, Config).wins == 0)
 end
 print("rules ok")

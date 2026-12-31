@@ -650,7 +650,35 @@ def halo():
         cone(s, c, o * 0.66 + Vector((0, 0.62, 0)), 0.03, 0.03, (1, 0.8, 0.3), 5)
     return {"Main": s, "Glow": g}
 
-HATS = {"HatParty": party_hat, "HatFlower": flower_crown, "HatHorns": horn_helm, "HatCrown": crown, "HatWizard": wizard_hat, "HatPirate": pirate_hat, "HatHalo": halo}
+def laurel():
+    """golden leaves, open at the front: only for duel champions"""
+    s, g = Sculpt(), Sculpt()
+    gold, deep = (1, 0.86, 0.36), (0.95, 0.66, 0.2)
+    for side in (-1, 1):
+        ring = [math.pi / 2 + side * (0.04 + k / 14 * 2.75) for k in range(15)]
+        pts = [Vector((math.cos(a) * 0.54, 0.05 + 0.1 * k / 14, math.sin(a) * 0.54)) for k, a in enumerate(ring)]
+        tube(s, pts, [0.035 * (1 - k / 20) for k in range(15)], deep, 6)
+        for k in range(1, 15, 2):
+            c = pts[k]
+            o = Vector((c.x, 0, c.z)).normalized()
+            ahead = (pts[k] - pts[k - 1]).normalized()
+            for lift, spread in ((0.75, 0.45), (-0.1, 0.8)):
+                way = (ahead * 0.8 + Vector((0, lift, 0)) + o * spread).normalized()
+                size = 0.44 - 0.009 * k
+                flat_ = way.cross(o).normalized()
+                bm = bmesh.new()
+                bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.5)
+                for v in bm.verts:  # pointed at the end
+                    v.co.x *= 1 - 0.75 * max(0, v.co.z * 2) ** 2
+                m = Matrix((flat_, flat_.cross(way), way)).transposed().to_4x4()
+                bm.transform(Matrix.Translation(c + way * size * 0.5) @ m @ Matrix.Diagonal((0.2, 0.05, size, 1)))
+                s.add(bm, gold, True, lambda q, n, lift=lift: mixc(deep, gold, max(0, min(1, round((0.55 + 0.5 * n.y + 0.2 * lift) * 5) / 5))))
+    s.add(lump((0, 0.06, 0.55), (0.16, 0.16, 0.1), 2, 0, 0), deep, True)
+    g.add(lump((0, 0.17, -0.56), (0.17, 0.2, 0.1), 2, 0, 0), (1, 1, 1), True)
+    hoop(s, 0.53, 0.05, 0.025, deep)
+    return {"Main": s, "Glow": g}
+
+HATS = {"HatLaurel": laurel, "HatParty": party_hat, "HatFlower": flower_crown, "HatHorns": horn_helm, "HatCrown": crown, "HatWizard": wizard_hat, "HatPirate": pirate_hat, "HatHalo": halo}
 
 NATURE = {
     **HATS,

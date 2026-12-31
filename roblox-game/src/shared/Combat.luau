@@ -48,6 +48,9 @@ Combat.SPECIAL_AT = 0.45 -- seconds until it lands
 Combat.DODGE_TIME = 0.45 -- seconds nothing can hurt you
 Combat.DODGE_COOLDOWN = 1.8
 
+-- duels: everyone has the same health and strength, so only timing and dodging decide
+Combat.Duel = { health = 100, seconds = 60, countdown = 3, bite = 2, every = 0.8, reach = 24, special = 20, radius = 7, delay = 0.7, wait = 6, outside = 8, ask = 20 }
+
 -- a special counts as this many bites; it ranks up every ten levels
 function Combat.rank(level)
 	return math.min(1 + level // 10, 6)

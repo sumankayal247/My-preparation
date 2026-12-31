@@ -68,7 +68,8 @@ function Build.label(parent, text, height, color)
 	t.Size = UDim2.new(1, 0, 1, 0)
 	t.BackgroundTransparency = 1
 	t.TextColor3 = color or WHITE
-	t.TextStrokeTransparency = 0.3
+	t.TextStrokeColor3 = Color3.fromRGB(24, 18, 44)
+	t.TextStrokeTransparency = 0
 	t.TextScaled = true
 	t.Font = Enum.Font.FredokaOne
 	t.Text = text

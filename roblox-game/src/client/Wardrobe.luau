@@ -9,43 +9,43 @@ local Build = require(ReplicatedStorage.Shared.Build)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Beasts = require(script.Parent.Beasts)
+local Kit = require(script.Parent.Kit)
 local play = require(script.Parent.Sounds)
 
 local rgb = Color3.fromRGB
-local INK, PAPER, YELLOW, GREEN, GREY = rgb(38, 42, 66), rgb(255, 252, 244), rgb(255, 208, 70), rgb(92, 200, 105), rgb(200, 196, 190)
-local CENTER = Vector2.new(0.5, 0.5)
+local INK, PAPER, GOLD, GREEN, GREY, CENTER = Kit.INK, Kit.PAPER, Kit.GOLD, Kit.GREEN, Kit.GREY, Kit.CENTER
+local make, round, outline, text = Kit.make, Kit.round, Kit.outline, Kit.text
 local ROBUX = utf8.char(0xE002)
 local TABS = { { "hat", "Hats" }, { "trail", "Trails" }, { "home", "Home" } }
 
--- kit: the Hud's own drawing helpers; onWear(id) asks the server
-return function(gui, kit, onWear)
-	local make, round, outline, text = kit.make, kit.round, kit.outline, kit.text
+-- onWear(id) asks the server
+return function(gui, onWear)
 	local Wardrobe = {}
 	local data, packs = nil, {}
 	local tab, chosen = "hat", nil
 	local cards, stage, prices = {}, nil, {}
 
-	local frame = round(make("Frame", gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.86, 0.8), BackgroundColor3 = PAPER, Visible = false, Active = true }), UDim.new(0, 18))
-	make("UISizeConstraint", frame, { MaxSize = Vector2.new(640, 420) })
-	outline(frame, INK, 4)
-	local close = round(make("TextButton", frame, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(40, 34), BackgroundColor3 = rgb(255, 110, 100), Font = Enum.Font.FredokaOne, TextSize = 20, TextColor3 = PAPER, Text = "X" }))
+	local frame, heading, picture, close = Kit.window(gui, Vector2.new(640, 420))
+	heading.Text = "Style"
+	heading.Size = UDim2.new(0.36, -76, 0, 26)
+	Kit.setIcon(picture, "👑")
 
 	-- left: the look on your beast or home
-	local mirror = round(make("Frame", frame, { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(0.36, -12, 1, -20), BackgroundColor3 = rgb(222, 232, 250), ClipsDescendants = true }), UDim.new(0, 14))
-	make("UIGradient", mirror, { Rotation = 90, Color = ColorSequence.new(rgb(255, 255, 255), rgb(196, 204, 236)) })
-	local sparks = make("Frame", mirror, { Size = UDim2.new(1, 0, 1, -82), BackgroundTransparency = 1 })
-	local showing = make("Frame", mirror, { Size = UDim2.new(1, 0, 1, -82), BackgroundTransparency = 1, ZIndex = 2 })
-	local title = text(mirror, { Position = UDim2.new(0, 8, 1, -82), Size = UDim2.new(1, -16, 0, 20), Text = "", ZIndex = 3 })
-	local note = text(mirror, { Position = UDim2.new(0, 8, 1, -61), Size = UDim2.new(1, -16, 0, 14), Text = "", TextColor3 = rgb(85, 90, 118), ZIndex = 3 })
-	local act = round(make("TextButton", mirror, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -16, 0, 36), BackgroundColor3 = GREEN, Font = Enum.Font.FredokaOne, TextSize = 18, TextColor3 = PAPER, Text = "", ZIndex = 3 }))
+	local mirror = Kit.plate(frame, { Position = UDim2.fromOffset(12, 54), Size = UDim2.new(0.36, -12, 1, -66), BackgroundColor3 = rgb(150, 130, 235), ClipsDescendants = true }, rgb(150, 136, 220), 2)
+	Kit.rays(mirror, PAPER, 300, { Position = UDim2.new(0.5, 0, 0.5, -41) })
+	local sparks = make("Frame", mirror, { Size = UDim2.new(1, 0, 1, -88), BackgroundTransparency = 1 })
+	local showing = make("Frame", mirror, { Size = UDim2.new(1, 0, 1, -88), BackgroundTransparency = 1, ZIndex = 2 })
+	local title = Kit.title(mirror, { Position = UDim2.new(0, 8, 1, -88), Size = UDim2.new(1, -16, 0, 22), Text = "", ZIndex = 3 })
+	local note = text(mirror, { Position = UDim2.new(0, 8, 1, -64), Size = UDim2.new(1, -16, 0, 14), Text = "", ZIndex = 3 })
+	local act = Kit.button(mirror, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -7), Size = UDim2.new(1, -16, 0, 40), ZIndex = 3 }, "", GREEN)
 
 	-- right: tabs and cards
 	local buttons = {}
 	for i, info in TABS do
-		local b = round(make("TextButton", frame, { Position = UDim2.new(0.36, 8 + (i - 1) * 84, 0, 10), Size = UDim2.fromOffset(78, 32), Font = Enum.Font.FredokaOne, TextSize = 17, TextColor3 = INK, Text = info[2] }), UDim.new(1, 0))
+		local b = Kit.button(frame, { Position = UDim2.new(0.36, 8 + (i - 1) * 100, 0, 6), Size = UDim2.fromOffset(94, 36), ZIndex = 2 }, ({ "👑", "✨", "🏠" })[i] .. " " .. info[2], GREY)
 		buttons[info[1]] = b
 	end
-	local grid = make("ScrollingFrame", frame, { Position = UDim2.new(0.36, 4, 0, 50), Size = UDim2.new(0.64, -14, 1, -58), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y })
+	local grid = make("ScrollingFrame", frame, { Position = UDim2.new(0.36, 6, 0, 52), Size = UDim2.new(0.64, -16, 1, -62), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, ScrollBarImageColor3 = GOLD, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y })
 	make("UIGridLayout", grid, { CellSize = UDim2.new(1 / 3, -9, 0, 106), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder })
 	make("UIPadding", grid, { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4) })
 
@@ -132,10 +132,11 @@ return function(gui, kit, onWear)
 			local item = Style.Items[id]
 			local mine = Style.owns(id, data, packs)
 			local on = worn[tab] == id
-			card.ring.Color = id == chosen and YELLOW or on and GREEN or INK
+			card.ring.Color = id == chosen and GOLD or on and GREEN or rgb(120, 106, 184)
 			card.ring.Thickness = (id == chosen or on) and 4 or 2
-			card.note.Text = on and "WEARING" or mine and "Yours" or item.pack and Style.Packs[item.pack].title or "🔒 " .. item.how
-			card.note.TextColor3 = (on or mine) and rgb(50, 140, 70) or rgb(95, 100, 125)
+			card.note.Text = on and "WEARING" or mine and "Yours" or item.pack and Style.Packs[item.pack].title or item.how
+			card.note.TextColor3 = (on or mine) and rgb(160, 245, 140) or Kit.MUTED
+			card.lock.Visible = not mine
 		end
 		local item = Style.Items[chosen]
 		if not item then
@@ -143,27 +144,23 @@ return function(gui, kit, onWear)
 		end
 		local mine = Style.owns(chosen, data, packs)
 		title.Text = item.title
-		act.AutoButtonColor = true
-		act.BackgroundColor3 = GREEN
 		if mine then
 			note.Text = "Looks only, never strength"
-			act.Text = worn[tab] == chosen and (tab == "home" and "Use the normal home" or "Take off") or tab == "home" and "Use this home" or "Wear"
-			act.BackgroundColor3 = worn[tab] == chosen and rgb(255, 150, 90) or GREEN
+			local words = worn[tab] == chosen and (tab == "home" and "Use the normal home" or "Take off") or tab == "home" and "Use this home" or "Wear"
+			Kit.dress(act, words, worn[tab] == chosen and Kit.ORANGE or GREEN)
 		elseif item.pack then
 			note.Text = Style.Packs[item.pack].text
-			act.Text = `Get {Style.Packs[item.pack].title}  {priceOf(item.pack)}`
+			Kit.dress(act, `Get {Style.Packs[item.pack].title}  {priceOf(item.pack)}`, GREEN)
 		else
 			note.Text = "Free: earn it by playing"
-			act.Text = item.how
-			act.BackgroundColor3 = GREY
-			act.AutoButtonColor = false
+			Kit.dress(act, "🔒 " .. item.how, GREY, true)
 		end
 	end
 
 	local function showTab(kind)
 		tab = kind
 		for name, b in buttons do
-			b.BackgroundColor3 = name == kind and YELLOW or rgb(232, 226, 214)
+			Kit.dress(b, nil, name == kind and Kit.PINK or GREY)
 		end
 		for _, card in cards do
 			card.frame:Destroy()
@@ -173,7 +170,8 @@ return function(gui, kit, onWear)
 		chosen = Style.worn(data, packs)[kind] or ids[1]
 		for i, id in ids do
 			local item = Style.Items[id]
-			local card = round(make("TextButton", grid, { Text = "", BackgroundColor3 = item.pack and rgb(255, 240, 205) or rgb(226, 240, 226), LayoutOrder = i }))
+			local card = round(make("TextButton", grid, { Text = "", BackgroundColor3 = Kit.deep(item.pack and GOLD or rgb(90, 190, 230)), LayoutOrder = i }))
+			Kit.shade(card, Color3.new(1, 1, 1), rgb(120, 110, 145))
 			local ring = outline(card, INK, 2)
 			if kind == "trail" then
 				for j, color in item.colors do
@@ -197,7 +195,8 @@ return function(gui, kit, onWear)
 				end
 			end
 			text(card, { Position = UDim2.new(0, 4, 1, -35), Size = UDim2.new(1, -8, 0, 17), Text = item.title })
-			cards[id] = { frame = card, ring = ring, note = text(card, { Position = UDim2.new(0, 4, 1, -18), Size = UDim2.new(1, -8, 0, 13), Text = "" }) }
+			local lock = Kit.icon(card, "🔒", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), Size = UDim2.fromOffset(26, 26), ZIndex = 3 })
+			cards[id] = { lock = lock, frame = card, ring = ring, note = text(card, { Position = UDim2.new(0, 4, 1, -18), Size = UDim2.new(1, -8, 0, 13), Text = "" }) }
 			card.Activated:Connect(function()
 				play("swap")
 				chosen = id
@@ -238,7 +237,7 @@ return function(gui, kit, onWear)
 		frame.Visible = on
 		if on then
 			showTab(kind or tab)
-			kit.pop(frame)
+			Kit.pop(frame)
 		else -- nothing is kept or drawn while it's shut
 			for _, card in cards do
 				card.frame:Destroy()

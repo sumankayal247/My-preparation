@@ -559,6 +559,7 @@ local function placeChest(zone)
 	chest:AddTag("Chest")
 	Wild.chests[zone] = chest
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by client/Prompts
 	prompt.ActionText = "Open"
 	prompt.ObjectText = "Hidden chest"
 	prompt.HoldDuration = 0.4

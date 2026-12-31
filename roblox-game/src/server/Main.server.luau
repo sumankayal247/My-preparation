@@ -15,6 +15,7 @@ local World = require(Shared.World)
 local Zones = require(Shared.Zones)
 local Journey = require(Shared.Journey)
 local Data = require(script.Parent.Data)
+local Duel = require(script.Parent.Duel)
 local Wild = require(script.Parent.Wild)
 
 -- players pass through each other, so nobody can block a gate or be used as a ladder
@@ -60,6 +61,9 @@ local function sync(player)
 		player:SetAttribute("Best", Rules.best(s.data, Config))
 		player:SetAttribute("BestLevel", s.data.creatures[Rules.best(s.data, Config)])
 		player:SetAttribute("Score", math.floor(s.data.earned))
+		if s.winStat then
+			s.winStat.Value = s.data.wins
+		end
 		local look = Style.worn(s.data, s.packs)
 		player:SetAttribute("Hat", look.hat)
 		player:SetAttribute("Trail", look.trail)
@@ -113,7 +117,7 @@ end
 local function reward(player, coins, xp, position)
 	local s = sessions[player]
 	coins *= Journey.boost(s.data, "coins") * Combat.coins(s.data)
-	xp *= Journey.boost(s.data, "xp") * Combat.gearBonus(s.data, "charm")
+	xp *= (s.friends and Journey.FRIEND_XP or 1) * Journey.boost(s.data, "xp") * Combat.gearBonus(s.data, "charm")
 	Rules.gain(s.data, coins)
 	player:SetAttribute("Coins", s.data.coins)
 	local gained = Journey.addXp(s.data, xp)
@@ -201,6 +205,7 @@ for _, plot in plots do
 	plot.trim = plot.floor.Parent.Trim
 	plot.floorColor, plot.trimColor = plot.floor.Color, plot.trim.Color
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by client/Prompts
 	prompt.ActionText = "Upgrade house"
 	prompt.HoldDuration = 0.5
 	prompt.MaxActivationDistance = 9
@@ -299,6 +304,7 @@ for _, nest in World.Nests do
 	egg:AddTag("NestEgg")
 	Build.label(egg.PrimaryPart, oddsText(nest.kind), 4.5, Config.Tiers[Config.Eggs[nest.kind].tier].color)
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by client/Prompts
 	prompt.ActionText = "Grab"
 	prompt.ObjectText = Config.Eggs[nest.kind].tier .. " egg"
 	prompt.HoldDuration = 0.8
@@ -410,7 +416,7 @@ end)
 
 Equip.OnServerEvent:Connect(function(player, name)
 	local s = allowed(player)
-	if s and type(name) == "string" and s.data.creatures[name] then
+	if s and type(name) == "string" and s.data.creatures[name] and not Duel.busy(player) then
 		s.data.equipped = name
 		sync(player)
 	end
@@ -426,8 +432,19 @@ end)
 
 -- fighting and growing: special, dodge, learn + talent, forget, forge + piece, wear + look
 local SKILLS = {
-	special = Wild.special,
+	special = function(player)
+		(Duel.busy(player) and Duel.special or Wild.special)(player)
+	end,
 	dodge = Wild.dodge,
+	duel = function(player, _, id)
+		Duel.ask(player, id)
+	end,
+	accept = function(player, _, id)
+		Duel.answer(player, id, true)
+	end,
+	refuse = function(player, _, id)
+		Duel.answer(player, id, false)
+	end,
 	learn = function(player, s, id)
 		-- "might5" spends up to five points at once
 		local many = type(id) == "string" and id:sub(-1) == "5"
@@ -548,6 +565,36 @@ local function onCharacter(player, character)
 	end)
 end
 
+-- playing with a friend on the same server gives a little more XP
+local function meetFriends()
+	local list = {}
+	for player, s in sessions do
+		if s.ready then
+			table.insert(list, player)
+		end
+	end
+	local has = {}
+	for i, a in list do
+		for j = i + 1, #list do
+			local b = list[j]
+			local ok, friends = pcall(a.IsFriendsWithAsync, a, b.UserId)
+			if ok and friends then
+				has[a], has[b] = true, true
+			end
+		end
+	end
+	for _, player in list do
+		local s = sessions[player]
+		if s and s.friends ~= has[player] then
+			s.friends = has[player]
+			player:SetAttribute("WithFriend", s.friends)
+			if s.friends then
+				Notice:FireClient(player, "A friend is here: +10% XP together!", "upgrade")
+			end
+		end
+	end
+end
+
 local function join(player)
 	local taken = {}
 	for _, s in sessions do
@@ -597,6 +644,10 @@ local function join(player)
 	local coins = Instance.new("NumberValue")
 	coins.Name = "Coins"
 	coins.Parent = stats
+	local wins = Instance.new("IntValue")
+	wins.Name = "Duel wins"
+	wins.Parent = stats
+	s.winStat = wins
 	stats.Parent = player
 	s.coinStat = coins
 
@@ -612,6 +663,7 @@ local function join(player)
 	player:LoadCharacter()
 	sync(player)
 	player:SetAttribute("Ready", true)
+	task.spawn(meetFriends)
 	-- what they bought arrives a moment later, so a slow answer never holds up joining
 	for pack, id in Config.Passes do
 		if id > 0 then
@@ -658,7 +710,9 @@ Players.PlayerRemoving:Connect(function(player)
 	plot.sign.Text = "Empty plot"
 	plot.floor.Color, plot.floor.Material, plot.trim.Color = plot.floorColor, Enum.Material.Grass, plot.trimColor
 	plot.prompt.Enabled = false
+	Duel.leave(player)
 	sessions[player] = nil
+	task.spawn(meetFriends)
 	for _, other in sessions do
 		other.robbedBy[s] = nil
 	end
@@ -816,12 +870,34 @@ Wild.start({
 	end,
 })
 
+Duel.start({
+	sessions = sessions,
+	rootOf = rootOf,
+	tell = function(player, ...)
+		Notice:FireClient(player, ...)
+	end,
+	fight = function(player, ...)
+		Fight:FireClient(player, ...)
+	end,
+	act = act,
+	sync = sync,
+	calm = function(player)
+		local s = sessions[player]
+		if s.power then
+			s.power.activeUntil = math.min(s.power.activeUntil, os.clock())
+		end
+		refresh(player)
+		PowerUsed:FireClient(player, nil, 0, s.power and math.max(s.power.readyAt - os.clock(), 0) or 0)
+	end,
+})
+
 local since, wildSince = 0, 0
 RunService.Heartbeat:Connect(function(dt)
 	since += dt
 	wildSince += dt
 	if wildSince >= 0.1 then
 		Wild.step(math.min(wildSince, 0.3))
+		Duel.step(wildSince)
 		wildSince = 0
 	end
 	if since >= 0.05 then

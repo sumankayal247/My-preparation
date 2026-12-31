@@ -84,7 +84,7 @@ Session rules:
 
 ## 8. Data & facts (exact)
 - Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
-- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 29, sent as Published (players still can't join: the game is private).
+- Game's current Roblox name: "Critter Clash: Beast RPG". Visibility: PRIVATE. Latest version: 32, sent as Published (players still can't join: the game is private).
 - API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
 
 - Looks (version 28): `shared/Style.luau` lists 7 hats, 6 trails, 4 home themes; 6 are earned by playing, 11 come in 3 packs. Window: Beasts > Style, or Mira's shop (`client/Wardrobe.luau`). Packs and Quick Powers stay hidden until their pass numbers are set in `Config.Passes`; the API key can't create passes (403), so the user makes them (text, prices and images in `store/`) and sends the numbers. Real purchases are untested until then.
@@ -134,8 +134,11 @@ How to work:
 - Known traps: Roblox turns imported models half a turn, and `pack_meshes.py` undoes it. Pieces named Glow, Roof and Trim are coloured by the game. The houses look white in previews only.
 
 ## 11. Next steps
-1. **Next action:** get the user's playtest feedback on version 24 (user played 23: grass was too long, now shortened) (Studio → File → Open from Roblox → My Game → Play) and fix what they find.
-2. Next ideas: friend duels, build choices at levels 10 and 20, carrying boss eggs home.
+1. **Next action:** get the friend test's results on version 32 and fix what they find. New in 32, tested only with simulated players: friend duels, the Friends window (invite, add friend, duel) and the restyled interface. Check them on a real phone.
+   - Duels: `src/server/Duel.luau`, numbers in `Combat.Duel`, ring at `World.Ring`, test `tests/cloud/duel.luau`. Everyone has equal health and strength; nobody loses anything; 5 wins earn the Champion Laurel hat. A friend on the same server gives +10% XP.
+   - Interface: `src/client/Kit.luau` holds all colours, buttons, windows and icons (sheet made by `tools/make_icons.mjs`; Microsoft Fluent Emoji, MIT licence); `Prompts.luau` draws the Talk/Grab/Open prompts.
+   - Share link (players can join only once the game is Public): https://www.roblox.com/games/114699859029861
+2. Next ideas: build choices at levels 10 and 20, carrying boss eggs home.
 3. Passes are live; next the friend test (with playtesters), then the user sets the game to Public.
 4. Shop with avatar items.
 5. Before opening to players: the user sets the name, description, icon, thumbnail (all in `store/`) and max players 12 in the Creator Dashboard, and answers the content questions. The API key may not change these ("Scope not authorized").

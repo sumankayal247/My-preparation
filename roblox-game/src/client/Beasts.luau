@@ -242,6 +242,14 @@ local function stepCompanions(dt, eye, guardian)
 			Beasts.attack(pet.rig)
 		end
 		pet.prey = Beasts.prey and Beasts.prey(root.Position) or nil
+		local rival = other:GetAttribute("Duel")
+		if rival then -- in the ring it goes for the other one's beast
+			for against, theirs in companions do
+				if against.UserId == rival then
+					pet.prey = { at = theirs.at, scale = theirs.rig.scale }
+				end
+			end
+		end
 		local close = (guardian - pet.at) * Vector3.new(1, 0, 1)
 		pet.foe = close.Magnitude < 32 and pet.speed < 9 and guardian * Vector3.new(1, 0, 1) or pet.prey and pet.speed < 9 and pet.prey.at or nil
 		if close.Magnitude < 32 and not pet.prey and os.clock() > (pet.rest or 0) then

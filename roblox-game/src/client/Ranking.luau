@@ -43,7 +43,7 @@ local function addScreen(screen)
 		gui.LightInfluence = 0
 		gui.Brightness = 1.4
 		gui.MaxDistance = 260
-		text(gui, 0.05, 0.6, { Text = "TOP PLAYERS", Position = UDim2.fromScale(0.05, 0.03), Size = UDim2.fromScale(0.6, 0.11), TextColor3 = MEDALS[1] })
+		text(gui, 0.05, 0.6, { Font = Enum.Font.LuckiestGuy, Text = "TOP PLAYERS", Position = UDim2.fromScale(0.05, 0.03), Size = UDim2.fromScale(0.6, 0.11), TextColor3 = MEDALS[1] })
 		text(gui, 0.7, 0.25, { Text = "● LIVE", Position = UDim2.fromScale(0.7, 0.045), Size = UDim2.fromScale(0.25, 0.08), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = rgb(255, 90, 90) })
 		local rows = {}
 		for i = 1, ROWS do
