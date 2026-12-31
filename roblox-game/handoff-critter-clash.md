@@ -1,0 +1,155 @@
+# active-memory handoff: Critter Clash (Roblox game)
+
+**Handoff #1** · 2026-12-31 · Lineage: #1 (2026-12-31): concept, full game, custom models, live tests, private publish, redesign to fierce beasts with 8 tiers
+
+## 0. Instructions for Claude (read first)
+
+You are continuing work from a previous chat. That chat is gone; this file is the complete context and the source of truth.
+
+1. Read this whole file before replying.
+2. Follow sections 3 (Style), 4 (Hard rules) and 5 (Corrections) in every reply, for the rest of this chat. They override your defaults.
+3. Use the values in section 8 exactly. Never round, re-estimate, or "correct" them.
+4. Do not suggest anything listed in section 7 (Changed / rejected) again unless the user brings it up.
+5. Code word: Start every reply with exactly "Yes Boss!"
+6. Your first reply: at most 5 lines covering the goal, the current state, and the next step (section 11). Mention any files from section 13 that were not attached. Ask the questions in section 12 if there are any. End with "Ready to continue with <next step>?" Then wait for the user's go.
+
+## 1. Mission
+- **Goal:** a Roblox game that earns the user money, built and published by Claude from the cloud container.
+- **Done looks like:** published to players, looks "like it took years of development", never looks broken, smooth on phone and PC, players spend time and Robux on it.
+- **Why it matters / context:** the user wants earnings. They were told earnings are not guaranteed.
+
+## 2. About the user (as relevant to this work)
+- Uses Linux (Ubuntu). Roblox Studio runs there through Vinegar (`flatpak run org.vinegarhq.Vinegar run`), an unofficial tool.
+- New to Roblox development: needs exact click-by-click or command-by-command steps.
+- Does the playtesting; Claude cannot open Studio or play.
+
+## 3. Style & communication
+- **Language:** simple English.
+- **Tone:** direct, no fluff.
+- **Reply length:** brief and to the point.
+- **Formatting:** short lists or small tables; each shell command in its own `bash` block.
+- **Working style:** quality over speed; decide sensible defaults and build; show preview images.
+- **Avoid:** step-by-step progress messages; they waste the user's tokens.
+
+## 4. Hard rules (word for word)
+1. "keep explanation brief and to the point. also on side note don't report to me every little thing you do you are wasting my tokens"
+2. "take your time no point of haste the game should look like it took years of development, and not look broken from any point"
+3. "player spawn in in hteir own plot of land. and the power ups like invisibility will be like for 10 sec and hten cooldown of 40 sec, so as to not make them overpowered also we can charge them to reguce cooldown that way."
+4. "the mini games will be only asmall part of the game a looped timmed event that is just their for extra cash. we need a more good gameplay in hte main game"
+5. "make pets of different shape and structure all different species"
+6. "give them tier, commoun, uncommon, rear, epic, legendary, mythycal, demigod, god tiers do theise for weapons and all collectibles if any in game."
+7. "rojo, Luan, Git, Blender use whatever you need"
+
+Paraphrased user requirements:
+- Every new player gets a tutorial guide.
+- Mobile friendly: few, simple buttons, nothing hiding the main screen.
+- Good sound effects: free Roblox ones, or own ones where needed.
+- The horizon must have faraway scenery and not just end.
+- Custom 3D objects so it is not run-of-the-mill.
+- Optimised for phone and PC: no stuttering or buffering.
+- Check every way players can break the game (economy, powers, spawn camping) and guard against it.
+- Review your own files for errors and better plans.
+
+Session rules:
+- Work only on branch `claude/eager-gates-hsejzm` of `sumankayal247/my-preparation`; commit and push there. No pull request unless asked.
+- Never ask for keys in chat. No subagents unless asked.
+
+## 5. Corrections log
+| # | Claude did | The user wanted |
+|---|---|---|
+| 1 | Proposed co-op horror "Closing Time" | "more competetiv gaming" |
+| 2 | Made mini-games the main loop | Mini-games only a small, looped, timed event for extra cash; stronger main gameplay |
+| 3 | Sent many small progress messages | Brief replies, no reporting of every little step |
+| 4 | Made round, cute critters | "too cute looking and not intimidating adn cool and op enough" |
+| 5 | Critters shared one body shape | "why all pets look the same": different shape, structure and species for each |
+| 6 | Used 3 rarities | 8 tiers, for weapons and all collectibles too |
+
+## 6. Decisions
+| Decision | Why |
+|---|---|
+| Game is Critter Clash: own plot → raid wild nests past the Guardian → carry the egg home (slower, stealable in the wild) → hatch → beast earns coins and gives a power → upgrade house | User approved egg heists as main gameplay |
+| Mix of collecting, roleplay, RPG and competitive ideas | User asked for all of these |
+| Powers: speed, invisible, wall climb; 10s use, 40s cooldown | User's call |
+| Paid pass shortens cooldown to 25s, never to zero | Earns Robux without being overpowered |
+| Avatar item shop: sell other creators' items first (40% cut) | Costs nothing to start; Claude's advice, user did not object |
+| Build from code with Rojo, not by hand in Studio | Versioned and publishable from the cloud |
+
+## 7. Changed / rejected
+- ❌ "Closing Time" co-op horror (user wanted competitive)
+- Last-survivor mini-game rounds as main game → egg heists (less scope to earn; mini-games stay as a small event)
+- Buying many power-ups with Robux → powers come from beasts, Robux only shortens the cooldown
+- Cute critters Zip, Bolt, Comet, Wisp, Phantom, Gecko, Mossy, Titan → Voltfang, Razorclaw, Infernyx, Wraithcoil, Dreadlich, Spineback, Venomire, Magmaw. Shade kept its name but has a new model
+- Common / Rare / Legendary → 8 tiers
+- House costs 750 / 3000 / 12000 → 1500 / 12000 / 100000 (higher tiers earn more)
+
+## 8. Data & facts (exact)
+- Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
+- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 10, sent as Published.
+- API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
+
+| Beast | Species | Power | Tier | Coins/s |
+|---|---|---|---|---|
+| Voltfang | storm wolf | Speed | Common | 1 |
+| Spineback | armoured lizard | Climb | Uncommon | 3 |
+| Shade | hooded wraith | Invisible | Rare | 7 |
+| Razorclaw | scythe raptor | Speed | Epic | 16 |
+| Venomire | crystal spider | Climb | Epic | 18 |
+| Wraithcoil | cobra | Invisible | Legendary | 45 |
+| Magmaw | lava ape | Climb | Mythical | 120 |
+| Infernyx | dragon | Speed | Demigod | 320 |
+| Dreadlich | skeletal reaper | Invisible | God | 900 |
+
+| Egg | Tier | Odds % |
+|---|---|---|
+| Meadow | Common | Voltfang 52, Spineback 28, Shade 13, Razorclaw 4, Venomire 2.5, Wraithcoil 0.5 |
+| Cave | Epic | Spineback 30, Shade 30, Razorclaw 17, Venomire 14, Wraithcoil 7, Magmaw 1.8, Infernyx 0.2 |
+| Tower | Mythical | Razorclaw 30, Venomire 28, Wraithcoil 25, Magmaw 12, Infernyx 4, Dreadlich 1 |
+
+- House cost / multiplier: 0 / 1, 150 / 1.5, 1500 / 2, 12000 / 3, 100000 / 5
+- 12 plots, 9 nests in 3 zones. `CooldownPassId = 0`, so the pass is not on sale yet.
+- Roblox rules given to the user: free publishing reaches players 16+ and Trusted Friends. Under-16s need a one-time 1,000 Robux fee or 2 months of Roblox Plus/Premium, plus 2-step verification, a suitable rating and 100 plays from engaged 16+ players within 60 days.
+- Selling others' avatar items earns 40%; own items earn 70% in-game and 30% elsewhere. Item earnings are held 30 days.
+- About 10 audio uploads used in December 2026 (limit 10 a month without ID verification, 100 with).
+
+## 9. People, terms & names
+- **People:** none besides the user.
+- **Terms & nicknames:** "pets" = beasts. "Guardian" = the giant demon guarding the wild. "Stew" = the user's /buddy pet; do not speak for it.
+- **Names in use:** code still says `critter` / `Creatures` internally; players see "Beasts".
+
+## 10. Work state
+| Item | Status | Version / location | Notes |
+|---|---|---|---|
+| Game code | Working, private | `roblox-game/src/` | Not played by a real person |
+| Beasts, Guardian, eggs, dead trees, spires | Done | `roblox-game/tools/beasts.py`, packed in `src/shared/Meshes.rbxm` (30 models) | Models are solid pieces; motion is whole-body, no leg animation |
+| Tiers | Done for beasts and eggs | `Config.Tiers`, order 1–8 | Mythical and up is announced to the server |
+| Equipped beast follows its player; auras from Rare up; darker air deeper in the wild | Done | `src/client/Effects.luau`, `Build.aura` | Never seen in the real game |
+| Sounds and music | Uploaded | IDs in `src/shared/Config.luau` | Checked by numbers, never listened to |
+| Live tests | Pass on version 10 | `tests/cloud/` | Server 36 of 36; client 0 errors; models placed correctly |
+| Phone performance | Not measured | | |
+| Weapons | Not started | | Not designed |
+| Mini-game event, cooldown pass, shop | Not started | | |
+| Design notes and abuse protections | Current | `docs/superpowers/specs/2026-12-31-critter-clash-design.md` | |
+
+How to work:
+- `roblox-game/README.md` explains the tools. `tools/upload.sh Saved` checks, builds and uploads; `Published` makes it live.
+- Run `python3 tests/cloud/run.py tests/cloud/<server|client|models>.luau <version>` for each test, all three at once.
+- A fresh container may need rojo, lune and Python `bpy`, `numpy`, `scipy`, `scikit-image`, `pillow` installed again. Exported model files are not in Git; `make_meshes.py` recreates them.
+- Known traps: Roblox turns imported models half a turn, and `pack_meshes.py` undoes it. Pieces named Glow, Roof and Trim are coloured by the game. The houses look white in previews only.
+
+## 11. Next steps
+1. **Next action:** get the user's playtest feedback on version 10 (Studio → File → Open from Roblox → My Game → Play) and fix what they find.
+2. Design weapons with the user, then build them with the 8 tiers.
+3. Timed mini-game event for extra coins.
+4. Cooldown pass: user creates it on Roblox, then set `CooldownPassId`.
+5. Shop with avatar items.
+6. Before opening to players: user sets max players to 12, renames the game, and completes the content questionnaire and audience settings.
+
+## 12. Open questions ⚠️
+- Weapons: what should they do? Candidates: knock the egg out of a thief's hands, stun the Guardian, or fight other players.
+- How did the playtest go?
+
+## 13. Re-attach checklist
+- [ ] `handoff-critter-clash.md`: this file. Everything else is on branch `claude/eager-gates-hsejzm`; start the new chat with the `my-preparation` repository and the Default environment.
+
+---
+<sub>Audit: 13/13 sections · 7 rules · 6 corrections · 50+ data points · secrets removed: yes · generated by active-memory</sub>

@@ -12,7 +12,7 @@ local function takeMeshes()
 	local list = {}
 	for _, m in Build.placed do
 		local s = type(m.scale) == "number" and { m.scale, m.scale, m.scale } or { m.scale.X, m.scale.Y, m.scale.Z }
-		table.insert(list, { name = m.name, cf = { m.cf:GetComponents() }, scale = s })
+		table.insert(list, { name = m.name, cf = { m.cf:GetComponents() }, scale = s, glow = m.glow and { m.glow.R, m.glow.G, m.glow.B } })
 	end
 	Build.placed = {}
 	return list
@@ -51,7 +51,7 @@ for i, plot in plots do
 	Build.house((i - 1) % 5 + 1, plot.house, plot.tint, map)
 	for slot, name in names do
 		if slot <= i then
-			Build.critter(name, plot.slots[slot], 1, map)
+			Build.critter(name, plot.slots[slot] * CFrame.new(0, 1.6 * Config.Creatures[name].scale, 0), Config.Creatures[name].scale, map)
 		end
 	end
 end
@@ -63,7 +63,7 @@ Build.guardian(CFrame.new(World.Lair) * CFrame.Angles(0, math.pi, 0), map)
 local mapMeshes = takeMeshes()
 local lineup = roblox.Instance.new("Folder")
 for i, name in names do
-	Build.critter(name, CFrame.new((i - 5) * 5, 3, 0), 1, lineup)
+	Build.critter(name, CFrame.new((i - 5) * 9, 1.6, 0), 1, lineup)
 end
 for level = 1, 5 do
 	Build.house(level, CFrame.new((level - 3) * 25, 0, 22), Config.Creatures[names[level]].color, lineup)

@@ -37,7 +37,7 @@ end
 
 local function tree(parent, position, size, autumn)
 	local base = at(position) * CFrame.Angles(0, random(0, 6), 0)
-	if Build.mesh(autumn and "TreeC" or random(0, 1) < 0.5 and "TreeA" or "TreeB", base, size, parent) then
+	if Build.mesh(autumn and "DeadTree" or random(0, 1) < 0.5 and "TreeA" or "TreeB", base, size, parent) then
 		disc(parent, 9 * size, 1.7 * size, base * at(0, 4.5 * size, 0), DARKWOOD, { transparency = 1, shadow = false })
 		return
 	end
@@ -284,8 +284,8 @@ local function plots(root)
 			local base = c * at(side * 16.5, 0, z)
 			disc(m, 1.4, 5, base * at(0, 1, 0), rgb(235, 235, 245))
 			disc(m, 0.3, 4.2, base * at(0, 1.75, 0), tint, { shadow = false })
-			-- critters look toward the path in the middle
-			slots[slot] = base * at(0, 3.5, 0) * CFrame.Angles(0, side * math.pi / 2, 0)
+			-- beasts look toward the path in the middle
+			slots[slot] = base * at(0, 1.9, 0) * CFrame.Angles(0, side * math.pi / 2, 0)
 		end
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Name = "Spawn"
@@ -307,8 +307,8 @@ end
 
 local function wild(root)
 	-- darker ground the deeper you go
-	part(root, Vector3.new(392, 0.2, 130), at(0, 0, -215), rgb(105, 160, 110), { material = "Grass", shadow = false })
-	part(root, Vector3.new(392, 0.2, 110), at(0, 0.02, -335), rgb(150, 125, 175), { material = "Grass", shadow = false })
+	part(root, Vector3.new(392, 0.2, 130), at(0, 0, -215), rgb(72, 108, 88), { material = "Grass", shadow = false })
+	part(root, Vector3.new(392, 0.2, 110), at(0, 0.02, -335), rgb(74, 62, 96), { material = "Grass", shadow = false })
 	path(root, 10, Vector3.new(0, 0, World.Border), Vector3.new(0, 0, -130), 0.05)
 
 	-- the Guardian's lair
@@ -397,6 +397,15 @@ local function scenery(root)
 		local x, z = random(-190, 190), random(-380, -48)
 		if clear(x, z, 2) then
 			rock(root, Vector3.new(x, 0, z), random(1.5, 5), z < -280 and rgb(145, 130, 165) or ROCK)
+		end
+	end
+	for _ = 1, 34 do
+		local x, z = random(-190, 190), random(-385, -150)
+		if clear(x, z, 5) then
+			local size = random(0.6, 1.5)
+			if Build.mesh("Spire", at(x, 0, z) * CFrame.Angles(0, random(0, 6), 0), size, root) then
+				disc(root, 8 * size, 4.5 * size, at(x, 4 * size, z), DARKROCK, { transparency = 1, shadow = false })
+			end
 		end
 	end
 	for _ = 1, 24 do

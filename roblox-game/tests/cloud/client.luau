@@ -10,7 +10,7 @@ for _, name in { "State", "Notice", "Hatched", "PowerUsed" } do
 end
 local guard = Build.part(workspace, Vector3.new(4, 4, 4), CFrame.new(World.Lair), Color3.new(), { name = "Guardian" })
 local egg = Build.egg("Meadow", CFrame.new(0, 3, -80), 1, workspace) egg:SetAttribute("Kind", "Meadow") egg:AddTag("NestEgg")
-Build.critter("Zip", CFrame.new(0, 3, 0), 1, workspace):AddTag("Critter")
+Build.critter("Voltfang", CFrame.new(0, 3, 0), 1, workspace):AddTag("Critter")
 
 local me = Instance.new("Folder")
 local guiHolder = Instance.new("Folder") guiHolder.Name = "PlayerGui" guiHolder.Parent = me
@@ -46,21 +46,21 @@ end)
 local main = Instance.new("ModuleScript") main.Source = client.Main.Source main.Parent = client
 require(main)
 local Hud = require(client.Hud)
-local data = { coins = 5, house = 1, step = 1, equipped = "Zip", creatures = { Zip = 2, Gecko = 1 } }
+local data = { coins = 5, house = 1, step = 1, equipped = "Voltfang", creatures = { Voltfang = 2, Spineback = 1 } }
 local function frames(n) for _ = 1, n do frame:Fire(1 / 60) task.wait() end end
 events.State:Fire(data, false) frames(3)
 for step = 2, 4 do data.step = step events.State:Fire(data, false) frames(3) end
 events.Notice:Fire("Run home!", "grab") frames(3)
-data.equipped = "Gecko" events.State:Fire(data, false)
+data.equipped = "Spineback" events.State:Fire(data, false)
 events.PowerUsed:Fire("Climb", 10, 50) frames(5)
 guard:SetAttribute("Chasing", 1) guard.CFrame = CFrame.new(20, 0, -150) frames(20)
 me:SetAttribute("Invisible", true) frames(3) me:SetAttribute("Invisible", false) frames(3)
 for _, kind in { "Meadow", "Cave", "Tower" } do
-	task.spawn(Hud.hatch, "Phantom", 1, true, kind)
+	task.spawn(Hud.hatch, "Dreadlich", 1, true, kind)
 	frames(120)
 end
-Hud.onEquip("Zip") Hud.onEquip("Titan")
-assert(shared.Mock.equipped == "Zip")
+Hud.onEquip("Voltfang") Hud.onEquip("Magmaw")
+assert(shared.Mock.equipped == "Voltfang")
 egg.Parent = nil frames(2) egg.Parent = workspace frames(3)
 local t = os.clock()
 for _ = 1, 200 do frame:Fire(1 / 60) end

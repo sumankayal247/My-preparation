@@ -29,11 +29,20 @@ local function compare(name, a, b, slack)
 	a:Destroy() b:Destroy()
 end
 local cf = CFrame.new(5, 10, -7) * CFrame.Angles(0, math.pi / 2, 0)
-for name in Config.Creatures do compare(name, Build.critter(name, cf, 1), Plain.critter(name, cf, 1), 1.2) end
-for kind in Config.Eggs do compare(kind, Build.egg(kind, cf, 0.8), Plain.egg(kind, cf, 0.8), 0.8) end
+for name, info in Config.Creatures do
+	local m = Build.critter(name, CFrame.new(0, 1.6, 0), 1, workspace)
+	local box, size = m:GetBoundingBox()
+	local feet = box.Position.Y - size.Y / 2
+	local ok = m.PrimaryPart and m:FindFirstChild("Glow") and m.Glow.Material == Enum.Material.Neon and math.abs(feet) < 0.6
+	if not ok then bad += 1 end
+	print(ok and "ok  " or "BAD ", name, "size", size, "feet", feet)
+	Build.aura(m, name)
+	m:Destroy()
+end
+for kind in Config.Eggs do assert(Build.egg(kind, cf, 0.8).PrimaryPart) end
 for level = 1, 5 do compare("House" .. level, Build.house(level, cf, Color3.new(1, 0, 0)), Plain.house(level, cf, Color3.new(1, 0, 0)), 3) end
-compare("Guardian", Build.guardian(cf), Plain.guardian(cf), 3)
-local critter = Build.critter("Zip", cf, 1)
+local g = Build.guardian(cf) for _, n in { "Body", "Glow", "ArmL", "ArmR", "LegL", "LegR" } do assert(g:FindFirstChild(n), n) end
+local critter = Build.critter("Voltfang", cf, 1)
 critter:PivotTo(CFrame.new(0, 50, 0))
 print("pivot ok", (critter:GetPivot().Position - Vector3.new(0, 50, 0)).Magnitude < 0.01)
 local t = os.clock()

@@ -9,6 +9,7 @@ import bmesh
 import numpy as np
 from mathutils import Matrix, Vector, noise
 from skimage.measure import marching_cubes
+from beasts import BEASTS, Beast
 
 SWAP = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Roblox Y-up to Blender Z-up
 
@@ -141,55 +142,6 @@ def decimate(bm, target):
 
 def mixc(a, b, t):
     return tuple(x + (y - x) * t for x, y in zip(a, b))
-
-def critter(parts):
-    s = Sculpt()
-    groups = {}
-    for p in parts:
-        groups.setdefault(tuple(round(c, 3) for c in p["color"]), []).append(p)
-    main = next(tuple(round(c, 3) for c in p["color"]) for p in parts if p["name"] == "Body")
-    for rgb, group in groups.items():
-        eggs = [p for p in group if p["shape"] == "Egg"]
-        if rgb == main:
-            low = min(p["cf"][1] - p["size"][1] / 2 for p in eggs)
-            s.add(decimate(blend(eggs, 0.45), 1500), rgb, True)
-        else:
-            for p in eggs:
-                s.add(ball(p, 3 if max(p["size"]) > 0.95 else 2 if max(p["size"]) > 0.45 else 1), rgb, True)
-        for p in group:
-            if p["shape"] != "Egg":
-                s.add(solid(p, 0.06, sides=16), rgb, False)
-    return {"Main": s}
-
-def egg(parts):
-    s = Sculpt()
-    shell = next(p for p in parts if p["name"] == "Shell")
-    bm = ball(shell, 4)
-    for v in bm.verts:  # narrower at the top
-        if v.co.y > 0:
-            k = 1 - 0.13 * (v.co.y / (shell["size"][1] / 2)) ** 1.5
-            v.co.x *= k; v.co.z *= k
-    bm = decimate(bm, 1000)
-    s.add(bm, shell["color"], True)
-    for p in parts:
-        if p is not shell:
-            s.add(ball(p, 2), p["color"], True)
-    return {"Main": s}
-
-def guardian(parts):
-    out = {}
-    for p in parts:
-        name = p["name"] if p["name"][:3] in ("Arm", "Leg") else "Body"
-        s = out.setdefault(name, Sculpt())
-        if p["material"] == "Neon":
-            out.setdefault("Glow", Sculpt()).add(solid(p, 0.12), p["color"], False)
-        elif p["material"] == "Grass":
-            s.add(boulder(p, 5, 0.9), p["color"], False, lambda c, n, rgb=p["color"]: mixc(rgb, (0.75, 0.9, 0.45), max(0, n.y) * 0.35))
-        elif p["material"] == "Slate":
-            s.add(boulder(p, 3, 0.8), p["color"], False, lambda c, n, rgb=p["color"]: mixc(rgb, (0.7, 0.68, 0.8), round(max(0, n.y) * 3) / 3 * 0.35))
-        else:
-            s.add(solid(p, 0.35, 2), p["color"], False)
-    return out
 
 def house(parts):
     out = {"Main": Sculpt(), "Roof": Sculpt(), "Trim": Sculpt(), "Glow": Sculpt()}
@@ -361,16 +313,14 @@ if __name__ == "__main__":
     plans = json.load(open(sys.argv[1]))
     out = os.path.abspath(sys.argv[2])
     os.makedirs(out, exist_ok=True)
-    names = sys.argv[3:] or list(plans) + list(NATURE)
+    names = sys.argv[3:] or list(plans) + list(NATURE) + list(BEASTS)
     for name in names:
         if name in NATURE:
             pieces = NATURE[name]()
-        elif name == "Guardian":
-            pieces = guardian(plans[name])
-        elif name.startswith("House"):
-            pieces = house(plans[name])
-        elif name.endswith("Egg"):
-            pieces = egg(plans[name])
+        elif name in BEASTS:
+            b = Beast(Sculpt, decimate)
+            BEASTS[name](b)
+            pieces = b.pieces
         else:
-            pieces = critter(plans[name])
+            pieces = house(plans[name])
         export(name, pieces, f"{out}/{name}.glb")

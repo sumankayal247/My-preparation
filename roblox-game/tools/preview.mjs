@@ -61,7 +61,9 @@ window.addMeshes = async (files, list) => {
     const at = list.filter(m => m.name === n)
     cache[n].traverse(o => {
       if (!o.isMesh) return
-      const mesh = new THREE.InstancedMesh(o.geometry, o.material, at.length)
+      const neon = o.name === 'Glow' || o.parent?.name === 'Glow'
+      const mesh = new THREE.InstancedMesh(o.geometry, neon ? new THREE.MeshBasicMaterial() : o.material, at.length)
+      if (neon) at.forEach((m, i) => mesh.setColorAt(i, new THREE.Color().setRGB(...(m.glow ?? [1, 0.9, 0.6]), THREE.SRGBColorSpace)))
       at.forEach(({ cf: c, scale }, i) => mesh.setMatrixAt(i, new THREE.Matrix4().set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1).scale(new THREE.Vector3(...scale)).multiply(o.matrixWorld)))
       mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; window.scene.add(mesh)
     })
@@ -79,7 +81,7 @@ const built = require('esbuild').buildSync({ stdin: { contents: app, resolveDir:
 const data = JSON.parse(fs.readFileSync(scenePath))
 const VIEWS = {
   map: { horizon: [[0, 9, 40], [40, 22, -300], 70, 200], sea: [[-150, 14, 20], [-600, 40, 60], 70, 200], overview: [[0, 330, 330], [0, 0, -90], 50, 330], town: [[45, 32, 62], [0, 4, -5], 60, 110], plot: [[-30, 16, 48], [-30, 4, 85], 70, 60], wild: [[18, 12, -62], [0, 8, -170], 65, 150], cave: [[95, 13, -145], [95, 8, -195], 60, 80], tower: [[5, 16, -235], [-70, 24, -310], 60, 110] },
-  lineup: { critters: [[0, 8, -24], [0, 3, 0], 55, 40], houses: [[0, 26, -34], [0, 6, 22], 75, 75], guardian: [[18, 10, -26], [32, 9, 0], 50, 30] },
+  lineup: { beastsA: [[27, 5, -17], [27, 3, 0], 60, 40], beastsB: [[0, 5, -17], [0, 3, 0], 60, 40], beastsC: [[-27, 5, -17], [-27, 3, 0], 60, 40] },
 }
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
@@ -107,8 +109,8 @@ if (glb) {
     await page.evaluate(v => window.shoot(1280, 720, ...v), view)
     await page.screenshot({ path: `${out}/${file}.png` })
   }
-  await show('mesh_critters', ['Zip', 'Bolt', 'Comet', 'Shade', 'Wisp', 'Phantom', 'Gecko', 'Mossy', 'Titan'].map((n, i) => [n, (i % 5 - 2) * 5 + (i > 4 ? 2.5 : 0), 2.6, i > 4 ? 5 : 0, 1, 0.25]), [[0, 8, -17], [0, 2.4, 1.5], 50, 25])
-  await show('mesh_nature', [['TreeA', -22, 0, 6], ['TreeB', -10, 0, 10], ['TreeC', 2, 0, 8], ['Pine', 13, 0, 8], ['RockA', -14, 1, -5, 4], ['RockB', 6, 1, -5, 3.5], ['Cave', 45, 0, 25, 1, Math.PI], ['MeadowEgg', -5, 2, -5], ['CaveEgg', 0, 2, -5], ['TowerEgg', -9, 2, -5]], [[2, 13, -38], [8, 7, 8], 60, 60])
-  await show('mesh_big', [['House1', -38, 0, 0], ['House2', -20, 0, 0], ['House3', 2, 0, 0], ['House4', 26, 0, 0], ['House5', 54, 0, 0], ['Guardian', 8, 0, -16]], [[8, 18, -52], [8, 8, 0], 62, 80])
+  const beasts = ['Voltfang', 'Razorclaw', 'Infernyx', 'Shade', 'Wraithcoil', 'Dreadlich', 'Spineback', 'Venomire', 'Magmaw']
+  for (let r = 0; r < 3; r++) await show('beasts' + r, beasts.slice(r * 3, r * 3 + 3).map((n, i) => [n, (1 - i) * 9, 1.6, 0, 1, 0.45]), [[0, 5, -17], [0, 3, 0], 42, 25])
+  await show('guardian', [['Guardian', 9, 0, 0, 1, 0.3], ['MeadowEgg', -3, 2, -8], ['CaveEgg', -7, 2, -8], ['TowerEgg', -11, 2, -8], ['DeadTree', -9, 0, 8], ['Spire', -22, 0, 10]], [[0, 11, -36], [0, 9.5, 0], 46, 50])
 }
 await browser.close()

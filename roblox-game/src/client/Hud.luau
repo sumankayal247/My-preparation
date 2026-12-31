@@ -59,7 +59,7 @@ local purse = outline(round(make("Frame", top, { Size = UDim2.new(1, 0, 0, 38), 
 outline(round(make("Frame", purse, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 7, 0.5, 0), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = YELLOW }), UDim.new(1, 0)), rgb(210, 150, 30), 2)
 local coinText = text(purse, { Position = UDim2.new(0, 38, 0, 3), Size = UDim2.new(1, -50, 0, 19), TextXAlignment = Enum.TextXAlignment.Left, Text = "0" })
 local incomeText = text(purse, { Position = UDim2.new(0, 38, 0, 22), Size = UDim2.new(1, -50, 0, 12), TextXAlignment = Enum.TextXAlignment.Left, Text = "", TextColor3 = rgb(70, 160, 80) })
-local bookButton = round(make("TextButton", top, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 46), Size = UDim2.fromOffset(112, 36), BackgroundColor3 = YELLOW, Font = Enum.Font.FredokaOne, TextSize = 19, TextColor3 = INK, Text = "Critters" }), UDim.new(1, 0))
+local bookButton = round(make("TextButton", top, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 46), Size = UDim2.fromOffset(112, 36), BackgroundColor3 = YELLOW, Font = Enum.Font.FredokaOne, TextSize = 19, TextColor3 = INK, Text = "Beasts" }), UDim.new(1, 0))
 outline(bookButton)
 
 -- messages
@@ -124,15 +124,19 @@ function Hud.showPower(name, color, activeLeft, activeTotal, coolLeft, coolTotal
 	powerText.TextColor3 = (coolLeft > 0 and activeLeft <= 0) and PAPER or INK
 end
 
--- critter book
+-- beast book
 local function portrait(parent, name, props)
 	local view = make("ViewportFrame", parent, { BackgroundTransparency = 1, Ambient = rgb(190, 190, 200), LightColor = rgb(255, 250, 235), LightDirection = Vector3.new(0.4, -1, 0.8) })
 	for key, value in props do
 		view[key] = value
 	end
-	local cam = make("Camera", view, { FieldOfView = 35, CFrame = CFrame.lookAt(Vector3.new(4, 2.2, -9.5), Vector3.new(0, 0.3, 0)) })
-	view.CurrentCamera = cam
-	return view, Build.critter(name, CFrame.new(), 1, view)
+	local beast = Build.critter(name, CFrame.new(), 1, view)
+	-- every species is a different size, so back off until it fits
+	local box, size = beast:GetBoundingBox()
+	local middle = box.Position
+	local distance = math.max(size.Y, size.X * 0.8, size.Z * 0.6) * 1.75
+	view.CurrentCamera = make("Camera", view, { FieldOfView = 35, CFrame = CFrame.lookAt(middle + Vector3.new(0.45, 0.12, -0.9).Unit * distance, middle) })
+	return view, beast
 end
 
 local book = round(make("Frame", gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.86, 0.8), BackgroundColor3 = PAPER, Visible = false, Active = true }), UDim.new(0, 18))
@@ -152,14 +156,14 @@ local cards = {}
 local POWER_ORDER = { Speed = 1, Invisible = 2, Climb = 3 }
 local function buildCards()
 	for name, info in Config.Creatures do
-		local rarity = Config.Rarities[info.rarity]
-		local card = round(make("TextButton", grid, { Text = "", BackgroundColor3 = rarity.color:Lerp(PAPER, 0.6), LayoutOrder = rarity.order * 10 + POWER_ORDER[info.power] }))
-		local ring = outline(card, rarity.color, 3)
+		local tier = Config.Tiers[info.tier]
+		local card = round(make("TextButton", grid, { Text = "", BackgroundColor3 = tier.color:Lerp(PAPER, 0.6), LayoutOrder = tier.order * 10 + POWER_ORDER[info.power] }))
+		local ring = outline(card, tier.color, 3)
 		local view = portrait(card, name, { Size = UDim2.new(1, 0, 1, -34), Position = UDim2.fromOffset(0, 2) })
 		text(card, { Position = UDim2.new(0, 6, 0, 4), Size = UDim2.fromOffset(24, 22), Text = Config.Powers[info.power].icon })
 		local title = text(card, { Position = UDim2.new(0, 4, 1, -34), Size = UDim2.new(1, -8, 0, 17), Text = "" })
 		local detail = text(card, { Position = UDim2.new(0, 4, 1, -17), Size = UDim2.new(1, -8, 0, 13), Text = "", TextColor3 = rgb(95, 100, 125) })
-		cards[name] = { ring = ring, view = view, title = title, detail = detail, rarity = rarity }
+		cards[name] = { ring = ring, view = view, title = title, detail = detail, tier = tier }
 		card.Activated:Connect(function()
 			if Hud.onEquip then
 				Hud.onEquip(name)
@@ -176,8 +180,8 @@ function Hud.update(data, hasPass)
 		card.view.ImageColor3 = level and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
 		card.view.ImageTransparency = level and 0 or 0.45
 		card.title.Text = level and `{name} Lv.{level}` or "???"
-		card.detail.Text = equipped and "IN USE" or level and `+{info.income * level} coins/s` or info.rarity
-		card.ring.Color = equipped and GREEN or card.rarity.color
+		card.detail.Text = equipped and "IN USE" or level and `{info.tier} +{info.income * level}/s` or info.tier
+		card.ring.Color = equipped and GREEN or card.tier.color
 		card.ring.Thickness = equipped and 5 or 3
 	end
 	offer.Visible = Config.CooldownPassId > 0 and not hasPass
@@ -209,11 +213,11 @@ function Hud.hatch(name, level, isNew, kind)
 	end
 	toggleBook(false)
 	local info = Config.Creatures[name]
-	local rarity = Config.Rarities[info.rarity]
+	local tier = Config.Tiers[info.tier]
 	local card = round(make("TextButton", gui, { Text = "", AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromOffset(230, 250), BackgroundColor3 = PAPER }), UDim.new(0, 20))
 	reveal = card
-	outline(card, rarity.color, 6)
-	make("UIGradient", card, { Rotation = 90, Color = ColorSequence.new(rarity.color:Lerp(PAPER, 0.35), PAPER) })
+	outline(card, tier.color, 6)
+	make("UIGradient", card, { Rotation = 90, Color = ColorSequence.new(tier.color:Lerp(PAPER, 0.35), PAPER) })
 	pop(card)
 
 	local eggView = make("ViewportFrame", card, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 170), Position = UDim2.fromOffset(0, 8), Ambient = rgb(190, 190, 200), LightDirection = Vector3.new(0.4, -1, 0.8) })
@@ -231,14 +235,14 @@ function Hud.hatch(name, level, isNew, kind)
 	local view, critter = portrait(card, name, { Size = UDim2.new(1, 0, 0, 160), Position = UDim2.fromOffset(0, 10) })
 	pop(view)
 	text(card, { Position = UDim2.new(0, 10, 0, 168), Size = UDim2.new(1, -20, 0, 32), Text = name })
-	text(card, { Position = UDim2.new(0, 10, 0, 200), Size = UDim2.new(1, -20, 0, 18), Text = (isNew and "NEW! " or `Level {level}! `) .. info.rarity, TextColor3 = rarity.color:Lerp(INK, 0.35) })
+	text(card, { Position = UDim2.new(0, 10, 0, 200), Size = UDim2.new(1, -20, 0, 18), Text = (isNew and "NEW! " or `Level {level}! `) .. info.tier, TextColor3 = tier.color:Lerp(INK, 0.35) })
 	text(card, { Position = UDim2.new(0, 10, 0, 221), Size = UDim2.new(1, -20, 0, 17), Text = `{Config.Powers[info.power].icon} {Config.Powers[info.power].text}`, TextColor3 = rgb(95, 100, 125) })
 	card.Activated:Connect(function()
 		card:Destroy()
 	end)
 	local started = os.clock()
 	while card.Parent and os.clock() - started < 4.5 do
-		critter:PivotTo(CFrame.new(0, math.abs(math.sin((os.clock() - started) * 5)) * 0.35, 0) * CFrame.Angles(0, math.sin((os.clock() - started) * 2) * 0.5, 0))
+		critter:PivotTo(CFrame.Angles(0, math.sin((os.clock() - started) * 1.3) * 0.7, 0))
 		task.wait()
 	end
 	card:Destroy()

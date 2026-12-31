@@ -79,7 +79,7 @@ end
 -- places a sculpted model; scale is a number or Vector3. Returns nil when there is none.
 function Build.mesh(name, cf, scale, parent, colors)
 	if Build.placed then
-		table.insert(Build.placed, { name = name, cf = cf, scale = scale })
+		table.insert(Build.placed, { name = name, cf = cf, scale = scale, glow = colors and colors.Glow })
 		return Build.model(name, parent)
 	end
 	local source = meshes and meshes:FindFirstChild(name)
@@ -109,128 +109,46 @@ function Build.mesh(name, cf, scale, parent, colors)
 	return m
 end
 
+-- beasts stand with their feet 1.6 * scale below cf, facing -Z
 function Build.critter(name, cf, scale, parent)
-	local sculpted = Build.mesh(name, cf, scale, parent)
-	if sculpted then
-		return sculpted
-	end
-	local info = Config.Creatures[name]
-	local m = Build.model(name, parent)
-	local color = info.color
-	local light = color:Lerp(WHITE, 0.55)
-	local dark = color:Lerp(BLACK, 0.35)
-	local legendary, rare = info.rarity == "Legendary", info.rarity ~= "Common"
-	local ghost = info.power == "Invisible"
-
-	local function add(size, x, y, z, tint, options, angles)
-		options = options or {}
-		options.solid = false
-		options.shape = options.shape or "Egg"
-		return part(m, Vector3.new(size[1], size[2], size[3]) * scale, cf * CFrame.new(x * scale, y * scale, z * scale) * (angles or CFrame.new()), tint, options)
-	end
-
-	-- the face looks along -Z
-	local body = add({ 3.2, 3, 3 }, 0, 0, 0, color, { name = "Body", transparency = ghost and 0.15 or 0 })
-	m.PrimaryPart = body
-	add({ 2.3, 2, 1 }, 0, -0.35, -1.08, light, { shadow = false })
-	for _, side in { -1, 1 } do
-		add({ 0.8, 1, 0.45 }, 0.68 * side, 0.45, -1.3, WHITE, { shadow = false })
-		add({ 0.48, 0.68, 0.3 }, 0.62 * side, 0.42, -1.48, BLACK, { shadow = false })
-		add({ 0.18, 0.2, 0.12 }, 0.52 * side, 0.58, -1.63, WHITE, { shadow = false })
-		add({ 0.5, 0.28, 0.25 }, 1.1 * side, -0.2, -1.17, rgb(255, 140, 150), { shadow = false })
-		if not ghost then
-			add({ 1, 0.7, 1.3 }, 0.8 * side, -1.45, -0.3, dark)
-		end
-	end
-	add({ 0.45, 0.18, 0.2 }, 0, -0.12, -1.6, BLACK, { shadow = false })
-
-	if info.power == "Speed" then
-		for _, side in { -1, 1 } do
-			add({ 0.7, 2.1, 0.5 }, 0.85 * side, 1.95, 0.2, color, {}, CFrame.Angles(0.25, 0, -0.35 * side))
-			add({ 0.4, 1.4, 0.3 }, 0.83 * side, 1.95, 0.02, light, { shadow = false }, CFrame.Angles(0.25, 0, -0.35 * side))
-		end
-		add({ 0.7, 0.7, 1.7 }, 0, 0.05, 1.8, color, {}, CFrame.Angles(-0.7, 0, 0))
-		add({ 0.9, 0.9, 1.3 }, 0, 0.8, 2.45, light, {}, CFrame.Angles(-1.1, 0, 0))
-	elseif ghost then
-		add({ 2.4, 1.5, 2.2 }, 0, -1.2, 0.35, color, { transparency = 0.25 })
-		add({ 1.5, 1.1, 1.4 }, 0.15, -1.9, 0.8, color, { transparency = 0.4 })
-		add({ 0.8, 0.7, 0.8 }, -0.1, -2.4, 1.3, light, { transparency = 0.5 })
-		for _, side in { -1, 1 } do
-			add({ 0.5, 1.1, 0.5 }, 0.8 * side, 1.6, -0.1, dark, {}, CFrame.Angles(0, 0, -0.45 * side))
-			add({ 0.6, 1.1, 0.6 }, 1.75 * side, -0.3, -0.3, color, { transparency = 0.2 }, CFrame.Angles(0, 0, 0.7 * side))
-		end
-	else
-		for i = 0, 3 do
-			add({ 0.35, 0.95 - i * 0.1, 0.8 }, 0, 1.55 - i * i * 0.17, 0.05 + i * 0.52, rare and GOLD or dark, {}, CFrame.Angles(0.3 * i, 0, 0))
-		end
-		for i = 0, 3 do
-			local width = 1.3 - i * 0.28
-			add({ width, width, 1.2 }, math.sin(i * 0.8) * 0.45, -0.75 + i * 0.12, 1.6 + i * 0.65, i % 2 == 0 and color or light)
-		end
-	end
-
-	if legendary then
-		for i = 0, 4 do
-			local angle = i / 5 * math.pi * 2
-			add({ 0.3, 0.75, 0.3 }, math.cos(angle) * 0.62, 1.85, math.sin(angle) * 0.62, GOLD, { material = "Neon", shadow = false })
-		end
-		disc(m, 0.3 * scale, 1.5 * scale, cf * CFrame.new(0, 1.55 * scale, 0), GOLD, { solid = false, material = "Metal" })
-	elseif rare then
-		add({ 0.4, 0.55, 0.25 }, 0, 1.2, -1.02, light, { material = "Neon", shadow = false })
-	end
-	return m
+	return Build.mesh(name, cf, scale, parent, { Glow = Config.Creatures[name].glow })
 end
 
 function Build.egg(kind, cf, scale, parent)
-	local sculpted = Build.mesh(kind .. "Egg", cf, scale, parent)
-	if sculpted then
-		sculpted.Name = "Egg"
-		return sculpted
-	end
-	local info = Config.Eggs[kind]
-	local m = Build.model("Egg", parent)
-	local shell = part(m, Vector3.new(3, 3.9, 3) * scale, cf, info.color, { shape = "Egg", solid = false, name = "Shell" })
-	m.PrimaryPart = shell
-	for i = 1, 9 do
-		local around, up = i * 2.4, -0.75 + i * 0.165
-		local flat = math.sqrt(1 - up * up)
-		local out = Vector3.new(math.cos(around) * flat * 1.5, up * 1.95, math.sin(around) * flat * 1.5) * scale
-		local size = (0.5 + i % 3 * 0.18) * scale
-		part(m, Vector3.new(size, size, size), cf * CFrame.new(out * 0.9), info.spots, { shape = "Ball", solid = false, shadow = false })
-	end
+	local m = Build.mesh(kind .. "Egg", cf, scale, parent, { Glow = Config.Eggs[kind].glow })
+	m.Name = "Egg"
 	return m
 end
 
 function Build.guardian(cf, parent)
-	local sculpted = Build.mesh("Guardian", cf, 1, parent, { Glow = rgb(255, 110, 50) })
-	if sculpted then
-		return sculpted
+	return Build.mesh("Guardian", cf, 1, parent, { Glow = rgb(255, 80, 25) })
+end
+
+-- embers and light around stronger beasts
+function Build.aura(model, name)
+	local info = Config.Creatures[name]
+	local order = Config.Tiers[info.tier].order
+	if order < 3 then
+		return
 	end
-	local m = Build.model("GuardianBody", parent)
-	local stone, darkStone, moss, glow = rgb(120, 118, 135), rgb(85, 83, 100), rgb(95, 150, 75), rgb(255, 110, 50)
-	local function add(size, x, y, z, color, options, angles)
-		options = options or {}
-		options.solid = false
-		return part(m, size, cf * CFrame.new(x, y, z) * (angles or CFrame.new()), color, options)
+	local p = Instance.new("ParticleEmitter")
+	p.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	p.Color = ColorSequence.new(info.glow)
+	p.LightEmission = 1
+	p.Rate = order * 3 - 5
+	p.Lifetime = NumberRange.new(0.8, 1.6)
+	p.Speed = NumberRange.new(0.5, 1.5)
+	p.Acceleration = Vector3.new(0, 3, 0)
+	p.Size = NumberSequence.new(0.2 + order * 0.07, 0)
+	p.SpreadAngle = Vector2.new(180, 180)
+	p.Parent = model.PrimaryPart
+	if order >= 5 then
+		local light = Instance.new("PointLight")
+		light.Color = info.glow
+		light.Range = 4 + order * 2
+		light.Brightness = 1.6
+		light.Parent = model.PrimaryPart
 	end
-	m.PrimaryPart = add(Vector3.new(8, 7, 6), 0, 8, 0, stone, { name = "Body", material = "Slate" })
-	add(Vector3.new(9.4, 3, 6.8), 0, 11.4, 0, darkStone, { material = "Slate" })
-	add(Vector3.new(9.6, 0.7, 7), 0, 13, 0, moss, { material = "Grass" })
-	add(Vector3.new(2.6, 2.6, 1.2), 0, 8.4, -3.5, glow, { material = "Neon", shadow = false }, CFrame.Angles(0, 0, math.pi / 4))
-	add(Vector3.new(5, 4, 4.6), 0, 14.6, -1.6, stone, { material = "Slate" })
-	add(Vector3.new(5.6, 1.1, 1.4), 0, 15.9, -3.9, darkStone, { material = "Slate" })
-	add(Vector3.new(4.2, 1.3, 1), 0, 13, -4, darkStone, { material = "Slate" })
-	add(Vector3.new(5.2, 0.6, 4.8), 0, 16.8, -1.4, moss, { material = "Grass" })
-	for _, side in { -1, 1 } do
-		add(Vector3.new(1.1, 0.8, 0.4), 1.25 * side, 14.9, -4, glow, { material = "Neon", shadow = false })
-		add(Vector3.new(1.2, 3.6, 1.2), 2.7 * side, 18, -1.2, rgb(225, 215, 190), {}, CFrame.Angles(0, 0, -0.45 * side))
-		local arm = side < 0 and "ArmL" or "ArmR"
-		add(Vector3.new(2.8, 7, 3), 6.1 * side, 8.6, 0, stone, { name = arm, material = "Slate" })
-		add(Vector3.new(3.8, 3.4, 4), 6.2 * side, 3.9, -0.2, darkStone, { name = arm, material = "Slate" })
-		local leg = side < 0 and "LegL" or "LegR"
-		add(Vector3.new(3, 4.6, 3.4), 2.3 * side, 2.5, 0, darkStone, { name = leg, material = "Slate" })
-	end
-	return m
 end
 
 function Build.house(level, cf, tint, parent)

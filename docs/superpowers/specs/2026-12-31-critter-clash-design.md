@@ -2,15 +2,17 @@
 
 **Why:** a competitive Roblox game people return to and spend in. It must look finished, run smoothly on phones and PCs, and keep the screen uncluttered.
 
-**Loop:** spawn on your own plot → raid wild nests past the Guardian → carry an egg home (slower, others can steal it in the wild) → hatch a critter → it earns coins and grants a power → coins upgrade the house, which multiplies earnings.
+**Loop:** spawn on your own plot → raid wild nests past the Guardian → carry an egg home (slower, others can steal it in the wild) → hatch a beast → it earns coins and grants a power → coins upgrade the house, which multiplies earnings.
 
 **Powers:** speed, invisibility, wall climb. 10s duration, then 40s cooldown. A paid pass shortens the cooldown to 25s.
 
 **Approach:** map and logic from code with Rojo, versioned and publishable from the cloud. Rejected: building by hand in Studio (slow on Linux, not versioned).
 
-**Version 1:** 12 plots, 9 critters in 3 rarities, 9 nests in 3 zones, 5 house levels, first-time guide, saving, loading screen, sounds.
+**Version 1:** 12 plots, 9 beasts, each its own species, in 8 tiers (Common, Uncommon, Rare, Epic, Legendary, Mythical, Demigod, God), 9 nests in 3 zones, 5 house levels, first-time guide, saving, loading screen, sounds.
 
-**Next:** timed mini-game events (extra coins only), shop, avatar items.
+**Look:** beasts are intimidating and overpowered-looking, never cute. Tiers live in `Config.Tiers` and apply to every collectible, including weapons once they exist.
+
+**Next:** weapons (not designed yet), timed mini-game events (extra coins only), shop, avatar items.
 
 **Abuse and what stops it**
 

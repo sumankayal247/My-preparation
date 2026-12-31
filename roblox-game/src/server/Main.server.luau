@@ -43,6 +43,7 @@ local function sync(player)
 	if s and s.ready then
 		player:SetAttribute("Coins", s.data.coins)
 		player:SetAttribute("Income", Rules.income(s.data, Config))
+		player:SetAttribute("Beast", s.data.equipped)
 		State:FireClient(player, s.data, s.hasPass)
 	end
 end
@@ -92,10 +93,12 @@ local function drawPlot(player)
 		return Config.Creatures[a].income > Config.Creatures[b].income or (Config.Creatures[a].income == Config.Creatures[b].income and a < b)
 	end)
 	for slot, name in names do
-		local critter = Build.critter(name, plot.slots[slot], 1, live)
-		critter:AddTag("Critter")
 		local info = Config.Creatures[name]
-		Build.label(critter.PrimaryPart, `{name} Lv.{s.data.creatures[name]}`, 3.6, Config.Rarities[info.rarity].color)
+		local critter = Build.critter(name, plot.slots[slot] * CFrame.new(0, 1.6 * info.scale, 0), info.scale, live)
+		critter:SetAttribute("Hover", info.power == "Invisible")
+		critter:AddTag("Critter")
+		Build.aura(critter, name)
+		Build.label(critter.PrimaryPart, `{name} Lv.{s.data.creatures[name]}\n{info.tier}`, 5, Config.Tiers[info.tier].color)
 	end
 	live.Parent = workspace.Island
 
@@ -142,7 +145,7 @@ local function oddsText(kind)
 	for i, item in list do
 		list[i] = `{item.name} {item.percent}%`
 	end
-	return `{kind} egg\n{table.concat(list, "  ")}`
+	return `{Config.Eggs[kind].tier} egg\n{table.concat(list, "  ")}`
 end
 
 local function drop(player)
@@ -204,10 +207,10 @@ for _, nest in World.Nests do
 	egg.Name = "NestEgg"
 	egg:SetAttribute("Kind", nest.kind)
 	egg:AddTag("NestEgg")
-	Build.label(egg.PrimaryPart, oddsText(nest.kind), 4.5)
+	Build.label(egg.PrimaryPart, oddsText(nest.kind), 4.5, Config.Tiers[Config.Eggs[nest.kind].tier].color)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Grab"
-	prompt.ObjectText = nest.kind .. " egg"
+	prompt.ObjectText = Config.Eggs[nest.kind].tier .. " egg"
 	prompt.HoldDuration = 0.8
 	prompt.MaxActivationDistance = 9
 	prompt.RequiresLineOfSight = false
@@ -246,6 +249,14 @@ local function deliver(player)
 	drawPlot(player)
 	sync(player)
 	Hatched:FireClient(player, name, s.data.creatures[name], isNew, kind)
+	local tier = Config.Creatures[name].tier
+	if Config.Tiers[tier].order >= Config.AnnounceTier then
+		for other in sessions do
+			if other ~= player then
+				Notice:FireClient(other, `{player.DisplayName} hatched {name} ({tier})!`, "upgrade")
+			end
+		end
+	end
 end
 
 -- powers ----------------------------------------------------------------

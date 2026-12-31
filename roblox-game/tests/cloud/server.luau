@@ -177,6 +177,7 @@ eggNear(TOWER)(b)
 check("tower egg needs climbing", not sb.carrying)
 
 local plot = game_.plots[sb.plot]
+sb.data.coins = 0 -- the borrowed Shade has been earning
 prompts[plot.prompt](b)
 check("cannot upgrade without coins", sb.data.house == 1)
 sb.data.coins = 200
@@ -187,7 +188,7 @@ check("house upgrades", sb.data.house == 2 and sb.data.coins < 100, sb.data.coin
 local before = sb.data.coins
 task.wait(3.1)
 check("coins are earned", sb.data.coins > before, sb.data.coins - before)
-remotes.Equip.OnServerEvent:Fire(b, "Titan")
+remotes.Equip.OnServerEvent:Fire(b, "Magmaw")
 check("cannot equip a critter you don't own", sb.data.equipped == "Shade")
 remotes.Equip.OnServerEvent:Fire(b, { "x" })
 

@@ -12,10 +12,10 @@ assert(Rules.activate(nil, 0, true, Config).readyAt == 35, "pass cooldown 25s")
 for kind, egg in Config.Eggs do
 	local total, seen = 0, {}
 	for name, percent in egg.odds do
-		assert(Config.Creatures[name], `{kind} has unknown creature {name}`)
+		assert(Config.Creatures[name] and Config.Tiers[Config.Creatures[name].tier], `{kind} has unknown creature {name}`)
 		total += percent
 	end
-	assert(total == 100, `{kind} odds add to {total}`)
+	assert(math.abs(total - 100) < 1e-6, `{kind} odds add to {total}`)
 	for i = 0, 9999 do
 		local name = Rules.hatch(egg.odds, i / 10000)
 		seen[name] = (seen[name] or 0) + 1
@@ -27,22 +27,22 @@ end
 
 -- levels, income, house
 local data = Rules.newData(Config)
-Rules.addCreature(data, "Zip")
-Rules.addCreature(data, "Gecko")
-assert(data.creatures.Zip == 2 and Rules.income(data, Config) == 4)
+Rules.addCreature(data, "Voltfang")
+Rules.addCreature(data, "Spineback")
+assert(data.creatures.Voltfang == 2 and Rules.income(data, Config) == 5)
 assert(not Rules.upgradeHouse(data, Config), "cannot afford")
 data.coins = 200
 assert(Rules.upgradeHouse(data, Config) and data.coins == 50 and data.house == 2)
-assert(Rules.income(data, Config) == 6)
+assert(Rules.income(data, Config) == 7.5)
 data.house, data.coins = #Config.Houses, 1e9
 assert(not Rules.upgradeHouse(data, Config), "already at the top")
 
 -- damaged saves are repaired
 assert(Rules.sanitize(nil, Config).coins == 0)
-local fixed = Rules.sanitize({ coins = 0 / 0, house = 99, step = "x", creatures = { Nope = 3, Gecko = "a", Bolt = 4 }, equipped = "Nope" }, Config)
+local fixed = Rules.sanitize({ coins = 0 / 0, house = 99, step = "x", creatures = { Nope = 3, Spineback = "a", Razorclaw = 4 }, equipped = "Nope" }, Config)
 assert(fixed.coins == 0 and fixed.house == #Config.Houses and fixed.step == 1)
-assert(fixed.creatures.Nope == nil and fixed.creatures.Zip == 1 and fixed.creatures.Gecko == 1 and fixed.creatures.Bolt == 4)
-assert(fixed.equipped == "Zip")
+assert(fixed.creatures.Nope == nil and fixed.creatures.Voltfang == 1 and fixed.creatures.Spineback == 1 and fixed.creatures.Razorclaw == 4)
+assert(fixed.equipped == "Voltfang")
 
 -- tutorial
 local t = Rules.newData(Config)

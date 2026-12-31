@@ -20,23 +20,30 @@ return {
 	StealRange = 5,
 	StealImmunity = 3,
 	RepeatStealDelay = 45, -- before the same thief can rob the same player again
-	Starter = "Zip",
+	Starter = "Voltfang",
 
-	Rarities = {
-		Common = { order = 1, color = rgb(170, 190, 205) },
-		Rare = { order = 2, color = rgb(70, 160, 255) },
-		Legendary = { order = 3, color = rgb(255, 190, 40) },
+	-- shared by everything collectible: beasts and eggs now, weapons later
+	Tiers = {
+		Common = { order = 1, color = rgb(185, 195, 205) },
+		Uncommon = { order = 2, color = rgb(95, 215, 95) },
+		Rare = { order = 3, color = rgb(70, 155, 255) },
+		Epic = { order = 4, color = rgb(180, 90, 255) },
+		Legendary = { order = 5, color = rgb(255, 185, 35) },
+		Mythical = { order = 6, color = rgb(255, 65, 90) },
+		Demigod = { order = 7, color = rgb(60, 245, 225) },
+		God = { order = 8, color = rgb(255, 245, 170) },
 	},
+	AnnounceTier = 6, -- hatching this tier or better is told to the whole server
 	Creatures = {
-		Zip = { power = "Speed", rarity = "Common", income = 1, color = rgb(255, 196, 61) },
-		Bolt = { power = "Speed", rarity = "Rare", income = 5, color = rgb(255, 120, 60) },
-		Comet = { power = "Speed", rarity = "Legendary", income = 24, color = rgb(255, 70, 110) },
-		Shade = { power = "Invisible", rarity = "Common", income = 2, color = rgb(150, 120, 220) },
-		Wisp = { power = "Invisible", rarity = "Rare", income = 6, color = rgb(100, 210, 240) },
-		Phantom = { power = "Invisible", rarity = "Legendary", income = 27, color = rgb(75, 60, 130) },
-		Gecko = { power = "Climb", rarity = "Common", income = 2, color = rgb(110, 205, 95) },
-		Mossy = { power = "Climb", rarity = "Rare", income = 7, color = rgb(40, 160, 130) },
-		Titan = { power = "Climb", rarity = "Legendary", income = 30, color = rgb(215, 85, 60) },
+		Voltfang = { power = "Speed", tier = "Common", income = 1, color = rgb(95, 110, 190), glow = rgb(255, 225, 60), scale = 0.95 },
+		Razorclaw = { power = "Speed", tier = "Epic", income = 16, color = rgb(240, 120, 50), glow = rgb(255, 150, 40), scale = 0.9 },
+		Infernyx = { power = "Speed", tier = "Demigod", income = 320, color = rgb(215, 45, 45), glow = rgb(255, 120, 20), scale = 0.85 },
+		Shade = { power = "Invisible", tier = "Rare", income = 7, color = rgb(130, 90, 210), glow = rgb(190, 90, 255), scale = 0.9 },
+		Wraithcoil = { power = "Invisible", tier = "Legendary", income = 45, color = rgb(60, 170, 210), glow = rgb(60, 255, 240), scale = 0.95 },
+		Dreadlich = { power = "Invisible", tier = "God", income = 900, color = rgb(90, 70, 150), glow = rgb(140, 255, 90), scale = 1 },
+		Spineback = { power = "Climb", tier = "Uncommon", income = 3, color = rgb(110, 180, 70), glow = rgb(200, 255, 60), scale = 1 },
+		Venomire = { power = "Climb", tier = "Epic", income = 18, color = rgb(40, 135, 120), glow = rgb(60, 255, 150), scale = 0.95 },
+		Magmaw = { power = "Climb", tier = "Mythical", income = 120, color = rgb(190, 85, 60), glow = rgb(255, 85, 20), scale = 1.05 },
 	},
 	Powers = {
 		Speed = { icon = "⚡", text = "Run much faster" },
@@ -46,18 +53,18 @@ return {
 
 	-- hatch odds in percent
 	Eggs = {
-		Meadow = { color = rgb(190, 235, 150), spots = rgb(95, 175, 80), odds = { Zip = 45, Shade = 25, Gecko = 15, Bolt = 8, Wisp = 5, Mossy = 2 } },
-		Cave = { color = rgb(150, 200, 255), spots = rgb(80, 110, 220), odds = { Shade = 20, Gecko = 20, Bolt = 22, Wisp = 20, Mossy = 15, Comet = 1, Phantom = 1, Titan = 1 } },
-		Tower = { color = rgb(255, 215, 110), spots = rgb(225, 100, 60), odds = { Bolt = 25, Wisp = 25, Mossy = 25, Comet = 9, Phantom = 8, Titan = 8 } },
+		Meadow = { tier = "Common", glow = rgb(150, 255, 90), odds = { Voltfang = 52, Spineback = 28, Shade = 13, Razorclaw = 4, Venomire = 2.5, Wraithcoil = 0.5 } },
+		Cave = { tier = "Epic", glow = rgb(90, 170, 255), odds = { Spineback = 30, Shade = 30, Razorclaw = 17, Venomire = 14, Wraithcoil = 7, Magmaw = 1.8, Infernyx = 0.2 } },
+		Tower = { tier = "Mythical", glow = rgb(255, 140, 40), odds = { Razorclaw = 30, Venomire = 28, Wraithcoil = 25, Magmaw = 12, Infernyx = 4, Dreadlich = 1 } },
 	},
 
 	-- cost to reach the level, and the coin multiplier it gives
 	Houses = {
 		{ cost = 0, multiplier = 1 },
 		{ cost = 150, multiplier = 1.5 },
-		{ cost = 750, multiplier = 2 },
-		{ cost = 3000, multiplier = 3 },
-		{ cost = 12000, multiplier = 5 },
+		{ cost = 1500, multiplier = 2 },
+		{ cost = 12000, multiplier = 3 },
+		{ cost = 100000, multiplier = 5 },
 	},
 
 	-- uploaded audio asset ids; 0 = built-in ping as a stand-in (music stays silent)
