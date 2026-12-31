@@ -8,7 +8,7 @@
    },
    "Terrain": {
     "$className": "Terrain",
-    "$properties": { "Decoration": true },
+    "$properties": { "Decoration": true, "GrassLength": 0.2 },
     "Clouds": {
      "$className": "Clouds",
      "$properties": {

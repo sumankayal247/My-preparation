@@ -305,8 +305,25 @@ task.spawn(function()
 		task.wait(0.1)
 	end
 	Scene.opening()
-	if data and data.step >= 4 and (Hud.dailyReady() or player:GetAttribute("AwayCoins")) then
+	if data and data.step >= 4 and (Hud.dailyReady() or player:GetAttribute("AwayCoins") or Journey.comebackReady(data)) then
 		Hud.open("daily")
+	end
+end)
+-- once, on the first visit, in a quiet moment after the first boss: ask for a like, promise the next gift
+task.spawn(function()
+	local calm = 0
+	while true do
+		task.wait(1)
+		if data and (data.visits > 1 or data.comeback) then
+			return
+		end
+		local quiet = data and data.stage >= 2 and not Fights.near and not Hud.isOpen() and not Scene.filming
+		calm = quiet and calm + 1 or 0
+		if calm >= 5 then
+			play("swap")
+			Hud.open("thanks")
+			return
+		end
 	end
 end)
 remote("Fight").OnClientEvent:Connect(function(kind, ...)

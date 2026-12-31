@@ -583,7 +583,7 @@ local function scenery(root)
 		},
 		Marsh = {
 			{ 0.4, 5, function(p) tree(root, p, random(0.8, 1.4), "Willow") end },
-			{ 0.8, 1, function(p) prop(root, "Reeds", p, random(0.9, 1.7)) end },
+			{ 0.8, 1, function(p) prop(root, "Reeds", p, random(0.6, 1)) end },
 			{ 0.9, 3, function(p) prop(root, "Log", p, random(0.7, 1.1)) end },
 			{ 1, 2, function(p) rock(root, p, random(1.5, 3.5)) end },
 		},
@@ -643,7 +643,7 @@ local function scenery(root)
 		local x, z = random(-186, 186), random(-370, 46)
 		local kind = COVER[Zones.at(x, z)]
 		if kind and clear(x, z, 0) and dry(x, z, 1) and (z < World.Border or Vector3.new(x, 0, z - 8).Magnitude > 34 and Vector3.new(math.abs(x) - 50, 0, z - 2).Magnitude > 22) and math.abs(math.abs(x) - 110) > 6 and z < 42 then
-			local m = prop(root, i % 3 == 0 and kind == "TuftFlower" and "Tuft" or kind, spot(x, z, 0.1), random(0.8, 1.6))
+			local m = prop(root, i % 3 == 0 and kind == "TuftFlower" and "Tuft" or kind, spot(x, z, 0.1), random(0.4, 0.75))
 			for _, piece in m and m:GetChildren() or {} do
 				piece.CastShadow = false
 			end
@@ -671,7 +671,7 @@ local function scenery(root)
 			for i = 1, 6 do
 				local a = i + random(0, 0.8)
 				local x, z = p.x + math.cos(a) * (p.r - 1), p.z + math.sin(a) * (p.r - 1)
-				prop(root, "Reeds", spot(x, z), random(0.9, 1.5))
+				prop(root, "Reeds", spot(x, z), random(0.6, 1))
 			end
 		end
 	end

@@ -130,7 +130,7 @@ events.Fight:Fire("down", Vector3.new(10, 0, 40), 2.7, true) foes[1]:SetAttribut
 events.Fight:Fire("level", 5) events.Fight:Fire("stage", "Frostmaw", 9) events.Fight:Fire("event", "Coin Rain", "Grab!")
 rs:SetAttribute("Event", "BloodMoon") rs:SetAttribute("EventTitle", "Blood Moon") rs:SetAttribute("EventEnds", workspace:GetServerTimeNow() + 30)
 data.level = 12 data.talents = { might = 2 } data.gear = { fang = { tier = 4, plus = 3 } } data.coins = 1e7 data.boosts = { xp = 500 } events.State:Fire(data, false)
-for _, name in { "quests", "hero", "shop", "train", "daily" } do
+for _, name in { "quests", "hero", "shop", "train", "daily", "thanks" } do
 	Hud.open(name) frames(4)
 	local lines = {}
 	for _, d in guiHolder:GetDescendants() do if d:IsA("ScrollingFrame") then for _, r in d:GetChildren() do if r:IsA("Frame") and r:FindFirstChildOfClass("TextLabel") then local t = {} for _, x in r:GetChildren() do if x:IsA("TextLabel") or x:IsA("TextButton") then table.insert(t, x.Text) end end table.insert(lines, table.concat(t, " | ")) end end end end

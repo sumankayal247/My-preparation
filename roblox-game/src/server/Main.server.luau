@@ -455,6 +455,15 @@ Shop.OnServerEvent:Connect(function(player, action)
 		end
 		return
 	end
+	if action == "comeback" then
+		local gift = s.loaded and Journey.claimComeback(s.data)
+		if gift then
+			Notice:FireClient(player, `Welcome back! {gift.text}`, "upgrade")
+			hatch(player, gift.egg)
+			sync(player)
+		end
+		return
+	end
 	local root = rootOf(player)
 	if not root or (root.Position - World.Npcs.shop.position).Magnitude > 30 then
 		return
@@ -557,6 +566,7 @@ local function join(player)
 		end
 	end
 	s.data.seen = os.time()
+	s.data.visits += 1
 	s.ready = true
 
 	local stats = Instance.new("Folder")

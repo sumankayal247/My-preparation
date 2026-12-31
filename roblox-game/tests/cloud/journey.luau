@@ -186,6 +186,14 @@ local left = sa.data.boosts.xp
 task.wait(2.2)
 check("boosts run down", sa.data.boosts.xp < left)
 
+-- the comeback gift waits for the second visit
+task.wait(0.15)
+remotes.Shop.OnServerEvent:Fire(a, "comeback")
+check("no comeback gift on the first visit", sa.data.visits == 1 and not sa.data.comeback, sa.data.visits)
+sa.data.visits = 2
+task.wait(0.15)
+remotes.Shop.OnServerEvent:Fire(a, "comeback")
+check("the comeback gift can be claimed", sa.data.comeback)
 -- away from home
 fakePlayers.PlayerRemoving:Fire(b)
 task.wait(1)

@@ -219,4 +219,12 @@ do
 	assert(Journey.away(30, 10) == 0 and Journey.away(3600, 10) == 18000 and Journey.away(1e9, 10) == 72000 and Journey.away(-50, 10) == 0)
 	for stage = 1, 300 do assert(Journey.advised(stage + 1) > Journey.advised(stage), "never easier") end
 end
+do
+	local d = Rules.newData(Config)
+	d.visits = 1
+	assert(not Journey.claimComeback(d), "not on the first visit")
+	d.visits = 2
+	assert(Journey.claimComeback(d) and d.boosts.coins == 1800 and not Journey.claimComeback(d), "only once")
+	assert(Rules.sanitize(d, Config).comeback and Rules.sanitize({ visits = 0 / 0 }, Config).visits == 0)
+end
 print("rules ok")

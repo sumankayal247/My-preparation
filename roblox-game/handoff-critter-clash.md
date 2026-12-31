@@ -84,13 +84,14 @@ Session rules:
 
 ## 8. Data & facts (exact)
 - Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
-- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 23, sent as Published (players still can't join: the game is private).
+- Game's current Roblox name: "My Game". Visibility: PRIVATE. Latest version: 24, sent as Published (players still can't join: the game is private).
 - API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
 
 - Beasts, tiers, egg odds, special forms: `Config.luau` is the truth (12 beasts; commons are small and cute, each tier up is fiercer; good ones are very rare on purpose). User rule: below Epic always smaller than the player; Epic and up may differ, never huge. Real heights 1.8 to 4.0 studs below Epic, 4.1 to 8.1 above; checked by `tests/cloud/models.luau`.
 - Endless journey (`Journey.luau`): 8 areas = 1 realm, one boss each; then the next realm, forever. Advised power: `Journey.advised`. Simulated non-stop pace (`tools/pace.luau`): realm 1 about 14 minutes, stage 100 about 4.5 to 5 hours. Being too strong helps at most ×2 (`MOST_EDGE`).
 - Combat (`Combat.luau` is the truth): 5 elements in a ring, 12 special moves, dodge, combos, boss guard breaks, talents (1 point a level), gear Fang/Shell/Charm in 8 tiers with a forge.
 - Economy: shop prices rise with home income so eggs cannot pay for themselves; copies past 10 count less; wins pay at least 3 s of home income; half income while away, up to 4 h; boss egg every 4th stage, cave egg otherwise.
+- Like request: shown once on the first visit after the first boss; a one-time comeback gift (cave egg + double coins) waits on the second visit for everyone. Never tie rewards to likes: Roblox does not report who liked, and inflating likes appears to be against its rules (official text not read).
 - Newcomers: no knock-outs below level 3 in stage 1; no egg stealing before stage 3.
 - Money plan (not built): sell looks, not strength. Quick Powers pass 149, Welcome Pack 79, 3 plot themes 149 each, beast outfits 129, private servers 100 a month. Never sell coins, eggs, luck or damage for Robux.
 - Special forms: Golden 1% ×2, Void 0.1% ×4, Prismatic 0.01% ×10. Epic or better is certain after 40 eggs without one.
@@ -117,7 +118,7 @@ Session rules:
 | Equipped beast follows its player; auras from Rare up; darker air deeper in the wild | Done | `src/client/Effects.luau`, `Build.aura` | Never seen in the real game |
 | Sounds and music | Uploaded | IDs in `src/shared/Config.luau` | Checked by numbers, never listened to |
 | Zones, sky, weather, podium, live ranking, fights, bosses, quests, shop, daily gifts, events | Done | `src/` | Never seen in the real game |
-| Live tests | Pass on version 23 | `tests/cloud/` | Server 38, journey 50; client 0 errors; models placed correctly |
+| Live tests | Pass on version 24 | `tests/cloud/` | Server 38, journey 52; client 0 errors; models placed correctly |
 | Phone performance | Not measured | | |
 | Weapons | Gear tiers done (Fang, Shell, Charm) | `Combat.luau` | No weapons a player holds yet |
 | Painted textures, 12 special-move effects, battle sounds and music | Done | `tools/paint.py`, `src/client/Moves.luau`, `tools/make_battle_sounds.py` | Seen in offline previews only; sounds never listened to |
@@ -132,7 +133,7 @@ How to work:
 - Known traps: Roblox turns imported models half a turn, and `pack_meshes.py` undoes it. Pieces named Glow, Roof and Trim are coloured by the game. The houses look white in previews only.
 
 ## 11. Next steps
-1. **Next action:** get the user's playtest feedback on version 23 (Studio → File → Open from Roblox → My Game → Play) and fix what they find.
+1. **Next action:** get the user's playtest feedback on version 24 (user played 23: grass was too long, now shortened) (Studio → File → Open from Roblox → My Game → Play) and fix what they find.
 2. Build the cosmetic shop (save field, pass checks on join, live prices). Then: friend duels, build choices at levels 10 and 20, carrying boss eggs home.
 3. Cooldown pass: user creates it on Roblox, then set `CooldownPassId`.
 4. Shop with avatar items.

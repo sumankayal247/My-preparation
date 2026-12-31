@@ -512,7 +512,32 @@ local function trainRow(data)
 	end or nil)
 end
 
+local function comebackRow(data)
+	if data.comeback then
+		return
+	end
+	local ready = Journey.comebackReady(data)
+	row("🎁 Comeback gift for everyone", Journey.Comeback.text, nil, ready and "Claim!" or "Next visit", rgb(255, 238, 180), ready and function()
+		play("hatch")
+		Hud.open(nil)
+		Hud.onShop("comeback")
+		task.delay(6, function() -- today's gift comes after it
+			if not shown and Hud.dailyReady() then
+				Hud.open("daily")
+			end
+		end)
+	end or nil)
+end
+
 local PANELS = {
+	thanks = function(data)
+		panelTitle.Text = "Having fun?"
+		reading("👍 Like Critter Clash", "A like on the game's page helps new players find us. Thank you!")
+		comebackRow(data)
+		row("Your progress is saved", "See you next time, or keep playing!", nil, "Play on", nil, function()
+			Hud.open(nil)
+		end)
+	end,
 	quests = function(data)
 		local realm, zone = Journey.place(data.stage)
 		local info = Journey.Zones[zone]
@@ -623,6 +648,7 @@ local PANELS = {
 			local gone = math.min(player:GetAttribute("AwayTime"), Journey.AWAY_MOST) // 60
 			row(`Your beasts earned 💰{Journey.short(away)}`, `while you were away ({gone >= 60 and `{gone // 60} h {gone % 60} min` or `{gone} min`}, up to 4 h)`, nil, nil, rgb(218, 244, 212))
 		end
+		comebackRow(data)
 		local taken = data.dailyDay >= today()
 		local nextGift = data.gifts % 7 + 1
 		for day, gift in Journey.Daily do
@@ -673,6 +699,10 @@ goal.Activated:Connect(function()
 	play("swap")
 	Hud.open(shown ~= "quests" and "quests" or nil)
 end)
+
+function Hud.isOpen()
+	return shown ~= nil or book.Visible or reveal ~= nil and reveal.Parent ~= nil
+end
 
 function Hud.dailyReady()
 	return latest ~= nil and latest.dailyDay < today()

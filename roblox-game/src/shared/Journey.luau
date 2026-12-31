@@ -222,6 +222,23 @@ function Journey.claimDaily(data, today)
 	return gift
 end
 
+-- one gift for coming back a second time. It never depends on liking the game: Roblox can't tell us
+-- who did, and likes must not be paid for
+Journey.Comeback = { text = "Cave egg + Double Coins 30 min", boosts = { coins = 30 }, egg = "Cave" }
+function Journey.comebackReady(data)
+	return data.visits >= 2 and not data.comeback
+end
+function Journey.claimComeback(data)
+	if not Journey.comebackReady(data) then
+		return nil
+	end
+	data.comeback = true
+	for kind, minutes in Journey.Comeback.boosts do
+		Journey.addBoost(data, kind, minutes)
+	end
+	return Journey.Comeback
+end
+
 -- what the trader sells; prices follow the buyer's stage, or what their home earns in `income`
 -- seconds when that is more, so buying eggs can never pay for itself at once
 Journey.Shop = {
