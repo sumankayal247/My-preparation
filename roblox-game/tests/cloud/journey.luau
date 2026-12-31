@@ -43,6 +43,41 @@ check("wild beasts hit back", wait(8, function() return a.Character.Humanoid.Hea
 check("the hunt is won", wait(12, function() return foe.dead end))
 check("hunting pays and counts", sa.data.coins > coins + 4 and sa.data.hunts > hunts and sa.data.xp + sa.data.level > 1, sa.data.hunts)
 
+-- the special move, its aftermath, dodging, gear and talents
+warp(a, game_.plots[sa.plot].center + up)
+wait(3, function() return not foeIn("Marsh", false).dead end)
+local prey = foeIn("Marsh", false)
+sa.data.equipped, sa.data.creatures.Nibbin, sa.data.stage = "Nibbin", 1, 8
+sa.data.level = 40
+warp(a, prey.at + up + Vector3.new(0, 0, 20))
+sa.nextBite = os.clock() + 60
+remotes.Skill.OnServerEvent:Fire(a, "special")
+local health = prey.health
+check("a special lands", wait(2, function() return prey.health < health end), prey.health)
+check("nature poisons", prey.dead or prey.marker:GetAttribute("Status") == "poison")
+local ready = sa.specialReady
+task.wait(0.2)
+remotes.Skill.OnServerEvent:Fire(a, "special")
+check("a special needs time to recover", sa.specialReady == ready)
+warp(a, game_.plots[sa.plot].center + up)
+sa.specialReady = 0
+task.wait(0.2)
+remotes.Skill.OnServerEvent:Fire(a, "special")
+check("no special without a target", sa.specialReady == 0)
+for _, junk in { 5, {}, "nonsense" } do remotes.Skill.OnServerEvent:Fire(a, junk, junk) end
+remotes.Skill.OnServerEvent:Fire(a, "learn", "vigor")
+check("talents add health", sa.data.talents.vigor == 1 and a.Character.Humanoid.MaxHealth == 104, a.Character.Humanoid.MaxHealth)
+task.wait(0.15)
+remotes.Skill.OnServerEvent:Fire(a, "learn", {})
+sa.data.gear.fang = { tier = 2, plus = 0 }
+sa.data.coins = 1e4
+remotes.Skill.OnServerEvent:Fire(a, "forge", "fang")
+check("gear is strengthened", sa.data.gear.fang.plus == 1 and sa.data.coins < 1e4)
+remotes.Skill.OnServerEvent:Fire(a, "forget")
+check("talents can be taken back", next(sa.data.talents) == nil and a.Character.Humanoid.MaxHealth == 100)
+sa.data.equipped, sa.data.stage, sa.data.level, sa.data.gear = "Sparkit", 1, 1, {}
+sa.nextBite = 0
+
 -- a boss: no progress before the hunts are done, a new stage after
 sa.data.train = 60
 local boss = foeIn("Meadow", true)
@@ -52,6 +87,8 @@ check("boss marks the ground before striking", wait(8, function()
 	for _, m in sent do if m[1] == "Fight" and m[3] == "danger" then return true end end
 	return false
 end))
+for _ = 1, 8 do if sa.dodgeReady == nil or os.clock() > sa.dodgeReady then remotes.Skill.OnServerEvent:Fire(a, "dodge") end task.wait(0.2) end
+check("dodging gives a moment of safety", sa.dodgeReady ~= nil)
 check("boss falls", wait(25, function() return boss.dead end), boss.health)
 check("no new stage without the hunts", sa.data.stage == 1, sa.data.stage)
 warp(a, game_.plots[sa.plot].center + up)
@@ -139,8 +176,9 @@ for i, info in Wild.Events do
 	elseif info.name == "Invasion" then
 		local titan = Wild.foes[#Wild.foes]
 		sa.data.train = 200
+		sa.safe = os.clock() + 60 -- this bot never steps aside
 		warp(a, titan.at + Vector3.new(0, 3, 0))
-		check("titan can be beaten", titan.invader and wait(40, function() return titan.dead end), titan.health)
+		check("titan can be beaten", titan.invader and wait(40, function() return titan.dead end), `{titan.health} player health {a.Character.Humanoid.Health} apart {(titan.at - at(a)).Magnitude}`)
 	else
 		task.wait(0.3)
 	end

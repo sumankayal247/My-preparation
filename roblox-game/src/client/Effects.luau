@@ -12,6 +12,7 @@ local Beasts = require(script.Parent.Beasts)
 local Sky = require(script.Parent.Sky)
 local Scene = require(script.Parent.Scene)
 local Fights = require(script.Parent.Fights)
+local Moves = require(script.Parent.Moves)
 require(script.Parent.Ranking)
 
 local player = Players.LocalPlayer
@@ -103,7 +104,8 @@ RunService.RenderStepped:Connect(function(dt)
 	Fights.step(math.clamp(dt, 0.001, 0.1), eye)
 	Beasts.step(math.clamp(dt, 0.001, 0.1), eye, shown.Position)
 	Sky.step(math.min(dt, 0.1), eye)
-	Scene.shake = Fights.shake
+	Moves.step(math.min(dt, 0.1))
+	Scene.shake = math.max(Fights.shake, Moves.shake)
 	Scene.step(math.min(dt, 0.1), eye, shown.Position)
 end)
 

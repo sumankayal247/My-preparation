@@ -2,6 +2,8 @@
 -- Eight areas make one realm. Beat all eight bosses and the next realm opens: same island,
 -- stronger beasts, richer rewards, better luck. Numbers grow by the same share every stage, so
 -- there is always a next step and never a last one.
+local Combat = require("./Combat")
+
 local Journey = {}
 local rgb = Color3.fromRGB
 
@@ -33,12 +35,12 @@ local REALMS = {
 	{ "Void Realm", rgb(226, 206, 255) },
 }
 
--- balanced by simulation: the first realm takes about 20 minutes, stage 100 about 10 hours
-local GROWTH = 1.155 -- how much tougher each stage is, on top of a slow curve
+-- balanced with tools/pace.luau: played without a break, the first realm takes about 15 minutes and stage 100 five to six hours
+local GROWTH = 1.16 -- how much tougher each stage is, on top of a slow curve
 local COINS = 1.21 -- how much more it pays
 local XP = 1.16
 Journey.HITS = 5 -- to beat a wild beast with exactly the advised power
-Journey.BOSS_HITS = 45
+Journey.BOSS_HITS = 55
 
 function Journey.place(stage)
 	return (stage - 1) // 8 + 1, Journey.Order[(stage - 1) % 8 + 1]
@@ -56,7 +58,7 @@ function Journey.stageIn(stage, zone)
 end
 
 function Journey.advised(stage)
-	return 10 * GROWTH ^ (stage - 1) * (1 + (stage - 1) / 8) ^ 3
+	return 10 * GROWTH ^ (stage - 1) * (1 + (stage - 1) / 8) ^ 3.9
 end
 
 function Journey.beastPower(data, name, config)
@@ -66,7 +68,7 @@ function Journey.beastPower(data, name, config)
 end
 
 function Journey.power(data, config)
-	return Journey.beastPower(data, data.equipped, config) * 1.06 ^ (data.level - 1) * 1.1 ^ data.train * Journey.boost(data, "power")
+	return Journey.beastPower(data, data.equipped, config) * 1.06 ^ (data.level - 1) * 1.1 ^ data.train * Combat.might(data) * Journey.boost(data, "power")
 end
 
 -- compared with the advised power; kept in bounds so no fight is instant or hopeless

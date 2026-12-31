@@ -109,7 +109,6 @@ end
 -- beside each player -----------------------------------------------------
 
 local companions = {}
-local FOLLOW = 0.8
 local ground = RaycastParams.new()
 ground.FilterType = Enum.RaycastFilterType.Include
 ground.FilterDescendantsInstances = { workspace.Terrain, workspace:WaitForChild("Island") }
@@ -169,6 +168,11 @@ local function stepCompanion(other, pet, root, dt)
 	Beasts.place(rig, CFrame.new(pet.at.X, pet.y, pet.at.Z) * CFrame.Angles(0, pet.yaw, 0))
 end
 
+-- the beast beside a player: { at, y, rig } or nil
+function Beasts.beside(other)
+	return companions[other]
+end
+
 local function dropCompanion(other)
 	companions[other].rig.model:Destroy()
 	companions[other] = nil
@@ -193,7 +197,7 @@ local function stepCompanions(dt, eye, guardian)
 			continue
 		end
 		if not pet then
-			local rig = Beasts.new(name, FOLLOW * Config.Creatures[name].scale, nil, form)
+			local rig = Beasts.new(name, Config.Creatures[name].scale, nil, form)
 			Build.aura(rig.model, name)
 			local at = root.Position
 			pet = { rig = rig, form = form, at = Vector3.new(at.X, 0, at.Z), y = at.Y - 3, floor = at.Y - 3, yaw = 0, speed = 0, act = other:GetAttribute("Act") }

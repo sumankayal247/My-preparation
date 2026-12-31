@@ -47,12 +47,14 @@
   },
   "Lighting": {
    "$properties": {
+    "Technology": "Future",
+    "LightingStyle": "Realistic",
     "ClockTime": 15.2,
-    "Brightness": 2.6,
+    "Brightness": 3,
     "GlobalShadows": true,
-    "ShadowSoftness": 0.3,
-    "EnvironmentDiffuseScale": 0.7,
-    "EnvironmentSpecularScale": 0.4,
+    "ShadowSoftness": 0.2,
+    "EnvironmentDiffuseScale": 1,
+    "EnvironmentSpecularScale": 1,
     "Ambient": [
      0.42,
      0.4,
@@ -79,16 +81,16 @@
       0.8,
       0.7
      ],
-     "Glare": 0.1,
-     "Haze": 1.2
+     "Glare": 0.35,
+     "Haze": 1.7
     }
    },
    "Bloom": {
     "$className": "BloomEffect",
     "$properties": {
-     "Intensity": 0.5,
-     "Size": 20,
-     "Threshold": 1.4
+     "Intensity": 0.7,
+     "Size": 28,
+     "Threshold": 1.05
     }
    },
    "Color": {
@@ -104,6 +106,11 @@
      "Intensity": 0.06,
      "Spread": 0.6
     }
+   }
+  },
+  "MaterialService": {
+   "$properties": {
+    "Use2022Materials": true
    }
   },
   "ReplicatedFirst": {

@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Build = require(Shared.Build)
+local Combat = require(Shared.Combat)
 local Config = require(Shared.Config)
 local Journey = require(Shared.Journey)
 local World = require(Shared.World)
@@ -51,7 +52,7 @@ end
 
 local function addFoe(info)
 	local foe = info
-	foe.health, foe.hurt, foe.yaw, foe.nextHit, foe.lastHurt, foe.moves = 1, {}, math.random() * 6, 0, 0, 0
+	foe.health, foe.hurt, foe.yaw, foe.nextHit, foe.lastHurt, foe.moves, foe.guard = 1, {}, math.random() * 6, 0, 0, 0, 1
 	foe.at = foe.home
 	foe.goal = foe.home
 	local marker = Build.part(workspace, Vector3.one, CFrame.new(foe.home), Color3.new(), { transparency = 1, solid = false, shadow = false, name = "Foe" })
@@ -62,6 +63,7 @@ local function addFoe(info)
 	marker:SetAttribute("Zone", foe.zone)
 	marker:SetAttribute("Health", 1)
 	marker:SetAttribute("Act", 0)
+	marker:SetAttribute("Guard", 1)
 	marker:AddTag("Foe")
 	foe.marker = marker
 	table.insert(Wild.foes, foe)
@@ -89,11 +91,24 @@ local function show(position, ...)
 	end
 end
 
+local wearGuard
 local function hurtPlayer(person, foe, amount)
-	local s = person.s
-	if not s.ready or person.humanoid.Health <= 0 then
+	local s, now = person.s, os.clock()
+	if not s.ready or person.humanoid.Health <= 0 or now < (s.safe or 0) then
 		return
 	end
+	if now < (s.dodging or 0) then
+		-- slipped away at the last moment: every hit is critical for a while
+		if now >= (s.focus or 0) - 3 then
+			s.focus = now + 4
+			s.specialReady = math.max((s.specialReady or 0) - 3, now)
+			ctx.fight(person.player, "perfect", s.specialReady - now)
+			wearGuard(foe, Combat.Guard.dodge, now)
+		end
+		return
+	end
+	s.combo = (s.combo or 0) // 2
+	ctx.fight(person.player, "hurt", foe.at, s.combo)
 	local edge = Journey.edge(Journey.power(s.data, Config), stageFor(foe, s.data))
 	s.hurtAt = os.clock()
 	person.humanoid:TakeDamage(math.clamp(amount / edge, amount * 0.3, amount * 2.2))
@@ -104,7 +119,11 @@ end
 
 local function fell(foe)
 	foe.dead = os.clock()
-	foe.health = 0
+	foe.health, foe.guard = 0, 1
+	foe.broken, foe.ticks, foe.stunned, foe.slowed, foe.statusEnds = nil, nil, nil, nil, nil
+	for name, value in { Status = false, Broken = false, Angry = false, Guard = 1 } do
+		foe.marker:SetAttribute(name, value or nil)
+	end
 	foe.marker:SetAttribute("Health", 0)
 	show(foe.at, "down", foe.at, foe.scale, foe.boss == true)
 	local event = Wild.event
@@ -122,6 +141,10 @@ local function fell(foe)
 			worth *= 2
 		end
 		ctx.reward(player, Journey.coins(stage) * worth, Journey.xp(stage) * worth, foe.at)
+		local strong = foe.boss or foe.alpha
+		if math.random() < Combat.GearChance[foe.invader and "titan" or foe.boss and "boss" or foe.alpha and "alpha" or "wild"] then
+			ctx.gear(player, stage, Combat.GearOdds[strong and "boss" or "wild"])
+		end
 		if foe.invader then
 			Wild.joined(player, 1)
 			ctx.quest(player, "boss")
@@ -158,41 +181,151 @@ local function fell(foe)
 	foe.hurt = {}
 end
 
+-- hitting ----------------------------------------------------------------
+
+local function setStatus(foe, kind, now, person)
+	local info = Combat.Status[kind]
+	if not info.seconds then
+		return
+	end
+	foe.marker:SetAttribute("Status", kind)
+	foe.statusEnds = now + info.seconds * (foe.boss and kind == "stun" and 0 or 1)
+	if kind == "stun" and not foe.boss then
+		foe.stunned = now + info.seconds
+	elseif kind == "slow" then
+		foe.slowed = now + info.seconds
+	elseif info.bites then
+		foe.ticks = { person = person, left = math.floor(info.seconds), every = 1, next = now + 1, bites = info.bites / math.floor(info.seconds) }
+	end
+end
+
+function wearGuard(foe, amount, now)
+	if not foe.boss or foe.dead or now < (foe.broken or 0) then
+		return
+	end
+	foe.guard = math.max(foe.guard - amount, 0)
+	if foe.guard == 0 then
+		foe.broken = now + Combat.BREAK_SECONDS
+		foe.marker:SetAttribute("Broken", true)
+		show(foe.at, "broken", foe.marker)
+	end
+	foe.marker:SetAttribute("Guard", foe.guard)
+end
+
+-- every hit from a player's side lands here. bites is its strength; kind is bite, special or tick
+local function land(person, foe, bites, kind, now)
+	local s = person.s
+	local data = s.data
+	local mine = Combat.Moves[data.equipped].element
+	local match = Combat.matchup(mine, Combat.Moves[foe.beast].element)
+	local crit = kind ~= "tick" and (now < (s.focus or 0) or math.random() < 0.1)
+	if kind ~= "tick" then
+		s.combo = now < (s.comboEnds or 0) and s.combo + 1 or 1
+		s.comboEnds = now + Combat.COMBO_TIME
+	end
+	local times = bites * match * (crit and 2 or 1) * Combat.comboBonus(s.combo or 0) * (now < (foe.broken or 0) and 2 or 1)
+	local power = Journey.power(data, Config)
+	local hits = foe.invader and Journey.BOSS_HITS * 2.5 or foe.boss and Journey.BOSS_HITS or Journey.HITS * (foe.alpha and 3 or 1)
+	local share = math.min(Journey.edge(power, stageFor(foe, data)) / hits * times, foe.health)
+	foe.health -= share
+	foe.hurt[person.player] = (foe.hurt[person.player] or 0) + share
+	foe.lastHurt = now
+	s.fighting = now
+	ctx.fight(person.player, "hit", foe.marker, Journey.short(power * times * (0.94 + math.random() * 0.12)), crit, kind, match, s.combo or 0)
+	if foe.health <= 1e-6 then
+		fell(foe)
+		return
+	end
+	foe.marker:SetAttribute("Health", foe.health)
+	if kind ~= "tick" then
+		wearGuard(foe, kind == "bite" and Combat.Guard.bite or mine == "Storm" and Combat.Guard.storm or Combat.Guard.special, now)
+	end
+end
+
+local function nearestFoe(position, reach)
+	local best, nearest
+	for _, foe in Wild.foes do
+		if not foe.dead then
+			local distance = (foe.at * FLAT - position).Magnitude - foe.scale * 1.6
+			if distance < reach and (not nearest or distance < nearest) then
+				best, nearest = foe, distance
+			end
+		end
+	end
+	return best
+end
+
 -- each player's beast bites the nearest foe by itself; a power makes one bite four times as strong
 local function bite(person, now)
 	local s = person.s
 	if now < (s.nextBite or 0) then
 		return
 	end
-	local best, nearest
-	for _, foe in Wild.foes do
-		if not foe.dead then
-			local distance = (foe.at * FLAT - person.at).Magnitude - foe.scale * 1.6
-			if distance < Config.BiteRange and (not nearest or distance < nearest) then
-				best, nearest = foe, distance
-			end
-		end
-	end
+	local best = nearestFoe(person.at, Config.BiteRange)
 	if not best then
 		return
 	end
 	s.nextBite = now + Config.BiteEvery
-	s.fighting = now
-	local power = Journey.power(s.data, Config)
-	local times = (s.special and 4 or 1) * (math.random() < 0.1 and 2 or 1)
+	local strength = s.special and 4 or 1
 	s.special = nil
-	local hits = best.invader and Journey.BOSS_HITS * 2.5 or best.boss and Journey.BOSS_HITS or Journey.HITS * (best.alpha and 3 or 1)
-	local share = math.min(Journey.edge(power, stageFor(best, s.data)) / hits * times, best.health)
-	best.health -= share
-	best.hurt[person.player] = (best.hurt[person.player] or 0) + share
-	best.lastHurt = now
 	ctx.act(person.player)
-	ctx.fight(person.player, "hit", best.marker, Journey.short(power * times * (0.92 + math.random() * 0.16)), times > 1)
-	if best.health <= 1e-6 then
-		fell(best)
-	else
-		best.marker:SetAttribute("Health", best.health)
+	land(person, best, strength, "bite", now)
+end
+
+local function personOf(player)
+	local s = ctx.sessions[player]
+	local root, humanoid = ctx.rootOf(player)
+	return s and s.ready and root and { player = player, s = s, root = root, humanoid = humanoid, at = root.Position * FLAT } or nil
+end
+
+-- the player's own button: their beast's special move at the nearest foe
+function Wild.special(player)
+	local person, now = personOf(player), os.clock()
+	if not person or person.s.data.step < 3 or person.s.carrying or person.root.Position.Y > 24 or now < (person.s.specialReady or 0) then
+		return
 	end
+	local s = person.s
+	local target = nearestFoe(person.at, Combat.SPECIAL_REACH)
+	if not target then
+		return
+	end
+	local wait = Combat.cooldown(s.data)
+	s.specialReady = now + wait
+	s.nextBite = now + 0.9
+	ctx.fight(player, "cooldown", wait)
+	local beast, level = s.data.equipped, s.data.level
+	show(target.at, "special", player.UserId, beast, target.at, Combat.rank(level))
+	task.delay(Combat.SPECIAL_AT, function()
+		if not s.ready or ctx.sessions[player] ~= s or person.humanoid.Health <= 0 then
+			return
+		end
+		local when = os.clock()
+		local status = Combat.Elements[Combat.Moves[beast].element].status
+		local center = target.at
+		local struck = false
+		for _, foe in table.clone(Wild.foes) do
+			if not foe.dead and ((foe.at - center) * FLAT).Magnitude < Combat.SPECIAL_RADIUS + foe.scale then
+				-- the one aimed at takes it all, the others most of it
+				land(person, foe, Combat.specialHits(level) * (foe == target and 1 or 0.7), "special", when)
+				struck = true
+				if not foe.dead then
+					setStatus(foe, status, when, person)
+				end
+			end
+		end
+		if struck and status == "drain" then
+			person.humanoid.Health = math.min(person.humanoid.Health + person.humanoid.MaxHealth * Combat.Status.drain.heal, person.humanoid.MaxHealth)
+		end
+	end)
+end
+
+function Wild.dodge(player)
+	local person, now = personOf(player), os.clock()
+	if not person or person.s.carrying or now < (person.s.dodgeReady or 0) then
+		return
+	end
+	person.s.dodgeReady = now + Combat.DODGE_COOLDOWN
+	person.s.dodging = now + Combat.DODGE_TIME
 end
 
 local function face(foe, spot)
@@ -221,7 +354,7 @@ local function strike(foe, spot, radius, delay, damage)
 	spot = Vector3.new(spot.X, math.max(Zones.height(spot.X, spot.Z), 0), spot.Z)
 	show(spot, "danger", spot, radius, delay)
 	task.delay(delay, function()
-		if foe.dead or foe.gone then
+		if foe.dead or foe.gone or os.clock() < (foe.broken or 0) then
 			return
 		end
 		for _, person in near(spot, radius) do
@@ -232,16 +365,66 @@ local function strike(foe, spot, radius, delay, damage)
 	end)
 end
 
+-- a long marked strip from the boss straight through its target
+local function charge(foe, target, delay, damage)
+	local from = foe.at * FLAT
+	local way = target.at - from
+	way = way.Magnitude > 0.5 and way.Unit or Vector3.zAxis
+	local length, half = 34, 3 + foe.scale * 0.5
+	show(foe.at, "line", foe.at, way, length, half, delay)
+	task.delay(delay, function()
+		if foe.dead or foe.gone or os.clock() < (foe.broken or 0) then
+			return
+		end
+		for _, person in near(from, length + 4) do
+			local offset = person.at - from
+			local along = offset:Dot(way)
+			if along > -2 and along < length and (offset - way * along).Magnitude < half and person.root.Parent and person.root.Position.Y < foe.at.Y + 9 then
+				hurtPlayer(person, foe, damage)
+			end
+		end
+	end)
+end
+
+-- a wave that rolls outward along the ground: jump over it, or dodge through
+local function wave(foe, delay, damage)
+	local center, reach = foe.at, 30
+	show(center, "wave", center, reach, delay)
+	local hit = {}
+	for step = 1, 6 do
+		task.delay(delay + step * 0.15, function()
+			if foe.dead or foe.gone or os.clock() < (foe.broken or 0) then
+				return
+			end
+			for _, person in near(center, step * reach / 6) do
+				if not hit[person.player] and (person.at - center * FLAT).Magnitude >= (step - 1) * reach / 6 - 1 and person.root.Parent and person.root.Position.Y < center.Y + 4.6 then
+					hit[person.player] = true
+					hurtPlayer(person, foe, damage)
+				end
+			end
+		end)
+	end
+end
+
 local function bossMove(foe, target, now)
 	local angry = foe.health < 0.4
+	if angry and not foe.angry then
+		foe.marker:SetAttribute("Angry", true)
+		show(foe.at, "angry", foe.marker)
+	end
+	foe.angry = angry
 	foe.nextHit = now + (angry and 1.9 or 2.8)
 	foe.moves += 1
 	foe.marker:SetAttribute("Act", foe.moves)
-	local kind = foe.moves % 3
+	local kind = foe.moves % 5
 	if kind == 1 then
 		strike(foe, target.at, 8, 1.1, 26)
 	elseif kind == 2 then
+		charge(foe, target, 1.15, 30)
+	elseif kind == 3 then
 		strike(foe, foe.at, 9 + foe.scale * 2, 1.4, 32)
+	elseif kind == 4 then
+		wave(foe, 1.1, 24)
 	else
 		local turn = math.random() * 6
 		strike(foe, target.at, 5.5, 1, 20)
@@ -256,7 +439,7 @@ local function stepFoe(foe, now, dt)
 	if foe.dead then
 		if not foe.invader and now - foe.dead > (foe.boss and Config.BossRespawn or Config.WildRespawn) then
 			foe.dead = nil
-			foe.health = 1
+			foe.health, foe.angry = 1, false
 			if not foe.boss then -- now and then an alpha comes back instead
 				foe.alpha = math.random() < 0.1
 				foe.marker:SetAttribute("Scale", foe.scale * (foe.alpha and 1.6 or 1))
@@ -268,6 +451,36 @@ local function stepFoe(foe, now, dt)
 		end
 		return
 	end
+	if foe.ticks and now >= foe.ticks.next then
+		local ticks = foe.ticks
+		ticks.left -= 1
+		ticks.next = now + ticks.every
+		if ticks.left <= 0 then
+			foe.ticks = nil
+		end
+		if ctx.sessions[ticks.person.player] == ticks.person.s and ticks.person.s.ready then
+			land(ticks.person, foe, ticks.bites, "tick", now)
+			if foe.dead then
+				return
+			end
+		end
+	end
+	if foe.statusEnds and now > foe.statusEnds then
+		foe.statusEnds = nil
+		foe.marker:SetAttribute("Status", nil)
+	end
+	if foe.broken then
+		if now < foe.broken then
+			return -- on its knees
+		end
+		foe.broken, foe.guard = nil, 1
+		foe.marker:SetAttribute("Broken", nil)
+		foe.marker:SetAttribute("Guard", 1)
+	end
+	if now < (foe.stunned or 0) then
+		return
+	end
+	local slow = now < (foe.slowed or 0) and 0.4 or 1
 	local target, best
 	local watching = false
 	local leash = foe.boss and 30 or 42
@@ -282,8 +495,10 @@ local function stepFoe(foe, now, dt)
 		end
 	end
 	if foe.health < 1 and now - foe.lastHurt > 9 then
-		foe.health, foe.hurt = 1, {}
+		foe.health, foe.hurt, foe.guard, foe.angry = 1, {}, 1, false
 		foe.marker:SetAttribute("Health", 1)
+		foe.marker:SetAttribute("Guard", 1)
+		foe.marker:SetAttribute("Angry", nil)
 	end
 	if not watching then
 		return -- nobody to see it, nothing to send
@@ -292,7 +507,7 @@ local function stepFoe(foe, now, dt)
 	if target then
 		if best > reach then
 			if (foe.at - foe.home).Magnitude < leash or (target.at - foe.home * FLAT).Magnitude < (foe.at - foe.home).Magnitude then
-				walk(foe, target.at, foe.boss and 8 or Wild.night and 13 or 11, dt)
+				walk(foe, target.at, (foe.boss and 8 or Wild.night and 13 or 11) * slow, dt)
 			end
 		else
 			face(foe, target.at)
@@ -301,11 +516,11 @@ local function stepFoe(foe, now, dt)
 			if foe.boss then
 				bossMove(foe, target, now)
 			elseif best <= reach + 1 then
-				foe.nextHit = now + 1.7
+				foe.nextHit = now + 1.7 / slow ^ 0.5
 				foe.moves += 1
 				foe.marker:SetAttribute("Act", foe.moves)
 				task.delay(0.42, function()
-					if not foe.dead and (target.root.Position * FLAT - foe.at * FLAT).Magnitude < reach + 3 then
+					if not foe.dead and os.clock() >= (foe.stunned or 0) and (target.root.Position * FLAT - foe.at * FLAT).Magnitude < reach + 3 then
 						hurtPlayer(target, foe, (foe.alpha and 14 or 7) * (Wild.night and 1.3 or 1))
 					end
 				end)
@@ -469,7 +684,7 @@ function Wild.start(context)
 		local zone = Journey.Zones[name]
 		for i = 1, Config.WildPerZone do
 			local beast = zone.wild[(i - 1) % #zone.wild + 1]
-			addFoe({ beast = beast, scale = Config.Creatures[beast].scale * (1.15 + i * 0.07), title = "Cursed " .. beast, zone = name, home = openSpot(name, 6) })
+			addFoe({ beast = beast, scale = math.max(Config.Creatures[beast].scale, Config.WildSize) * (1.15 + i * 0.07), title = "Cursed " .. beast, zone = name, home = openSpot(name, 6) })
 		end
 		addFoe({ beast = zone.beast, scale = 2.7, title = zone.boss, boss = true, zone = name, home = zone.arena })
 		placeChest(name)

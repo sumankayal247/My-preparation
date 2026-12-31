@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Build = require(ReplicatedStorage.Shared.Build)
+local Combat = require(ReplicatedStorage.Shared.Combat)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Journey = require(ReplicatedStorage.Shared.Journey)
 local Zones = require(ReplicatedStorage.Shared.Zones)
@@ -62,8 +63,11 @@ local purse = outline(round(make("Frame", top, { Size = UDim2.new(1, 0, 0, 38), 
 outline(round(make("Frame", purse, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 7, 0.5, 0), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = YELLOW }), UDim.new(1, 0)), rgb(210, 150, 30), 2)
 local coinText = text(purse, { Position = UDim2.new(0, 38, 0, 3), Size = UDim2.new(1, -50, 0, 19), TextXAlignment = Enum.TextXAlignment.Left, Text = "0" })
 local incomeText = text(purse, { Position = UDim2.new(0, 38, 0, 22), Size = UDim2.new(1, -50, 0, 12), TextXAlignment = Enum.TextXAlignment.Left, Text = "", TextColor3 = rgb(70, 160, 80) })
-local bookButton = round(make("TextButton", top, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 46), Size = UDim2.fromOffset(112, 36), BackgroundColor3 = YELLOW, Font = Enum.Font.FredokaOne, TextSize = 19, TextColor3 = INK, Text = "Beasts" }), UDim.new(1, 0))
+local bookButton = round(make("TextButton", top, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 46), Size = UDim2.fromOffset(92, 36), BackgroundColor3 = YELLOW, Font = Enum.Font.FredokaOne, TextSize = 19, TextColor3 = INK, Text = "Beasts" }), UDim.new(1, 0))
 outline(bookButton)
+local heroButton = round(make("TextButton", top, { Position = UDim2.new(0, 0, 0, 46), Size = UDim2.fromOffset(92, 36), BackgroundColor3 = rgb(150, 215, 255), Font = Enum.Font.FredokaOne, TextSize = 19, TextColor3 = INK, Text = "Hero", Visible = false }), UDim.new(1, 0))
+outline(heroButton)
+local heroDot = text(round(make("Frame", heroButton, { AnchorPoint = CENTER, Position = UDim2.new(1, -8, 0, 4), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = rgb(255, 80, 70), Visible = false }), UDim.new(1, 0)), { Size = UDim2.fromScale(1, 1), TextColor3 = PAPER, Text = "" })
 
 -- messages
 local function banner(y, color)
@@ -151,6 +155,105 @@ function Hud.showPower(name, color, activeLeft, activeTotal, coolLeft, coolTotal
 	powerText.TextColor3 = (coolLeft > 0 and activeLeft <= 0) and PAPER or INK
 end
 
+-- fighting buttons: only there while something is near to fight
+local function fightButton(size, color, icon)
+	local b = round(make("TextButton", gui, { AnchorPoint = CENTER, Size = UDim2.fromOffset(size, size), BackgroundColor3 = color, Text = "", ClipsDescendants = true, Visible = false }), UDim.new(1, 0))
+	outline(b, INK, 4)
+	local cover = round(make("Frame", b, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = INK, BackgroundTransparency = 0.35, BorderSizePixel = 0 }), UDim.new(1, 0))
+	local face = text(b, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.5, 0.5), Text = icon, ZIndex = 2 })
+	local note = text(b, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.79), Size = UDim2.fromScale(0.8, 0.2), Text = "", ZIndex = 2 })
+	return b, cover, face, note
+end
+local special, specialShade, specialIcon, specialNote = fightButton(76, rgb(255, 120, 60), "")
+local dodge, dodgeShade, _, dodgeNote = fightButton(62, rgb(150, 225, 255), "💨")
+Hud.special, Hud.dodge = special, dodge
+local coolEnds, coolFull, dodgeEnds, wasReady = 0, 1, 0, true
+function Hud.cooldown(left, whole)
+	coolEnds = os.clock() + left
+	if whole then
+		coolFull = math.max(left, 0.1)
+	end
+	wasReady = false
+end
+function Hud.dodged()
+	dodgeEnds = os.clock() + Combat.DODGE_COOLDOWN
+end
+function Hud.canDodge()
+	return os.clock() >= dodgeEnds
+end
+function Hud.fighting(on, beast)
+	special.Visible, dodge.Visible = on, on
+	if not on then
+		return
+	end
+	local keys = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled
+	local info = Combat.Elements[Combat.Moves[beast].element]
+	local left, rest = coolEnds - os.clock(), dodgeEnds - os.clock()
+	special.BackgroundColor3 = info.color
+	specialIcon.Text = info.icon
+	specialShade.Size = UDim2.fromScale(1, math.clamp(left / coolFull, 0, 1))
+	specialNote.Text = left > 0 and `{math.ceil(left)}s` or keys and "R" or "SPECIAL"
+	specialNote.TextColor3 = left > 0 and PAPER or INK
+	dodgeShade.Size = UDim2.fromScale(1, math.clamp(rest / Combat.DODGE_COOLDOWN, 0, 1))
+	dodgeNote.Text = keys and "F" or "DODGE"
+	if left <= 0 and not wasReady then
+		wasReady = true
+		pop(special)
+		play("ready")
+	end
+end
+
+-- combo at the right, big words in the middle, red edges when hurt
+local comboText = text(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.36, 0), Size = UDim2.fromOffset(120, 40), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = YELLOW, Text = "" })
+local comboNote = text(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.36, 28), Size = UDim2.fromOffset(120, 16), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = PAPER, Text = "" })
+local callout = text(gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.new(0.6, 0, 0, 38), Text = "", TextTransparency = 1 })
+for _, label in { comboText, comboNote, callout } do
+	label.TextStrokeColor3 = INK
+	label.TextStrokeTransparency = 0.3
+end
+local comboId = 0
+function Hud.combo(count)
+	comboId += 1
+	local mine = comboId
+	comboText.Text = count >= 3 and `x{count}` or ""
+	comboNote.Text = count >= 3 and `COMBO +{math.min(count, 30)}%` or ""
+	if count >= 3 then
+		pop(comboText)
+	end
+	task.delay(Combat.COMBO_TIME, function()
+		if comboId == mine then
+			comboText.Text, comboNote.Text = "", ""
+		end
+	end)
+end
+local calloutId = 0
+function Hud.callout(message, color)
+	calloutId += 1
+	local mine = calloutId
+	callout.Text, callout.TextColor3 = message, color
+	callout.TextTransparency, callout.TextStrokeTransparency = 0, 0.2
+	pop(callout)
+	task.delay(1.1, function()
+		if calloutId == mine then
+			TweenService:Create(callout, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+	end)
+end
+function Hud.move(move, color)
+	Hud.callout(`{move.name}!`, color:Lerp(PAPER, 0.25))
+end
+local edges = {}
+for i, side in { { UDim2.fromScale(0, 0), UDim2.fromScale(0.12, 1), 0 }, { UDim2.fromScale(0.88, 0), UDim2.fromScale(0.12, 1), 180 }, { UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.14), 90 }, { UDim2.fromScale(0, 0.86), UDim2.fromScale(1, 0.14), 270 } } do
+	edges[i] = make("Frame", gui, { Position = side[1], Size = side[2], BackgroundColor3 = rgb(230, 30, 30), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 })
+	make("UIGradient", edges[i], { Rotation = side[3], Transparency = NumberSequence.new(0, 1) })
+end
+function Hud.hurt()
+	for _, edge in edges do
+		edge.BackgroundTransparency = 0.35
+		TweenService:Create(edge, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+	end
+end
+
 -- beast book
 local function portrait(parent, name, props, form)
 	local view = make("ViewportFrame", parent, { BackgroundTransparency = 1, Ambient = rgb(190, 190, 200), LightColor = rgb(255, 250, 235), LightDirection = Vector3.new(0.4, -1, 0.8) })
@@ -216,7 +319,7 @@ function Hud.update(data, hasPass)
 		card.view.ImageColor3 = level and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
 		card.view.ImageTransparency = level and 0 or 0.45
 		card.title.Text = level and `{Config.Forms[form].name} {name} Lv.{level}` or "???"
-		card.detail.Text = level and `{equipped and "IN USE" or info.tier}  ⚔{Journey.short(Journey.beastPower(data, name, Config))}` or info.tier
+		card.detail.Text = level and `{Combat.Elements[Combat.Moves[name].element].icon} {equipped and "IN USE" or info.tier}  ⚔{Journey.short(Journey.beastPower(data, name, Config))}` or info.tier
 		card.ring.Color = equipped and GREEN or card.tier.color
 		card.ring.Thickness = equipped and 5 or 3
 	end
@@ -326,10 +429,13 @@ local bossFrame = make("Frame", gui, { AnchorPoint = Vector2.new(0.5, 0), Positi
 make("UISizeConstraint", bossFrame, { MaxSize = Vector2.new(430, 34) })
 local bossName = text(bossFrame, { Size = UDim2.new(1, 0, 0, 18), TextColor3 = rgb(255, 215, 205), TextStrokeTransparency = 0.2, TextStrokeColor3 = INK })
 local bossBar = bar(bossFrame, UDim2.fromOffset(0, 20), UDim2.new(1, 0, 0, 12), rgb(240, 60, 60))
-function Hud.boss(title, health)
+local guardBar = bar(bossFrame, UDim2.fromOffset(0, 35), UDim2.new(1, 0, 0, 6), rgb(255, 215, 80))
+function Hud.boss(title, health, guard, broken)
 	bossFrame.Visible = title ~= nil
 	if title then
-		bossName.Text = title
+		bossName.Text = broken and "BROKEN! HIT IT NOW!" or title
+		bossName.TextColor3 = broken and YELLOW or rgb(255, 215, 205)
+		guardBar.Size = UDim2.fromScale(math.max(guard or 1, 0.01), 1)
 		bossBar.Size = UDim2.fromScale(math.max(health, 0.02), 1)
 	end
 end
@@ -408,16 +514,59 @@ local PANELS = {
 		row(`Power {Journey.short(Journey.power(data, Config))}`, `Your next stage advises {Journey.short(Journey.advised(data.stage))}`)
 		trainRow(data)
 	end,
+	hero = function(data)
+		local points = Combat.points(data)
+		panelTitle.Text = `Level {data.level} hero`
+		row(`❤ {Combat.health(data)}   ⚔ {Journey.short(Journey.power(data, Config))}`, points > 0 and `{points} talent points to spend` or "Every level gives one talent point", nil, next(data.talents) and "Reset" or nil, points > 0 and rgb(255, 238, 180) or rgb(218, 244, 212), next(data.talents) and function()
+			Hud.onSkill("forget")
+		end or nil)
+		local move = Combat.Moves[data.equipped]
+		local element = Combat.Elements[move.element]
+		local index = table.find(Combat.Ring, move.element)
+		local beats, loses = Combat.Ring[index % 5 + 1], Combat.Ring[(index - 2) % 5 + 1]
+		row(`{element.icon} {move.name}  rank {Combat.rank(data.level)}`, `{move.text}. Strong against {Combat.Elements[beats].icon}, weak against {Combat.Elements[loses].icon}`, nil, nil, element.color:Lerp(PAPER, 0.65))
+		for _, id in Combat.TalentOrder do
+			local info, have = Combat.Talents[id], data.talents[id] or 0
+			row(`{info.icon} {info.title} {have}`, info.text .. " each", nil, have >= info.most and "Full" or "+1", nil, points > 0 and have < info.most and function()
+				play("ready")
+				Hud.onSkill("learn", id)
+			end or nil)
+		end
+		for _, id in Combat.GearOrder do
+			local info, item = Combat.Gear[id], data.gear[id]
+			if item then
+				local tier = Combat.Tiers[item.tier]
+				local full = item.plus >= Combat.plusMost(item.tier)
+				local cost = Combat.forgeCost(item.plus)
+				row(`{info.icon} {tier} {info.title} +{item.plus}`, `+{math.round((Combat.gearBonus(data, id) - 1) * 100)}% {info.text}`, nil, full and "Full" or `💰 {Journey.short(cost)}`, Config.Tiers[tier].color:Lerp(PAPER, 0.6), not full and data.coins >= cost and function()
+					play("forge")
+					Hud.onSkill("forge", id)
+				end or nil)
+			else
+				row(`{info.icon} No {info.title} yet`, `Foes drop it: more {info.text}`)
+			end
+		end
+		local odds = {}
+		for tier, percent in Combat.GearOdds.boss do
+			if percent > 0 then
+				table.insert(odds, `{Combat.Tiers[tier]} {percent}%`)
+			end
+		end
+		row("Boss gear odds", table.concat(odds, " · "))
+	end,
 	shop = function(data)
 		panelTitle.Text = "Mira, the Trader"
 		for _, item in Journey.Shop do
 			local price = Journey.price(data.stage, item)
 			local boost = item.kind and Journey.Boosts[item.kind]
 			local left = item.kind and data.boosts[item.kind]
-			local odds = {}
-			for name, percent in item.egg and Config.Eggs[item.egg].odds or {} do
+			local odds, weights, sum = {}, item.egg and Journey.odds(data, item.egg, Config) or {}, 0
+			for _, weight in weights do
+				sum += weight
+			end
+			for name, weight in weights do -- this player's real chances, luck included
 				if Config.Tiers[Config.Creatures[name].tier].order >= 5 then
-					table.insert(odds, `{name} {percent}%`)
+					table.insert(odds, string.format("%s %.3g%%", name, weight / sum * 100))
 				end
 			end
 			table.sort(odds)
@@ -464,6 +613,10 @@ function Hud.open(name)
 		pop(panel)
 	end
 end
+heroButton.Activated:Connect(function()
+	play("swap")
+	Hud.open(shown ~= "hero" and "hero" or nil)
+end)
 panelClose.Activated:Connect(function()
 	Hud.open(nil)
 end)
@@ -479,6 +632,10 @@ end
 function Hud.showJourney(data)
 	latest, stamp = data, os.clock()
 	goal.Visible = data.step >= 4
+	heroButton.Visible = data.step >= 4
+	local points = Combat.points(data)
+	heroDot.Parent.Visible = points > 0
+	heroDot.Text = points > 9 and "9+" or tostring(points)
 	local _, zone = Journey.place(data.stage)
 	local need = Journey.hunts(data.stage)
 	goalTitle.Text = `Stage {data.stage} · {Zones.List[zone].title}`
@@ -517,10 +674,13 @@ local function layout()
 	local size = camera.ViewportSize
 	if not UserInputService.TouchEnabled then
 		power.Position = UDim2.new(0.5, 0, 1, -60)
+		special.Position, dodge.Position = UDim2.new(0.5, 88, 1, -60), UDim2.new(0.5, -82, 1, -60)
 	elseif math.min(size.X, size.Y) <= 500 then
 		power.Position = UDim2.new(1, -144, 1, -56)
+		special.Position, dodge.Position = UDim2.new(1, -120, 1, -142), UDim2.new(1, -226, 1, -50)
 	else
 		power.Position = UDim2.new(1, -232, 1, -150)
+		special.Position, dodge.Position = UDim2.new(1, -170, 1, -252), UDim2.new(1, -318, 1, -140)
 	end
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)

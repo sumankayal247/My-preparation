@@ -192,6 +192,11 @@ end
 function Build.house(level, cf, tint, parent)
 	local sculpted = Build.mesh("House" .. level, cf, 1, parent, { Roof = tint, Trim = tint:Lerp(BLACK, 0.3), Glow = rgb(255, 225, 140) })
 	if sculpted then
+		for _, p in sculpted:GetChildren() do
+			if p.Name == "Roof" or p.Name == "Trim" then
+				p.Material = Enum.Material[p.Name == "Roof" and level > 1 and "RoofShingles" or level > 1 and "WoodPlanks" or "Fabric"]
+			end
+		end
 		local size = ({ Vector3.new(8, 6, 10), Vector3.new(14, 11, 11), Vector3.new(18, 11, 11), Vector3.new(18, 18, 11), Vector3.new(18, 18, 11) })[level]
 		part(sculpted, size, cf * CFrame.new(0, size.Y / 2, 0), WHITE, { transparency = 1, shadow = false })
 		if level == 5 then

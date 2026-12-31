@@ -34,13 +34,13 @@ assert(not Rules.upgradeHouse(data, Config), "cannot afford")
 data.coins = 200
 assert(Rules.upgradeHouse(data, Config) and data.coins == 50 and data.house == 2)
 assert(Rules.income(data, Config) == 7.5)
-data.house, data.coins = #Config.Houses, 1e9
+data.house, data.coins = Rules.MOST_HOUSE, 1e299
 assert(not Rules.upgradeHouse(data, Config), "already at the top")
 
 -- damaged saves are repaired
 assert(Rules.sanitize(nil, Config).coins == 0)
 local fixed = Rules.sanitize({ coins = 0 / 0, house = 99, step = "x", creatures = { Nope = 3, Spineback = "a", Razorclaw = 4 }, equipped = "Nope" }, Config)
-assert(fixed.coins == 0 and fixed.house == #Config.Houses and fixed.step == 1)
+assert(fixed.coins == 0 and fixed.house == 99 and fixed.step == 1)
 assert(fixed.creatures.Nope == nil and fixed.creatures.Sparkit == 1 and fixed.creatures.Spineback == 1 and fixed.creatures.Razorclaw == 4)
 assert(fixed.equipped == "Sparkit")
 
@@ -172,4 +172,37 @@ for a, one in Journey.Zones do -- bosses keep their distance from each other
 	assert(Zones.at(one.arena.X, one.arena.Z) == a, a .. " boss is outside its area")
 	for b_, two in Journey.Zones do assert(a == b_ or (one.arena - two.arena).Magnitude > 45, a .. b_) end
 end
+-- fighting
+local Combat = load("Combat")
+for name, info in Config.Creatures do
+	assert(Combat.Elements[Combat.Moves[name].element], name)
+	if Config.Tiers[info.tier].order < 4 then assert(info.scale < 0.85, name .. " is too big for its tier") end
+end
+for _, a in Combat.Ring do
+	local strong, weak = 0, 0
+	for _, b in Combat.Ring do
+		local m = Combat.matchup(a, b)
+		if m > 1 then strong += 1 assert(Combat.matchup(b, a) < 1) elseif m < 1 then weak += 1 end
+	end
+	assert(strong == 1 and weak == 1, a)
+end
+for _, odds in Combat.GearOdds do
+	local sum = 0
+	for _, p in odds do sum += p end
+	assert(math.abs(sum - 100) < 1e-9, `gear odds add to {sum}`)
+end
+assert(Combat.rollTier(0, Combat.GearOdds.boss) == 2 and Combat.rollTier(0.9999999, Combat.GearOdds.wild) == 8)
+j = Rules.newData(Config)
+assert(Combat.health(j) == 100 and Combat.might(j) == 1 and Combat.points(j) == 0 and not Combat.learn(j, "might"))
+j.level = 40
+for _ = 1, 30 do Combat.learn(j, "swift") end
+assert(j.talents.swift == 25 and Combat.points(j) == 14 and not Combat.learn(j, "nope") and Combat.cooldown(j) > 4.5)
+assert(Combat.found(j, "fang", 3) and not Combat.found(j, "fang", 3) and not Combat.forge(j, "fang"))
+j.coins = 1e30
+for _ = 1, 50 do Combat.forge(j, "fang") end
+assert(j.gear.fang.plus == 30 and Combat.found(j, "fang", 5) and j.gear.fang.plus == 30 and not Combat.forge(j, "shell"))
+for level = 1, Rules.MOST_HOUSE - 1 do assert(Rules.house(level + 1, Config).cost > Rules.house(level, Config).cost) end
+assert(Rules.house(Rules.MOST_HOUSE + 1, Config) == nil and Rules.house(Rules.MOST_HOUSE, Config).cost < 1e299)
+bad = Rules.sanitize({ level = 4, talents = { might = 1e9, vigor = 5, hack = 3 }, gear = { fang = { tier = 99, plus = 1e9 }, shell = "x", hack = { tier = 1 } } }, Config)
+assert(bad.talents.might == 3 and not bad.talents.vigor and not bad.talents.hack and bad.gear.fang.tier == 8 and bad.gear.fang.plus == 80 and not bad.gear.shell and not bad.gear.hack)
 print("rules ok")

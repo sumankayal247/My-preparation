@@ -15,7 +15,7 @@ local function remote(name)
 	return ReplicatedStorage:WaitForChild(name)
 end
 local UsePower, Equip = remote("UsePower"), remote("Equip")
-local Train, Shop = remote("Train"), remote("Shop")
+local Train, Shop, Skill = remote("Train"), remote("Shop"), remote("Skill")
 
 local data, hasPass
 local activeName
@@ -153,6 +153,10 @@ function Hud.onShop(id)
 	Shop:FireServer(id)
 end
 
+function Hud.onSkill(action, id)
+	Skill:FireServer(action, id)
+end
+
 -- talking to someone in town opens their panel
 local function addNpc(spot)
 	local prompt = Instance.new("ProximityPrompt")
@@ -184,6 +188,44 @@ ContextActionService:BindAction("UsePower", function(_, state)
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.Q, Enum.KeyCode.ButtonX)
 
+-- the beast's special move, and a quick dash that nothing can hit
+local Fights = require(script.Parent.Fights)
+local Moves = require(script.Parent.Moves)
+local function useSpecial()
+	if Fights.near then
+		Skill:FireServer("special")
+	end
+end
+local function useDodge()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not Fights.near or not Hud.canDodge() or not root or not humanoid or humanoid.Health <= 0 or character:FindFirstChild("CarriedEgg") then
+		return
+	end
+	Hud.dodged()
+	Skill:FireServer("dodge")
+	play("dodge")
+	local way = humanoid.MoveDirection
+	way = way.Magnitude > 0.1 and way.Unit or -root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	Moves.puff(root.Position - Vector3.new(0, 2, 0), Color3.fromRGB(225, 235, 245), 8, { texture = Config.Textures.Puff, size = 1.4, grow = 2, speed = 8, light = 0.2, thin = 0.4 })
+	local ends = os.clock() + 0.2
+	while os.clock() < ends and root.Parent do
+		root.AssemblyLinearVelocity = Vector3.new(way.X * 64, root.AssemblyLinearVelocity.Y, way.Z * 64)
+		RunService.Heartbeat:Wait()
+	end
+end
+Hud.special.Activated:Connect(useSpecial)
+Hud.dodge.Activated:Connect(useDodge)
+for name, action in { Special = { useSpecial, Enum.KeyCode.R, Enum.KeyCode.ButtonY }, Dodge = { useDodge, Enum.KeyCode.F, Enum.KeyCode.ButtonB } } do
+	ContextActionService:BindAction(name, function(_, state)
+		if state == Enum.UserInputState.Begin then
+			task.spawn(action[1])
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, action[2], action[3])
+end
+
 -- every frame -----------------------------------------------------------
 
 local rayParams = RaycastParams.new()
@@ -197,6 +239,8 @@ RunService.Heartbeat:Connect(function()
 	local info = Config.Creatures[data.equipped]
 	local running = now < activeUntil
 	Hud.showPower(running and activeName or info.power, info.color, activeUntil - now, Config.PowerDuration, readyAt - now, coolTotal)
+
+	Hud.fighting(Fights.near and data.step >= 3, data.equipped)
 
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -235,4 +279,4 @@ task.spawn(function()
 		Hud.open("daily")
 	end
 end)
-remote("Fight").OnClientEvent:Connect(require(script.Parent.Fights).on)
+remote("Fight").OnClientEvent:Connect(Fights.on)

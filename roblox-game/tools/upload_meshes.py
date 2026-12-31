@@ -13,7 +13,7 @@ def curl(*args):
 
 def send(file):
     name, kind = os.path.splitext(file)
-    asset, mime = ("Model", "model/gltf-binary") if kind == ".glb" else ("Image", "image/png")
+    asset, mime = {".glb": ("Model", "model/gltf-binary"), ".png": ("Image", "image/png"), ".wav": ("Audio", "audio/wav")}[kind]
     request = json.dumps({"assetType": asset, "displayName": f"CritterClash {name}", "description": "Game asset", "creationContext": {"creator": {"userId": user}}})
     op = curl("-X", "POST", "https://apis.roblox.com/assets/v1/assets", "-F", f"request={request}", "-F", f"fileContent=@{folder}/{file};type={mime}")
     if "operationId" not in op:
@@ -25,7 +25,7 @@ def send(file):
             return name, r.get("response", {}).get("assetId") or r
     return name, "timeout"
 
-names = [f for f in sorted(os.listdir(folder)) if f[-4:] in (".glb", ".png") and f[:-4] not in ids]
+names = [f for f in sorted(os.listdir(folder)) if f[-4:] in (".glb", ".png", ".wav") and f[:-4] not in ids]
 with ThreadPoolExecutor(4) as pool:
     for name, result in pool.map(send, names):
         print(name, result, flush=True)

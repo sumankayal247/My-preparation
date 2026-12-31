@@ -3,7 +3,7 @@ local rs = game.ReplicatedStorage
 local World = require(rs.Shared.World)
 World.build(workspace)
 local Build, Config = require(rs.Shared.Build), require(rs.Shared.Config)
-for _, name in { "UsePower", "Equip", "Train", "Shop" } do local r = Instance.new("RemoteEvent") r.Name = name r.Parent = rs end
+for _, name in { "UsePower", "Equip", "Train", "Shop", "Skill" } do local r = Instance.new("RemoteEvent") r.Name = name r.Parent = rs end
 local events = {}
 for _, name in { "State", "Notice", "Hatched", "PowerUsed", "Fight" } do
 	local r = Instance.new("BindableEvent") r.Name = name r.Parent = rs events[name] = r
@@ -27,7 +27,7 @@ local face = setmetatable({ Character = character, UserId = 1, DisplayName = "An
 end })
 local frame = Instance.new("BindableEvent")
 shared.Mock = {
-	Players = { LocalPlayer = face, GetPlayers = function() return { face } end, PlayerRemoving = Instance.new("BindableEvent").Event },
+	Players = { LocalPlayer = face, GetPlayers = function() return { face } end, GetPlayerByUserId = function() return face end, PlayerRemoving = Instance.new("BindableEvent").Event },
 	Run = { Heartbeat = frame.Event, RenderStepped = frame.Event, BindToRenderStep = function(_, _, _, f) frame.Event:Connect(f) end },
 }
 local client = game.StarterPlayer.StarterPlayerScripts.Client
@@ -110,13 +110,27 @@ end
 Build.disc(workspace, 0.4, 2.6, CFrame.new(10, 2, 50), Color3.new(), { name = "Coin" }):AddTag("Coin")
 frames(30)
 for i, f in foes do f:SetAttribute("Act", 1) f:SetAttribute("Health", 0.6) f.CFrame *= CFrame.new(0, 0, -4) events.Fight:Fire("hit", f, "1.2K", i == 2) end
+local worstMove, mostShapes = 0, 0
+for name in Config.Creatures do
+	me:SetAttribute("Beast", name) frames(3)
+	events.Fight:Fire("special", 1, name, Vector3.new(18, 0, 40), 6)
+	for _ = 1, 50 do local t0 = os.clock() frame:Fire(1 / 60) worstMove = math.max(worstMove, os.clock() - t0) mostShapes = math.max(mostShapes, require(client.Moves).count()) task.wait(1 / 60) end
+end
+print("special moves: slowest frame ms", worstMove * 1000, "most shapes", mostShapes)
+local names = { "burn", "poison", "stun", "slow", "burn", "poison" }
+for i, f in foes do f:SetAttribute("Status", names[i]) events.Fight:Fire("hit", f, "99", i % 2 == 0, i % 3 == 0 and "special" or i == 5 and "tick" or "bite", i % 2 == 0 and 1.35 or 0.8, i * 4) end
+foes[3]:SetAttribute("Guard", 0) foes[3]:SetAttribute("Broken", true) foes[3]:SetAttribute("Angry", true)
+frames(20)
+for _, e in { { "broken", foes[3] }, { "angry", foes[3] }, { "line", Vector3.new(0, 0, 40), Vector3.xAxis, 30, 4, 0.3 }, { "wave", Vector3.new(0, 0, 40), 30, 0.3 }, { "cooldown", 7 }, { "perfect", 2 }, { "hurt", Vector3.zero, 4 }, { "gear", "fang", 4, true, 0 }, { "gear", "shell", 1, false, 50 } } do events.Fight:Fire(table.unpack(e)) frames(8) end
+frames(90)
+Hud.fighting(true, "Infernyx") frames(5)
 events.Fight:Fire("danger", Vector3.new(10, 0, 40), 8, 0.5) events.Fight:Fire("loot", Vector3.new(0, 3, 50), 1234, 50)
 frames(45)
 events.Fight:Fire("down", Vector3.new(10, 0, 40), 2.7, true) foes[1]:SetAttribute("Health", 0)
 events.Fight:Fire("level", 5) events.Fight:Fire("stage", "Frostmaw", 9) events.Fight:Fire("event", "Coin Rain", "Grab!")
 rs:SetAttribute("Event", "BloodMoon") rs:SetAttribute("EventTitle", "Blood Moon") rs:SetAttribute("EventEnds", workspace:GetServerTimeNow() + 30)
-data.coins = 1e7 data.boosts = { xp = 500 } events.State:Fire(data, false)
-for _, name in { "quests", "shop", "train", "daily" } do
+data.level = 12 data.talents = { might = 2 } data.gear = { fang = { tier = 4, plus = 3 } } data.coins = 1e7 data.boosts = { xp = 500 } events.State:Fire(data, false)
+for _, name in { "quests", "hero", "shop", "train", "daily" } do
 	Hud.open(name) frames(4)
 	local lines = {}
 	for _, d in guiHolder:GetDescendants() do if d:IsA("ScrollingFrame") then for _, r in d:GetChildren() do if r:IsA("Frame") and r:FindFirstChildOfClass("TextLabel") then local t = {} for _, x in r:GetChildren() do if x:IsA("TextLabel") or x:IsA("TextButton") then table.insert(t, x.Text) end end table.insert(lines, table.concat(t, " | ")) end end end end

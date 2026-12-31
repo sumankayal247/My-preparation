@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Build = require(Shared.Build)
+local Combat = require(Shared.Combat)
 local Config = require(Shared.Config)
 local Rules = require(Shared.Rules)
 local World = require(Shared.World)
@@ -25,7 +26,7 @@ local function remote(name)
 	return r
 end
 local UsePower, Equip, Train = remote("UsePower"), remote("Equip"), remote("Train")
-local Fight, Shop = remote("Fight"), remote("Shop")
+local Fight, Shop, Skill = remote("Fight"), remote("Shop"), remote("Skill")
 local State, Notice, Hatched, PowerUsed = remote("State"), remote("Notice"), remote("Hatched"), remote("PowerUsed")
 
 local plots = World.build(workspace)
@@ -73,6 +74,12 @@ local function refresh(player)
 	local root, humanoid = rootOf(player)
 	if s and root then
 		humanoid.WalkSpeed = speedOf(s)
+		local most = Combat.health(s.data)
+		if humanoid.MaxHealth ~= most then -- keep the same share of health when the total changes
+			local share = humanoid.Health / humanoid.MaxHealth
+			humanoid.MaxHealth = most
+			humanoid.Health = most * share
+		end
 		local hidden = active(s, "Invisible")
 		player:SetAttribute("Invisible", hidden)
 		humanoid.DisplayDistanceType = hidden and Enum.HumanoidDisplayDistanceType.None or Enum.HumanoidDisplayDistanceType.Viewer
@@ -87,8 +94,8 @@ end
 -- coins and XP from anything but the beasts at home
 local function reward(player, coins, xp, position)
 	local s = sessions[player]
-	coins *= Journey.boost(s.data, "coins")
-	xp *= Journey.boost(s.data, "xp")
+	coins *= Journey.boost(s.data, "coins") * Combat.coins(s.data)
+	xp *= Journey.boost(s.data, "xp") * Combat.gearBonus(s.data, "charm")
 	Rules.gain(s.data, coins)
 	player:SetAttribute("Coins", s.data.coins)
 	local gained = Journey.addXp(s.data, xp)
@@ -134,9 +141,9 @@ local function drawPlot(player)
 	end
 	local live = Build.model("Live")
 	plot.live = live
-	Build.house(s.data.house, plot.house, plot.tint, live)
+	Build.house(math.min(s.data.house, #Config.Houses), plot.house, plot.tint, live)
 	local windows = Build.part(live, Vector3.one, plot.house, plot.tint, { transparency = 1, solid = false, shadow = false, name = "Windows" })
-	windows:SetAttribute("Level", s.data.house)
+	windows:SetAttribute("Level", math.min(s.data.house, #Config.Houses))
 	windows:AddTag("Windows")
 	local names = {}
 	for name in s.data.creatures do
@@ -157,10 +164,10 @@ local function drawPlot(player)
 	end
 	live.Parent = workspace.Island
 
-	local nextHouse = Config.Houses[s.data.house + 1]
+	local nextHouse = Rules.house(s.data.house + 1, Config)
 	plot.prompt.Enabled = nextHouse ~= nil
 	if nextHouse then
-		plot.prompt.ObjectText = `{nextHouse.cost} coins, earns x{nextHouse.multiplier}`
+		plot.prompt.ObjectText = `{Journey.short(nextHouse.cost)} coins, earns x{nextHouse.multiplier}`
 	end
 end
 
@@ -180,7 +187,7 @@ for _, plot in plots do
 		elseif Rules.upgradeHouse(s.data, Config) then
 			drawPlot(player)
 			sync(player)
-			Notice:FireClient(player, `House upgraded! You now earn x{Config.Houses[s.data.house].multiplier}.`, "upgrade")
+			Notice:FireClient(player, `House upgraded! You now earn x{Rules.house(s.data.house, Config).multiplier}.`, "upgrade")
 		else
 			Notice:FireClient(player, "Not enough coins yet.")
 		end
@@ -326,16 +333,17 @@ end
 -- powers ----------------------------------------------------------------
 
 -- drops anything beyond ten requests a second from one player
-local function allowed(player)
+local function allowed(player, stamp)
+	stamp = stamp or "lastRequest"
 	local s = sessions[player]
 	if not s or not s.ready then
 		return nil
 	end
 	local now = os.clock()
-	if now - (s.lastRequest or 0) < 0.1 then
+	if now - (s[stamp] or 0) < 0.1 then
 		return nil
 	end
-	s.lastRequest = now
+	s[stamp] = now
 	return s
 end
 
@@ -385,6 +393,36 @@ Train.OnServerEvent:Connect(function(player)
 	if s and Journey.train(s.data) then
 		quest(player, "train")
 		sync(player)
+	end
+end)
+
+-- fighting and growing: special, dodge, learn + talent, forget, forge + piece
+local SKILLS = {
+	special = Wild.special,
+	dodge = Wild.dodge,
+	learn = function(player, s, id)
+		if type(id) == "string" and Combat.learn(s.data, id) then
+			refresh(player)
+			sync(player)
+		end
+	end,
+	forget = function(player, s)
+		s.data.talents = {}
+		refresh(player)
+		sync(player)
+	end,
+	forge = function(player, s, id)
+		if type(id) == "string" and Combat.forge(s.data, id) then
+			refresh(player)
+			sync(player)
+		end
+	end,
+}
+Skill.OnServerEvent:Connect(function(player, action, id)
+	local run = type(action) == "string" and SKILLS[action]
+	local s = run and allowed(player, action)
+	if s then
+		run(player, s, id)
 	end
 end)
 
@@ -442,6 +480,7 @@ local function onCharacter(player, character)
 		return
 	end
 	s.carrying, s.eggModel, s.climbed = nil, nil, false
+	s.safe = os.clock() + 4 -- nobody is hit the moment they wake up
 	local humanoid = character:WaitForChild("Humanoid")
 	local function group(item)
 		if item:IsA("BasePart") then
@@ -683,6 +722,20 @@ Wild.start({
 	hatch = hatch,
 	act = act,
 	sync = sync,
+	gear = function(player, stage, odds)
+		local s = sessions[player]
+		local id = Combat.GearOrder[math.random(#Combat.GearOrder)]
+		local tier = Combat.rollTier(math.random(), odds)
+		local kept = Combat.found(s.data, id, tier)
+		local coins = 0
+		if kept then
+			refresh(player)
+		else -- no better than what's worn, so it's sold on the spot
+			coins = Journey.coins(stage) * 4 * tier
+			Rules.gain(s.data, coins)
+		end
+		Fight:FireClient(player, "gear", id, tier, kept, coins)
+	end,
 	bounty = function(player)
 		if Journey.bounty(sessions[player].data, today()) then
 			Notice:FireClient(player, "Rook's bounty is done. Here's a boss egg!", "upgrade")

@@ -1,4 +1,5 @@
 -- Game rules with no Roblox services, so they can be tested on their own.
+local Combat = require("./Combat")
 local Journey = require("./Journey")
 
 local Rules = {}
@@ -35,7 +36,7 @@ function Rules.newData(config)
 	return {
 		coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0,
 		level = 1, xp = 0, train = 0, stage = 1, hunts = 0, dry = 0, forms = {}, quests = {},
-		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0,
+		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {},
 	}
 end
 
@@ -48,7 +49,7 @@ function Rules.income(data, config)
 	for name, level in data.creatures do
 		total += config.Creatures[name].income * level * config.Forms[data.forms[name] or 1].multiplier
 	end
-	return total * config.Houses[data.house].multiplier * Journey.realmIncome(data.stage) * Journey.boost(data, "coins")
+	return total * Rules.house(data.house, config).multiplier * Journey.realmIncome(data.stage) * Journey.boost(data, "coins")
 end
 
 -- coins from work: they count for the ranking even after being spent
@@ -86,8 +87,21 @@ function Rules.ranking(list)
 	return sorted
 end
 
+-- after the last design, a home can still be made richer without end
+Rules.MOST_HOUSE = 200
+function Rules.house(level, config)
+	local last = #config.Houses
+	if level <= last then
+		return config.Houses[level]
+	elseif level > Rules.MOST_HOUSE then
+		return nil
+	end
+	local top = config.Houses[last]
+	return { cost = top.cost * 6 ^ (level - last), multiplier = top.multiplier + 1.5 * (level - last) }
+end
+
 function Rules.upgradeHouse(data, config)
-	local nextHouse = config.Houses[data.house + 1]
+	local nextHouse = Rules.house(data.house + 1, config)
 	if not nextHouse or data.coins < nextHouse.cost then
 		return false
 	end
@@ -110,7 +124,7 @@ function Rules.sanitize(saved, config)
 	end
 	data.coins = whole(saved.coins, 0, MOST, 0)
 	data.earned = whole(saved.earned, 0, MOST, data.coins)
-	data.house = whole(saved.house, 1, #config.Houses, 1)
+	data.house = whole(saved.house, 1, Rules.MOST_HOUSE, 1)
 	data.step = whole(saved.step, 1, 4, 1)
 	data.powerReady = whole(saved.powerReady, 0, 1e11, 0)
 	if type(saved.creatures) == "table" then
@@ -141,6 +155,21 @@ function Rules.sanitize(saved, config)
 		for kind, left in saved.boosts do
 			if Journey.Boosts[kind] then
 				data.boosts[kind] = whole(left, 1, 4 * 3600, nil)
+			end
+		end
+	end
+	if type(saved.talents) == "table" then
+		for _, id in Combat.TalentOrder do
+			local n = math.min(whole(saved.talents[id], 0, Combat.Talents[id].most, 0), Combat.points(data))
+			data.talents[id] = n > 0 and n or nil
+		end
+	end
+	if type(saved.gear) == "table" then
+		for _, id in Combat.GearOrder do
+			local item = saved.gear[id]
+			if type(item) == "table" then
+				local tier = whole(item.tier, 1, #Combat.Tiers, 1)
+				data.gear[id] = { tier = tier, plus = whole(item.plus, 0, Combat.plusMost(tier), 0) }
 			end
 		end
 	end

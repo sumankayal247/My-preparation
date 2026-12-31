@@ -7,11 +7,30 @@ local Journey = require("./Journey")
 local World = { Border = -40, Lair = Vector3.new(0, 0, -170), Podium = CFrame.new(0, 0.3, 10) * CFrame.Angles(0, math.pi, 0) }
 
 local rgb = Color3.fromRGB
-local part, disc = Build.part, Build.disc
 local at = CFrame.new
 
 local WOOD, DARKWOOD = rgb(150, 105, 70), rgb(105, 72, 50)
 local PATH, ROCK, DARKROCK = rgb(232, 208, 160), rgb(128, 128, 145), rgb(92, 92, 112)
+-- plain parts take the surface their colour stands for, so nothing looks like bare plastic
+local SURFACE = { { WOOD, "Wood" }, { DARKWOOD, "Wood" }, { ROCK, "Slate" }, { DARKROCK, "Slate" }, { rgb(205, 205, 220), "Limestone" }, { rgb(215, 215, 230), "Limestone" }, { rgb(235, 235, 245), "Limestone" } }
+local function dress(color, options)
+	if not options or not options.material and not options.shape then
+		for _, pair in SURFACE do
+			if color == pair[1] then
+				options = options and table.clone(options) or {}
+				options.material = pair[2]
+				break
+			end
+		end
+	end
+	return options
+end
+local function part(parent, size, cf, color, options)
+	return Build.part(parent, size, cf, color, dress(color, options))
+end
+local function disc(parent, height, width, cf, color, options)
+	return Build.disc(parent, height, width, cf, color, dress(color, options))
+end
 local GREENS = { rgb(95, 180, 80), rgb(120, 195, 85), rgb(75, 160, 85) }
 local PLOT_TINTS = {
 	rgb(235, 95, 90), rgb(255, 160, 70), rgb(250, 205, 80), rgb(120, 200, 100), rgb(70, 190, 170), rgb(80, 165, 240),
@@ -454,7 +473,12 @@ local function wild(root)
 		for i = 0, 7 do
 			local base = at(zone.arena) * CFrame.Angles(0, i / 8 * math.pi * 2 + 0.2, 0) * at(0, 0, 17.5)
 			local height = random(2.5, 5.5)
-			part(root, Vector3.new(1.8, height, 1.5), base * at(0, height / 2 - 0.4, 0) * CFrame.Angles(random(0.1, 0.3), random(-0.4, 0.4), 0), DARKROCK, { material = "Slate" })
+			local tooth = Build.mesh("RockA", base * at(0, height / 2 - 0.4, 0) * CFrame.Angles(random(0.1, 0.3), random(-0.4, 0.4), 0), 1, root)
+			for _, p in tooth and tooth:GetChildren() or {} do -- a boulder pulled up into a standing stone
+				p.Size = Vector3.new(2.4, height * 1.15, 2.1)
+				p.Color = color:Lerp(Color3.new(1, 1, 1), 0.55)
+			end
+			part(root, Vector3.new(1.8, height, 1.5), base * at(0, height / 2 - 0.4, 0), DARKROCK, { material = "Slate", transparency = tooth and 1 or 0, shadow = not tooth })
 			if i % 2 == 0 then
 				part(root, Vector3.new(0.7, 0.7, 0.2), base * at(0, height * 0.6, -0.75) * CFrame.Angles(0, 0, math.pi / 4), color, { material = "Neon", solid = false, shadow = false })
 			end

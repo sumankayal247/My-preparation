@@ -1,6 +1,6 @@
 """Sculpts game models in Blender: python3 tools/make_meshes.py <blueprints.json> <outdir> [name...]
 
-Each model becomes one mesh coloured by a tiny shared palette image, so the game draws one
+Each model becomes one mesh with one painted texture (see paint.py), so the game draws one
 object instead of dozens of parts.
 """
 import json, math, os, re, sys
@@ -10,6 +10,7 @@ import numpy as np
 from mathutils import Matrix, Vector, noise
 from skimage.measure import marching_cubes
 from beasts import BEASTS, Beast
+from paint import paint, LEAFY
 
 SWAP = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Roblox Y-up to Blender Z-up
 
@@ -22,6 +23,7 @@ class Sculpt:
     def __init__(self):
         self.bm = bmesh.new()
         self.colors = []
+        self.leaves = None  # colours from here on belong to single leaves
 
     def color(self, rgb):
         rgb = tuple(round(max(0, min(1, c)), 3) for c in rgb)
@@ -458,7 +460,16 @@ def flagpole():
     s.add(lump((0, 16.2, 0), (0.8, 0.8, 0.8), 2, 0, 0), (1, 0.8, 0.3), False)
     return {"Main": s}
 
+def thorn():
+    """one curved spike, one stud tall; the game colours and stretches it"""
+    s = Sculpt()
+    at = [Vector((0, t - 0.1, 0.22 * t * t)) for t in (0, 0.3, 0.6, 0.85, 1.1)]
+    for a, b, r1, r2 in zip(at, at[1:], (0.15, 0.125, 0.085, 0.045), (0.125, 0.085, 0.045, 0.004)):
+        cone(s, a, b, r1, r2, (1, 1, 1), 7)
+    return {"Trim": s}
+
 NATURE = {
+    "Thorn": thorn,
     "SnowPine": snowpine, "Willow": willow, "Mushroom": mushroom, "Reeds": reeds, "Lily": lily, "Ruin": ruin, "Log": log,
     "IceShard": lambda: shards((0.5, 0.7, 0.9), (0.92, 0.98, 1), False),
     "CrystalA": lambda: shards((0.32, 0.18, 0.5), (0.85, 0.6, 1), True),
@@ -481,45 +492,82 @@ NATURE = {
     "CaveCanyon": lambda: cave(((0.75, 0.5, 0.55), (0.9, 0.66, 0.62)), (0.4, 0.26, 0.36), (0.66, 0.42, 0.48)),
 }
 
+def sprout(s, name):
+    """real leaves standing out of a crown, so its outline isn't smooth: solid shapes, because
+    see-through pictures of leaves are slow on phones"""
+    rng = np.random.default_rng(len(name) * 7 + 3)
+    needles = "Pine" in name
+    s.bm.faces.ensure_lookup_table()
+    s.bm.normal_update()
+    def leaf_color(f):
+        r, g, b = s.colors[f.material_index]
+        return not (r > g * 1.12 and g > b * 1.05 and r < 0.75)
+    from mathutils.bvhtree import BVHTree
+    faces = [f for f in s.bm.faces if leaf_color(f)]
+    tree = BVHTree.FromBMesh(s.bm)
+    chance = np.array([f.calc_area() for f in faces]); chance /= chance.sum()
+    out, made = {}, 0
+    for i in rng.choice(len(faces), 1400, p=chance):
+        if made >= (130 if needles else 210):
+            break
+        f = faces[i]
+        a, b = sorted(rng.random(2))
+        v = [x.co for x in f.verts]
+        p = v[0] * float(a) + v[1] * float(b - a) + v[2] * float(1 - b)
+        n = f.normal
+        if n.y < -0.75 or tree.ray_cast(p + n * 0.05, n, 1.6)[0] is not None:
+            continue
+        side = n.cross(Vector(rng.normal(size=3))).normalized()
+        point = (n * (0.35 if needles else 0.6) + side * (0.9 if not needles else 0.4) + Vector((0, -0.55 if needles or name == "Willow" else 0.12, 0))).normalized()
+        across = point.cross(n).normalized()
+        long, wide = float(rng.uniform(0.9, 1.7)), float(rng.uniform(0.3, 0.5)) * (0.55 if needles else 1)
+        root = p - n * 0.12
+        middle = root + point * long * 0.5 + n * 0.12
+        corners = [root, middle + across * wide, root + point * long, middle - across * wide]
+        light = float(rng.uniform(-0.08, 0.26))
+        rgb = mixc(s.colors[f.material_index], (0.98, 0.95, 0.6) if light > 0 else (0.05, 0.12, 0.12), round(abs(light) * 12) / 12)
+        out.setdefault(rgb, []).append(corners)
+        made += 1
+    s.leaves = len(s.colors)
+    for rgb, leaves in out.items():
+        bm = bmesh.new()
+        for c in leaves:
+            for order in ((0, 1, 2), (0, 2, 3), (2, 1, 0), (3, 2, 0)):
+                bm.faces.new([bm.verts.new(c[k]) for k in order])
+        s.add(bm, rgb, False)
+
 def export(name, pieces, path):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     stats = {}
-    # one palette for the whole model, so all its pieces share a texture
-    colors = list(dict.fromkeys(c for s in pieces.values() for c in s.colors))
-    side = 8
-    while side * side < len(colors):
-        side *= 2
-    image = bpy.data.images.new(f"{name}Palette", side * 4, side * 4)
-    px = np.zeros((side * 4, side * 4, 4), np.float32)
-    for i, c in enumerate(colors):
-        y, x = i // side * 4, i % side * 4
-        px[y : y + 4, x : x + 4] = (*c, 1)
-    image.pixels.foreach_set(px.ravel())
+    ob, pixels = paint(name, pieces)
+    image = bpy.data.images.new(f"{name}Paint", pixels.shape[1], pixels.shape[0])
+    image.pixels.foreach_set(pixels.ravel())
     image.pack()
-    mat = bpy.data.materials.new(f"{name}Palette")
+    mat = bpy.data.materials.new(f"{name}Paint")
     mat.use_nodes = True
     shader = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
     tex.image = image
     mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
     shader.inputs["Roughness"].default_value = 0.8
-    for piece, s in pieces.items():
+    for n, piece in enumerate(pieces):
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        tag = bm.faces.layers.int["piece"]
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[tag] != n], context="FACES")
+        for layer in ("piece", "shade"):
+            bm.faces.layers.int.remove(bm.faces.layers.int[layer])
+        bm.transform(SWAP)
         me = bpy.data.meshes.new(piece)
-        s.bm.transform(SWAP)
-        uv = s.bm.loops.layers.uv.new("UVMap")
-        for f in s.bm.faces:
-            i = colors.index(s.colors[f.material_index])
-            for loop in f.loops:
-                loop[uv].uv = ((i % side + 0.5) / side, (i // side + 0.5) / side)
-            f.material_index = 0
-        s.bm.to_mesh(me)
-        s.bm.free()
+        bm.to_mesh(me)
+        bm.free()
         me.validate()
         me.materials.append(mat)
-        ob = bpy.data.objects.new(piece, me)
-        bpy.context.collection.objects.link(ob)
+        made = bpy.data.objects.new(piece, me)
+        bpy.context.collection.objects.link(made)
         me.calc_loop_triangles()
         stats[piece] = len(me.loop_triangles)
+    bpy.data.objects.remove(ob)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True)
     print("MESH", name, stats, flush=True)
 
@@ -555,5 +603,7 @@ if __name__ == "__main__":
                 assert not missing, f"{name}: nothing sculpted on {missing}"
         else:
             pieces = house(plans[name])
+        if name in LEAFY:
+            sprout(pieces["Main"], name)
         export(name, pieces, f"{out}/{name}.glb")
     save_rigs(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src/shared/Rigs.luau"), rigs)

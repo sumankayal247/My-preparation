@@ -7,14 +7,16 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Build = require(Shared.Build)
+local Combat = require(Shared.Combat)
 local Config = require(Shared.Config)
 local Journey = require(Shared.Journey)
 local Motion = require(Shared.Motion)
 local Beasts = require(script.Parent.Beasts)
 local Hud = require(script.Parent.Hud)
+local Moves = require(script.Parent.Moves)
 local play = require(script.Parent.Sounds)
 
-local Fights = { shake = 0 }
+local Fights = { shake = 0, near = false }
 local player = Players.LocalPlayer
 local rgb = Color3.fromRGB
 local FLAT = Vector3.new(1, 0, 1)
@@ -24,7 +26,7 @@ local foes = {} -- marker -> { rig, at, yaw, ... }
 local function put(foe)
 	if foe.rig then
 		foe.rig.model:Destroy()
-		foe.rig, foe.bar = nil, nil
+		foe.rig, foe.bar, foe.aura, foe.dying, foe.push = nil, nil, nil, nil, nil
 	end
 end
 local function add(marker)
@@ -77,10 +79,55 @@ function Fights.stageFor(marker)
 	return marker:GetAttribute("Title"):match("^Titan") and stage or Journey.stageIn(stage, marker:GetAttribute("Zone"))
 end
 
+-- what hangs around a foe while it burns, is stunned and so on
+local MOODS = {
+	burn = { rgb(255, 130, 40), 26, 7, Config.Textures.Puff, 1.1 },
+	poison = { rgb(130, 240, 80), 16, 4, Config.Textures.Puff, 1 },
+	stun = { rgb(255, 240, 120), 30, 1, nil, 0.7 },
+	slow = { rgb(150, 230, 255), 18, -3, Config.Textures.Flake, 0.7 },
+	broken = { rgb(255, 235, 110), 34, 3, nil, 1.1 },
+	angry = { rgb(255, 50, 30), 20, 9, Config.Textures.Puff, 1 },
+}
+local function showMood(foe, mood)
+	if foe.aura then
+		foe.aura:Destroy()
+		foe.aura = nil
+	end
+	local info = MOODS[mood]
+	if not info then
+		return
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = info[4] or "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(info[1])
+	e.LightEmission = 0.8
+	e.Rate = info[2]
+	e.Lifetime = NumberRange.new(0.5, 0.9)
+	e.Speed = NumberRange.new(1, 4)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Acceleration = Vector3.new(0, info[3], 0)
+	e.Size = NumberSequence.new(info[5] * foe.rig.scale * 0.6, 0)
+	e.Transparency = NumberSequence.new(0.25, 1)
+	e.Parent = foe.rig.model.PrimaryPart
+	foe.aura = e
+end
+
 local function stepFoe(marker, foe, dt, eye, allow)
 	local health = marker:GetAttribute("Health")
 	local distance = (marker.Position - eye).Magnitude
 	local key = `{marker:GetAttribute("Beast")} {marker:GetAttribute("Scale")}`
+	if health <= 0 and foe.rig and distance < NEAR then -- it topples, sinks and fades
+		foe.dying = (foe.dying or 0) + dt / 0.7
+		if foe.dying < 1 then
+			local x = foe.dying
+			for _, p in foe.rig.parts do
+				p.Transparency = math.max(p.Transparency, x ^ 2)
+			end
+			foe.bar.Parent.Parent.Enabled = false
+			Beasts.place(foe.rig, CFrame.new(foe.at - Vector3.new(0, x ^ 3 * foe.rig.scale * 2, 0)) * CFrame.Angles(0, foe.yaw, 0) * CFrame.Angles(0, 0, math.min(x * 1.8, 1) * 1.3))
+			return false
+		end
+	end
 	if health <= 0 or distance > FAR or (foe.rig and foe.key ~= key) then
 		put(foe)
 		foe.at = marker.Position
@@ -113,12 +160,29 @@ local function stepFoe(marker, foe, dt, eye, allow)
 	if act ~= foe.act then
 		foe.act = act
 		Beasts.attack(rig)
+		if distance < 60 then
+			play("snarl" .. math.random(2), foe.at, marker:GetAttribute("Boss") and 0.8 or 0.35, marker:GetAttribute("Boss") and 0.7 or 1.15)
+		end
 	end
-	Beasts.advance(rig, dt, false)
+	local broken = marker:GetAttribute("Broken") == true
+	local status = marker:GetAttribute("Status")
+	-- a stunned or broken beast stands still; a hard hit holds it for a blink
+	foe.hold = math.max((foe.hold or 0) - dt, 0)
+	local still = broken or status == "stun"
+	if foe.hold == 0 then
+		Beasts.advance(rig, dt * (still and 0.15 or status == "slow" and 0.5 or 1), false)
+	end
+	local mood = broken and "broken" or status or marker:GetAttribute("Angry") and "angry" or nil
+	if mood ~= foe.mood or (mood and not foe.aura) then
+		foe.mood = mood
+		showMood(foe, mood)
+	end
+	foe.push = (foe.push or Vector3.zero) * math.exp(-11 * dt)
+	foe.slump = (foe.slump or 0) + ((broken and 1 or 0) - (foe.slump or 0)) * (1 - math.exp(-7 * dt))
 	-- far ones move at half rate
 	foe.skip = distance > 65 and not foe.skip
 	if not foe.skip then
-		Beasts.place(rig, CFrame.new(foe.at) * CFrame.Angles(0, foe.yaw, 0))
+		Beasts.place(rig, CFrame.new(foe.at + foe.push) * CFrame.Angles(0, foe.yaw, 0) * CFrame.Angles(-0.32 * foe.slump, 0, math.sin(os.clock() * 5) * 0.05 * foe.slump))
 	end
 	if foe.health ~= health then
 		foe.health = health
@@ -127,7 +191,7 @@ local function stepFoe(marker, foe, dt, eye, allow)
 	local stage = Fights.stageFor(marker)
 	if foe.stage ~= stage then
 		foe.stage = stage
-		foe.title.Text = `{marker:GetAttribute("Title")}  ⚔{Journey.short(Journey.advised(stage))}`
+		foe.title.Text = `{Combat.Elements[Combat.Moves[rig.name].element].icon} {marker:GetAttribute("Title")}  ⚔{Journey.short(Journey.advised(stage))}`
 		foe.title.TextColor3 = marker:GetAttribute("Boss") and rgb(255, 120, 110) or rgb(255, 235, 215)
 	end
 	return false
@@ -188,6 +252,7 @@ end
 
 -- a red circle fills up, then strikes
 local function danger(spot, radius, delay)
+	play("warn", spot, 0.6)
 	local ground = CFrame.new(spot + Vector3.new(0, 0.5, 0))
 	local edge = Build.disc(workspace, 0.15, radius * 2, ground, rgb(255, 50, 40), { material = "Neon", transparency = 0.72, solid = false, shadow = false, name = "Danger" })
 	local fill = Build.disc(workspace, 0.2, 0.5, ground, rgb(255, 80, 40), { material = "Neon", transparency = 0.45, solid = false, shadow = false, name = "Danger" })
@@ -197,6 +262,9 @@ local function danger(spot, radius, delay)
 		fill.Color = rgb(255, 220, 150)
 		TweenService:Create(fill, TweenInfo.new(0.3), { Transparency = 1, Size = Vector3.new(5, radius * 2.1, radius * 2.1) }):Play()
 		sparks(spot + Vector3.new(0, 1.5, 0), rgb(255, 140, 60), 22, radius * 0.12)
+		Moves.mark(spot, Config.Textures.Cracks, rgb(40, 25, 20), radius, radius * 2.1, 1.3)
+		Moves.ring(spot, rgb(255, 130, 60), radius * 1.15, 0.4, 2)
+		play("slam", spot, math.clamp(radius / 10, 0.5, 1))
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if root then
 			Fights.shake = math.max(Fights.shake, math.clamp(1.2 - (root.Position - spot).Magnitude / 45, 0, 1))
@@ -206,12 +274,118 @@ local function danger(spot, radius, delay)
 	end)
 end
 
+-- the foe just hit lights up for a moment; one highlight is shared by all
+local glow = Instance.new("Highlight")
+glow.Name = "HitFlash"
+glow.FillColor, glow.OutlineColor = rgb(255, 255, 255), rgb(255, 255, 255)
+glow.DepthMode = Enum.HighlightDepthMode.Occluded
+glow.Enabled = false
+glow.Parent = workspace
+local flashLeft, lastNear = 0, -99
+local function flash(foe, hard)
+	glow.Adornee = foe.rig.model
+	glow.FillTransparency = hard and 0.1 or 0.55
+	glow.OutlineTransparency = hard and 0 or 0.6
+	flashLeft = hard and 0.11 or 0.06
+end
+
 local handle = {
-	hit = function(marker, amount, big)
+	hit = function(marker, amount, crit, kind, match, combo)
+		Hud.combo(combo or 0)
 		local foe = marker and foes[marker]
+		if not foe or not foe.rig then
+			return
+		end
+		local pet = Beasts.beside(player)
+		local color = pet and Config.Creatures[pet.rig.name].glow or rgb(255, 235, 190)
+		local middle = foe.at + Vector3.new(0, foe.rig.scale * 1.5, 0)
+		if kind == "tick" then
+			float(foe.at + Vector3.new(0, foe.rig.scale * 2.2, 0), amount, foe.mood and MOODS[foe.mood][1] or color, false)
+			return
+		end
+		local strong = (match or 1) > 1
+		float(foe.at + Vector3.new(0, foe.rig.scale * 2.6, 0), strong and `{amount} STRONG!` or crit and amount .. "!" or amount, crit and rgb(255, 215, 70) or strong and rgb(255, 140, 80) or (match or 1) < 1 and rgb(190, 195, 210) or rgb(255, 255, 255), crit or strong or kind == "special")
+		local away = pet and (foe.at - pet.at) * FLAT or Vector3.zero
+		away = away.Magnitude > 0.1 and away.Unit or Vector3.zero
+		foe.push = away * (kind == "special" and 1.8 or crit and 1.2 or 0.5) * (marker:GetAttribute("Boss") and 0.35 or 1)
+		foe.hold = kind == "special" and 0.1 or crit and 0.06 or 0
+		flash(foe, crit or kind == "special")
+		if kind == "bite" then
+			Moves.slash(middle, away.Magnitude > 0 and away or Vector3.zAxis, color, 3.5 + foe.rig.scale * 1.6, math.random() * 2 - 1)
+			sparks(middle, color, crit and 14 or 6, 0.5)
+			play(crit and "crit" or "hit" .. math.random(3), foe.at, crit and 0.9 or 0.65, 1 + math.min(combo or 0, 24) * 0.012)
+			if crit then
+				Fights.shake = math.max(Fights.shake, 0.25)
+			end
+		else
+			play("heavy", foe.at, 0.8)
+		end
+		if strong and kind == "special" then
+			play("strong", foe.at, 0.7)
+		end
+	end,
+	special = function(userId, beast, at, rank)
+		local other = game:GetService("Players"):GetPlayerByUserId(userId)
+		local pet = other and Beasts.beside(other)
+		local from = pet and Vector3.new(pet.at.X, (pet.y or 0) + pet.rig.scale * 2.4, pet.at.Z) or at + Vector3.new(0, 3, 6)
+		if pet then
+			Beasts.attack(pet.rig)
+			Beasts.jump(pet.rig, 1.6)
+		end
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local near = root and math.clamp(1.1 - (root.Position - at).Magnitude / 70, 0.1, 1) or 0.4
+		Moves.cast(beast, from, at, rank, near)
+		if other == player then
+			Hud.move(Combat.Moves[beast], Config.Creatures[beast].glow)
+		end
+	end,
+	cooldown = function(wait)
+		Hud.cooldown(wait, true)
+	end,
+	perfect = function(left)
+		Hud.cooldown(left, false)
+		Hud.callout("PERFECT DODGE!", rgb(130, 240, 255))
+		play("perfect")
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			Moves.ring(root.Position, rgb(130, 240, 255), 7, 0.45, 1.5)
+			sparks(root.Position, rgb(190, 250, 255), 24, 0.6)
+		end
+	end,
+	hurt = function(_, combo)
+		Hud.hurt()
+		Hud.combo(combo)
+		play("hurt", nil, 0.8)
+		Fights.shake = math.max(Fights.shake, 0.55)
+	end,
+	broken = function(marker)
+		local foe = marker and foes[marker]
+		Hud.callout("GUARD BROKEN! DOUBLE DAMAGE!", rgb(255, 225, 90))
+		play("shatter", marker and marker.Position, 1)
 		if foe and foe.rig then
-			float(foe.at + Vector3.new(0, foe.rig.scale * 2.6, 0), big and amount .. "!" or amount, big and rgb(255, 215, 70) or rgb(255, 255, 255), big)
-			sparks(foe.at + Vector3.new(0, foe.rig.scale * 1.4, 0), rgb(255, 235, 190), big and 14 or 5, 0.5)
+			sparks(foe.at + Vector3.new(0, foe.rig.scale * 2, 0), rgb(255, 240, 150), 50, 1.1)
+			Moves.ring(foe.at, rgb(255, 235, 130), 14, 0.6, 3)
+		end
+		Fights.shake = 0.9
+	end,
+	angry = function(marker)
+		Hud.callout("IT'S FURIOUS!", rgb(255, 90, 70))
+		play("rage", marker and marker.Position, 1)
+		if marker then
+			Moves.ring(marker.Position, rgb(255, 60, 40), 18, 0.7, 3)
+		end
+		Fights.shake = 0.8
+	end,
+	line = Moves.line,
+	wave = Moves.wave,
+	gear = function(id, tier, kept, coins)
+		local info, name = Combat.Gear[id], Combat.Tiers[tier]
+		if kept then
+			play("gear")
+			Hud.callout(`{info.icon} {name:upper()} {info.title:upper()}!`, Config.Tiers[name].color)
+			Hud.toast(`New {name} {info.title}: +{math.round(info.tier * tier * 100)}% {info.text}. It's on already!`)
+		else
+			Hud.toast(`{info.icon} {name} {info.title} sold for {Journey.short(coins)} coins`)
 		end
 	end,
 	loot = function(position, coins, xp)
@@ -224,9 +398,12 @@ local handle = {
 	down = function(position, scale, boss)
 		sparks(position + Vector3.new(0, scale * 1.6, 0), rgb(255, 60, 50), boss and 60 or 18, scale * 0.5)
 		sparks(position + Vector3.new(0, scale * 1.6, 0), rgb(255, 235, 170), boss and 50 or 14, scale * 0.35)
+		Moves.puff(position + Vector3.new(0, scale, 0), rgb(50, 35, 60), boss and 16 or 6, { texture = Config.Textures.Puff, area = scale * 2, size = scale * 1.4, grow = 1.8, speed = 7, light = 0, thin = 0.4, life = 1.1 })
+		play(boss and "fallboss" or "fall", position, boss and 1 or 0.7)
 		if boss then
 			Fights.shake = 1
-			play("roar")
+			Moves.ring(position, rgb(255, 220, 140), 24, 0.9, 5)
+			Moves.light(position + Vector3.new(0, 5, 0), rgb(255, 220, 160), 50, 1)
 		end
 	end,
 	level = function(level)
@@ -281,7 +458,22 @@ function Fights.step(dt, eye)
 			end
 		end
 	end
-	Hud.boss(near and near:GetAttribute("Title"), near and near:GetAttribute("Health"))
+	Hud.boss(near and near:GetAttribute("Title"), near and near:GetAttribute("Health"), near and near:GetAttribute("Guard"), near and near:GetAttribute("Broken"))
+	-- fighting buttons and music come and go with danger nearby
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	Fights.near = false
+	for _, foe in foes do
+		if root and foe.rig and not foe.dying and ((foe.at - root.Position) * FLAT).Magnitude < Combat.SPECIAL_REACH + foe.rig.scale * 1.6 then
+			Fights.near = true
+			break
+		end
+	end
+	if Fights.near then
+		lastNear = os.clock()
+	end
+	play.battle(os.clock() - lastNear < 4)
+	flashLeft -= dt
+	glow.Enabled = flashLeft > 0
 	Fights.shake = math.max(0, Fights.shake - dt * 2.2)
 end
 
