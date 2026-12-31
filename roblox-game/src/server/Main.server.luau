@@ -332,10 +332,6 @@ local function onCharacter(player, character)
 	refresh(player)
 	humanoid.Died:Once(function()
 		lose(player)
-		task.wait(3)
-		if player.Parent and player.Character == character then
-			player:LoadCharacter()
-		end
 	end)
 end
 
@@ -470,8 +466,8 @@ local function guardStep(dt)
 				lose(player)
 				moveHome(player)
 				Notice:FireClient(player, "The Guardian caught you!", "caught")
-			else
-				distance *= s.carrying and 0.6 or 1 -- it wants its eggs back
+			elseif distance < Config.GuardSight then
+				distance *= s.carrying and 0.6 or 1 -- of those it sees, it prefers egg thieves
 				if distance < best then
 					target, best, goal = player, distance, flat
 				end
@@ -563,6 +559,13 @@ while true do
 				s.data.coins += Rules.income(s.data, Config)
 				s.coinStat.Value = math.floor(s.data.coins)
 				player:SetAttribute("Coins", s.data.coins)
+				-- respawn after about three seconds, however the character was lost
+				s.deadFor = rootOf(player) and 0 or (s.deadFor or 0) + 1
+				if s.deadFor >= 3 then
+					s.deadFor = 0
+					lose(player)
+					task.spawn(player.LoadCharacter, player)
+				end
 			end
 		end
 	end

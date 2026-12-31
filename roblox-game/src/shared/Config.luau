@@ -61,5 +61,5 @@ return {
 	},
 
 	-- uploaded audio asset ids; 0 = built-in ping as a stand-in (music stays silent)
-	Sounds = { grab = 0, hatch = 0, power = 0, stolen = 0, caught = 0, swap = 0, upgrade = 0, roar = 0, music = 0 },
+	Sounds = { grab = 138080898948389, hatch = 88174782745797, power = 132988215752881, stolen = 96846968219656, caught = 120665236817970, swap = 86156251253575, upgrade = 98254170156785, roar = 83220938995155, music = 71623469113520 },
 }
