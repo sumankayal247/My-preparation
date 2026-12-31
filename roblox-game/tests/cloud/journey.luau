@@ -52,8 +52,10 @@ sa.data.level = 40
 warp(a, prey.at + up + Vector3.new(0, 0, 20))
 sa.nextBite = os.clock() + 60
 remotes.Skill.OnServerEvent:Fire(a, "special")
-local health = prey.health
-check("a special lands", wait(2, function() return prey.health < health end), prey.health)
+check("a special lands", wait(2, function() -- on whichever foe wandered nearest
+	for _, foe in Wild.foes do if foe.hurt[a] or foe.dead then prey = foe return true end end
+	return false
+end))
 check("nature poisons", prey.dead or prey.marker:GetAttribute("Status") == "poison")
 local ready = sa.specialReady
 task.wait(0.2)
