@@ -160,11 +160,13 @@ warp(a, game_.plots[sa.plot].center + up)
 task.wait(0.2)
 sa.data.coins, sa.data.train = 100, 0
 remotes.Train.OnServerEvent:Fire(a)
-check("training costs coins", sa.data.train == 1 and sa.data.coins < 100, sa.data.coins)
+check("training costs coins", sa.data.train == 0.5 and sa.data.coins < 100, sa.data.coins)
 sa.data.coins = 0
 task.wait(0.15)
 remotes.Train.OnServerEvent:Fire(a)
-check("no training without coins", sa.data.train == 1)
+check("no training without coins", sa.data.train == 0.5)
+sa.data.coins = 1000 task.wait(0.15) remotes.Train.OnServerEvent:Fire(a, true)
+check("train as often as the coins allow", sa.data.train > 3 and sa.data.coins >= 0 and sa.data.coins < require(game.ReplicatedStorage.Shared.Journey).trainCost(sa.data.train), sa.data.train)
 sa.data.coins = 1e9
 remotes.Shop.OnServerEvent:Fire(a, "xp30")
 task.wait(0.15)

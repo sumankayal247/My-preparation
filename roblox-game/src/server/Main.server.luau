@@ -406,10 +406,14 @@ Equip.OnServerEvent:Connect(function(player, name)
 	end
 end)
 
-Train.OnServerEvent:Connect(function(player)
+Train.OnServerEvent:Connect(function(player, all)
 	local s = allowed(player)
-	if s and Journey.train(s.data) then
+	local times = 0
+	while s and times < (all == true and 50 or 1) and Journey.train(s.data) do
+		times += 1
 		quest(player, "train")
+	end
+	if times > 0 then
 		sync(player)
 	end
 end)

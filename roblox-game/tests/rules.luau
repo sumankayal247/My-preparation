@@ -137,7 +137,7 @@ for stage = 1, 3499 do
 		assert(after > now and after < 1e299, `{f} at {stage}`)
 	end
 end
-assert(Journey.trainCost(7000) < 1e299 and Journey.xpNeed(4000) < 1e299)
+assert(Journey.trainCost(3500) < 1e299 and Journey.xpNeed(4000) < 1e299)
 local j = Rules.newData(Config)
 assert(Journey.edge(Journey.power(j, Config), 1) == 1, "the starter matches stage 1")
 assert(not Journey.conquer(j, "Meadow"))
@@ -185,7 +185,7 @@ assert(j.boosts.xp <= 4 * 3600)
 for _ = 1, Journey.BOUNTY - 1 do assert(not Journey.bounty(j, 5)) end
 assert(Journey.bounty(j, 5) and not Journey.bounty(j, 5) and not Journey.bounty(j, 6) and j.bounty == 1)
 assert(not Journey.bounty(j, 9) and j.bounty == 2, "unfinished work is kept")
-assert(Rules.sanitize({ train = 5 }, Config).train == 10 and Rules.sanitize({ train = 5, steps = 2 }, Config).train == 5 and Rules.sanitize(Rules.sanitize({ train = 5 }, Config), Config).train == 10)
+assert(Rules.sanitize({ train = 5 }, Config).train == 5 and Rules.sanitize({ train = 5.5 }, Config).train == 5.5 and Rules.sanitize({ train = 5.7 }, Config).train == 5.5 and Rules.sanitize({ train = 0 / 0 }, Config).train == 0)
 for stage = 1, 400, 8 do assert(#tostring(Journey.luck(stage)) <= 3) end
 local bad = Rules.sanitize({ level = -5, xp = 1e99, train = "x", stage = 0 / 0, hunts = 900, forms = { Shade = 4, Sparkit = 99 }, quests = { 1, { kind = "hack" }, { kind = "hunt", need = -3, have = 50 }, { kind = "hunt" } }, boosts = { xp = 1e9, hack = 5 }, creatures = { Sparkit = 1 } }, Config)
 assert(bad.level == 1 and bad.xp < Journey.xpNeed(1) and bad.train == 0 and bad.stage == 1 and bad.hunts == Journey.hunts(1))

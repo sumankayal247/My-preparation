@@ -653,10 +653,23 @@ end
 
 local function trainRow(data)
 	local cost = Journey.trainCost(data.train)
-	row(`💪 Training {data.train}`, "+5% power for every beast, forever", nil, `💰 {Journey.short(cost)}`, nil, data.coins >= cost and function()
+	row(`💪 Training {data.train / Journey.STEP}`, "+5% power for every beast, forever", nil, `💰 {Journey.short(cost)}`, nil, data.coins >= cost and function()
 		play("power")
 		Hud.onTrain()
 	end or nil)
+	-- saves a lot of tapping after a good fight
+	local times, sum, train = 0, 0, data.train
+	while times < 50 and sum + Journey.trainCost(train) <= data.coins do
+		sum += Journey.trainCost(train)
+		train += Journey.STEP
+		times += 1
+	end
+	if times >= 3 then
+		row(`💪 Train {times} times`, "All your coins can buy", nil, `💰 {Journey.short(sum)}`, GOLD, function()
+			play("power")
+			Hud.onTrain(true)
+		end)
+	end
 end
 
 local function comebackRow(data)

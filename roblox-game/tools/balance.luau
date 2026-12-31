@@ -216,7 +216,7 @@ for _, name in ORDER do
 	print("  eggs in all:    " .. average("eggs"))
 	print("  beasts in all:  " .. average("many"))
 	local line = {}
-	for _, stage in { 2, 3, 5, 9, 17, 25, 33, 49, 65, 100, 150, 200, 300, 500 } do
+	for _, stage in { 2, 3, 5, 9, 17, 25, 33, 49, 65, 100, 150, 200, 300, 500, 1000 } do
 		local times = {}
 		for _, log in logs do if log.stage[stage] then table.insert(times, log.stage[stage]) end end
 		table.sort(times)
@@ -238,5 +238,5 @@ for _, name in ORDER do
 	end
 	print("  power against advised, one player: " .. table.concat(edges, "  "))
 	local d = logs[1].data
-	print(`  at the end: level {d.level}, stage {d.stage}, training {d.train}, home {d.house}`)
+	print(`  at the end: level {d.level}, stage {d.stage}, training {d.train / Journey.STEP}, home {d.house}`)
 end

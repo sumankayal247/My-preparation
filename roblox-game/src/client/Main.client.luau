@@ -193,8 +193,8 @@ function Hud.onEquip(name)
 	end
 end
 
-function Hud.onTrain()
-	Train:FireServer()
+function Hud.onTrain(all)
+	Train:FireServer(all)
 end
 function Hud.onShop(id)
 	Shop:FireServer(id)

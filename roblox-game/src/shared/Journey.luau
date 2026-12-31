@@ -39,6 +39,7 @@ local REALMS = {
 -- training must never outgrow this for good, or fights stop mattering and stages rush by
 local EASE = { 1, 0.56, 0.66, 0.78 } -- a gentle start
 local GROWTH = 1.155 -- how much tougher each stage is, on top of a slow curve
+local LATE, FROM = 1.012, 400 -- and a little more on top after this stage, where beasts and levels would outgrow it
 local COINS = 1.21 -- how much more it pays
 local XP = 1.16
 Journey.HITS = 5 -- to beat a wild beast with exactly the advised power
@@ -63,7 +64,7 @@ function Journey.stageIn(stage, zone)
 end
 
 function Journey.advised(stage)
-	return 10 * GROWTH ^ (stage - 1) * (1 + (stage - 1) / 4.3) ^ 4.6 * (EASE[stage] or 0.88)
+	return 10 * GROWTH ^ (stage - 1) * (1 + (stage - 1) / 4.3) ^ 4.6 * (EASE[stage] or 0.88) * LATE ^ math.max(stage - FROM, 0)
 end
 
 -- copies of a beast: ten count in full, later ones less and less
@@ -77,9 +78,8 @@ function Journey.beastPower(data, name, config)
 	return config.Tiers[info.tier].attack * (1 + 0.1 * (Journey.copies(data.creatures[name]) - 1)) * form.multiplier
 end
 
-Journey.TRAIN = 1.05
 function Journey.power(data, config)
-	return Journey.beastPower(data, data.equipped, config) * 1.06 ^ (data.level - 1) * Journey.TRAIN ^ data.train * Combat.might(data) * Journey.boost(data, "power")
+	return Journey.beastPower(data, data.equipped, config) * 1.06 ^ (data.level - 1) * 1.1 ^ data.train * Combat.might(data) * Journey.boost(data, "power")
 end
 
 -- compared with the advised power; kept in bounds so no fight is instant or hopeless
@@ -99,8 +99,10 @@ function Journey.xpNeed(level)
 	return math.ceil(90 * 1.17 ^ (level - 1))
 end
 
+-- a training is half a step in the save, as steps used to be twice as big
+Journey.STEP = 0.5
 function Journey.trainCost(train)
-	return math.ceil(38 * 1.2 ^ (train / 2))
+	return math.ceil(38 * 1.2 ^ train)
 end
 
 function Journey.hunts(stage)
@@ -128,7 +130,7 @@ function Journey.train(data)
 		return false
 	end
 	data.coins -= cost
-	data.train += 1
+	data.train += Journey.STEP
 	return true
 end
 
