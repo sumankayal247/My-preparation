@@ -150,7 +150,7 @@ for nestName, nest in World.nests do
 		nest.egg.Transparency = 1
 		nest.egg:FindFirstChildOfClass("BillboardGui").Enabled = false
 		respawnEgg(nestName)
-		Notice:FireClient(player, "Run home! Others can steal it.")
+		Notice:FireClient(player, "Run home! Others can steal it.", "grab")
 	end)
 end
 
@@ -290,7 +290,7 @@ local function sendHome(player)
 	if s and root then
 		dropCarried(player)
 		player.Character:PivotTo(World.plots[s.plot].spawn.CFrame + Vector3.new(0, 4, 0))
-		Notice:FireClient(player, "The Guardian caught you!")
+		Notice:FireClient(player, "The Guardian caught you!", "caught")
 	end
 end
 
@@ -327,15 +327,15 @@ RunService.Heartbeat:Connect(function(dt)
 			Rules.addCreature(s.data, creature)
 			drawPets(player)
 			send(player)
-			Notice:FireClient(player, `Your egg hatched: {creature}!`)
+			Notice:FireClient(player, `Your egg hatched: {creature}!`, "hatch")
 		elseif os.clock() >= s.immuneUntil then
 			for thief, other in sessions do
 				local _, thiefRoot = humanoidOf(thief)
 				if thief ~= player and not other.carrying and thiefRoot and (thiefRoot.Position - root.Position).Magnitude < Config.StealRange then
 					local nestName = dropCarried(player)
 					carry(thief, nestName)
-					Notice:FireClient(player, `{thief.DisplayName} stole your egg!`)
-					Notice:FireClient(thief, "Egg stolen! Run home!")
+					Notice:FireClient(player, `{thief.DisplayName} stole your egg!`, "stolen")
+					Notice:FireClient(thief, "Egg stolen! Run home!", "grab")
 					break
 				end
 			end

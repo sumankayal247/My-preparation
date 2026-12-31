@@ -92,6 +92,19 @@ local function target()
 	return nil
 end
 
+local SoundService = game:GetService("SoundService")
+local sounds = {}
+for name, id in Config.Sounds do
+	local sound = make("Sound", { Volume = 0.6 }, SoundService)
+	if id > 0 then
+		sound.SoundId = `rbxassetid://{id}`
+	else
+		sound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+		sound.PlaybackSpeed = ({ grab = 1.2, hatch = 1.6, power = 0.9, stolen = 0.6, caught = 0.4, swap = 2 })[name]
+	end
+	sounds[name] = sound
+end
+
 local data
 local activeName, activeUntil, readyAt = nil, 0, 0
 
@@ -100,6 +113,7 @@ State.OnClientEvent:Connect(function(newData, used)
 	coins.Text = `Coins: {math.floor(data.coins)}`
 	showTutorial(data.step)
 	if used and used.name then
+		sounds.power:Play()
 		activeName = used.name
 		activeUntil = os.clock() + used.duration
 		readyAt = os.clock() + used.total
@@ -110,6 +124,7 @@ State.OnClientEvent:Connect(function(newData, used)
 end)
 
 swap.Activated:Connect(function()
+	sounds.swap:Play()
 	local owned = {}
 	for name in data.creatures do
 		table.insert(owned, name)
@@ -119,7 +134,10 @@ swap.Activated:Connect(function()
 end)
 
 local shown = 0
-Notice.OnClientEvent:Connect(function(text)
+Notice.OnClientEvent:Connect(function(text, sound)
+	if sound then
+		sounds[sound]:Play()
+	end
 	shown += 1
 	local mine = shown
 	message.Text, message.Visible = text, true
