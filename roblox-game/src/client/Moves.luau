@@ -457,36 +457,4 @@ function Moves.cast(beast, from, to, rank, near)
 	end)
 end
 
--- a boss's marked strip and its rolling wave --------------------------------
-
-function Moves.line(from, way, length, half, delay)
-	local cf = CFrame.lookAt(ground(from, 0.45), ground(from, 0.45) + way)
-	local edge = shape(Vector3.new(half * 2, 0.15, length), cf * CFrame.new(0, 0, -length / 2), rgb(255, 50, 40), { transparency = 0.72 })
-	animate(edge, delay, function() end)
-	local fill = shape(Vector3.new(half * 2, 0.2, 0.5), cf, rgb(255, 80, 40), { transparency = 0.45 })
-	animate(fill, delay, function(_, x)
-		local l = math.max(length * x, 0.5)
-		fill.Size = Vector3.new(half * 2, 0.2, l)
-		fill.CFrame = cf * CFrame.new(0, 0, -l / 2)
-	end)
-	task.delay(delay, function()
-		play("slam", from + way * 8, 0.9, 1.15)
-		for i = 1, 5 do
-			local spot = from + way * (length * i / 5.5)
-			puff(ground(spot, 1), rgb(255, 150, 70), 8, { size = 0.8, speed = 24 })
-			Moves.spikes(spot, rgb(255, 110, 50), half, 3, 4, "Neon", i * 0.03)
-		end
-		Moves.shake = math.max(Moves.shake, 0.5)
-	end)
-end
-
-function Moves.wave(center, reach, delay)
-	Moves.mark(center, T.Rune, rgb(255, 80, 60), reach * 0.8, reach * 0.3, delay)
-	task.delay(delay, function()
-		play("wave", center, 1)
-		Moves.ring(center, rgb(255, 120, 60), reach, 0.9, 3, 0, true) -- as fast as the one that hurts
-		Moves.shake = math.max(Moves.shake, 0.4)
-	end)
-end
-
 return Moves

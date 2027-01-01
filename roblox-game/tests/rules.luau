@@ -406,4 +406,37 @@ do
 	assert(Rules.sanitize({ weapon = "SunSword" }, Config).weapon == "WoodSword", "an old save starts with the wooden sword")
 end
 
+do -- what bosses strike with: who is hit, and when
+	local Attacks = load("Attacks")
+	local hit = Attacks.struck
+	local circle = { shape = "circle", x = 10, z = 0, radius = 5, delay = 1 }
+	assert(not hit(circle, 0.8, 0.9, 10, 0, 3) and hit(circle, 0.95, 1.05, 14, 0, 3) and not hit(circle, 0.95, 1.05, 16, 0, 3), "only inside, only when it lands")
+	assert(not hit(circle, 1.05, 1.15, 10, 0, 3) and not hit(circle, 0.95, 1.05, 10, 0, 12), "once, and never high above")
+	circle.stay = 2
+	assert(hit(circle, 2.5, 2.6, 10, 0, 3) and not hit(circle, 3.1, 3.2, 10, 0, 3), "what stays goes on hurting, then ends")
+	local ring = { shape = "donut", x = 0, z = 0, inner = 10, radius = 20, delay = 1 }
+	assert(not hit(ring, 0.95, 1.05, 5, 0, 3) and hit(ring, 0.95, 1.05, 0, 15, 3) and not hit(ring, 0.95, 1.05, 25, 0, 3))
+	local line = { shape = "line", x = 0, z = 0, angle = math.pi / 2, length = 30, half = 2, delay = 1 }
+	assert(hit(line, 0.95, 1.05, 20, 1, 3) and not hit(line, 0.95, 1.05, 20, 4, 3) and not hit(line, 0.95, 1.05, -20, 0, 3))
+	local cone = { shape = "cone", x = 0, z = 0, angle = math.pi, spread = 0.6, length = 20, delay = 1 }
+	assert(hit(cone, 0.95, 1.05, 2, -15, 3) and hit(cone, 0.95, 1.05, -2, -15, 3) and not hit(cone, 0.95, 1.05, 0, 15, 3) and not hit(cone, 0.95, 1.05, 14, -4, 3))
+	-- moving ones touch everyone in their way once, whatever the rhythm, and can be jumped
+	for _, shape in { "wave", "pull" } do
+		local a = { shape = shape, x = 0, z = 0, radius = 30, speed = 30, delay = 1 }
+		for far = 2, 29, 3 do
+			local times, jumped = 0, 0
+			for i = 0, 29 do
+				times += hit(a, i * 0.1, (i + 1) * 0.1, far, 0, 3) and 1 or 0
+				jumped += hit(a, i * 0.1, (i + 1) * 0.1, far, 0, 6) and 1 or 0
+			end
+			assert(times >= 1 and times <= 3 and jumped == 0, `{shape} {far} {times}`)
+		end
+	end
+	local beam = { shape = "beam", x = 0, z = 0, angle = 3, spin = 1, sweep = 2, length = 30, half = 1.5, delay = 1 }
+	assert(hit(beam, 1, 1.1, math.sin(3) * 20, math.cos(3) * 20, 3) and hit(beam, 1.95, 2.05, math.sin(4) * 20, math.cos(4) * 20, 3) and not hit(beam, 1, 1.1, math.sin(4) * 20, math.cos(4) * 20, 3))
+	assert(not hit(beam, 1, 1.1, math.sin(3) * 20, math.cos(3) * 20, 6), "a beam can be jumped")
+	beam.high = true
+	assert(hit(beam, 1, 1.1, math.sin(3) * 20, math.cos(3) * 20, 6), "breath can't")
+end
+
 print("rules ok")

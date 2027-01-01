@@ -422,7 +422,7 @@ remote("Fight").OnClientEvent:Connect(function(kind, ...)
 			Scenery.fill(root.Position, 0.05)
 		end
 		return
-	elseif kind == "danger" or kind == "line" then
+	elseif kind == "danger" or kind == "strike" then
 		teach("dodge")
 	end
 	Fights.on(kind, ...)

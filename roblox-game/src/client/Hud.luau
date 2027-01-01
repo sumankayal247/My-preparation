@@ -1,5 +1,6 @@
 -- Phone first: the middle of the screen stays empty. Coins and the critter book sit at the
--- top right, short messages at the top, and one power button next to the jump button.
+-- top right, every message in a small column at the left edge, fighting words at the right edge,
+-- and one power button next to the jump button.
 local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -48,34 +49,67 @@ local dotFrame = round(make("Frame", heroButton, { AnchorPoint = CENTER, Positio
 outline(dotFrame, PAPER, 2)
 local heroDot = title(dotFrame, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.86, 0.7), Text = "" }, 1)
 
--- messages
-local function banner(y, color)
-	local frame = Kit.plate(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.new(0.42, 0, 0, 38), Visible = false }, color, 3, Kit.ROUND)
-	make("UISizeConstraint", frame, { MaxSize = Vector2.new(430, 38) })
-	local picture = Kit.icon(frame, nil, { AnchorPoint = CENTER, Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(46, 46), ZIndex = 2 })
-	local label = text(frame, { AnchorPoint = CENTER, Position = UDim2.new(0.5, 10, 0.5, 0), Size = UDim2.new(1, -62, 1, -10), Text = "" })
-	make("UITextSizeConstraint", label, { MaxTextSize = 20 })
-	return frame, label, picture
-end
-local guide, guideText, guideIcon = banner(8, rgb(120, 230, 110))
-local toast, toastText, toastIcon = banner(54, GOLD)
+-- messages: one narrow column at the left edge, below the goal. Nothing in it ever covers the middle.
+-- From the top: the lesson, a duel request, a card for something won, then up to three short lines
+local feed = make("Frame", gui, { Name = "Feed", Position = UDim2.fromOffset(12, 98), Size = UDim2.fromOffset(212, 0), BackgroundTransparency = 1, ZIndex = 6 })
+make("UIListLayout", feed, { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
+local MOST_LINES = 3
+local TONES = { caught = rgb(255, 105, 90), stolen = rgb(255, 105, 90), roar = rgb(255, 160, 80), grab = GREEN }
 
-local toastId = 0
-function Hud.toast(message, sound)
-	toastId += 1
-	local mine = toastId
-	local symbol, rest = Kit.split(message)
-	toastText.Text = rest
-	Kit.setIcon(toastIcon, symbol or sound == "caught" and "⚠" or "✨")
-	toast.Visible = true
-	pop(toast)
+-- a small dark strip with a coloured edge; its height follows its words
+local function strip(accent, order)
+	local line = round(make("CanvasGroup", feed, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = INK, BackgroundTransparency = 0.45, BorderSizePixel = 0, LayoutOrder = order }), UDim.new(0, 7))
+	local edge = make("Frame", line, { Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = accent, BorderSizePixel = 0 })
+	local picture = Kit.icon(line, nil, { Position = UDim2.fromOffset(7, 3), Size = UDim2.fromOffset(18, 18) })
+	local label = text(line, { Position = UDim2.fromOffset(29, 0), Size = UDim2.new(1, -35, 0, 24), AutomaticSize = Enum.AutomaticSize.Y, TextScaled = false, TextSize = 13, TextWrapped = true, TextXAlignment = LEFT, Text = "" })
+	make("UIPadding", label, { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) })
+	return line, label, picture, edge
+end
+local function slide(line) -- fades in without moving anything else
+	line.GroupTransparency = 1
+	TweenService:Create(line, TweenInfo.new(0.2), { GroupTransparency = 0 }):Play()
+end
+
+local guide, guideText, guideIcon = strip(rgb(120, 230, 110), 0)
+guide.Visible = false
+guide.BackgroundTransparency = 0.25
+
+local lines, lineOrder = {}, 10
+local function dismiss(item)
+	local index = table.find(lines, item)
+	if index then
+		table.remove(lines, index)
+		TweenService:Create(item.line, TweenInfo.new(0.3), { GroupTransparency = 1 }):Play()
+		task.delay(0.32, item.line.Destroy, item.line)
+	end
+end
+function Hud.toast(message, sound, seconds)
 	if sound then
 		play(sound)
 	end
-	task.delay(5.5, function()
-		if toastId == mine then
-			toast.Visible = false
+	seconds = seconds or math.clamp(1.8 + #message * 0.045, 2.8, 5)
+	for _, item in lines do -- the same words again only stay a little longer
+		if item.says == message then
+			item.ends = os.clock() + seconds
+			return
 		end
+	end
+	if #lines >= MOST_LINES then
+		dismiss(lines[1])
+	end
+	lineOrder += 1
+	local symbol, rest = Kit.split(message)
+	local line, label, picture = strip(TONES[sound] or GOLD, lineOrder)
+	label.Text = rest
+	Kit.setIcon(picture, symbol or sound == "caught" and "⚠" or "✨")
+	local item = { line = line, says = message, ends = os.clock() + seconds }
+	table.insert(lines, item)
+	slide(line)
+	task.spawn(function()
+		while os.clock() < item.ends do
+			task.wait(item.ends - os.clock())
+		end
+		dismiss(item)
 	end)
 end
 
@@ -85,32 +119,35 @@ function Hud.guide(message)
 		local symbol, rest = Kit.split(message)
 		guideText.Text = rest
 		Kit.setIcon(guideIcon, symbol or message:find("💨") and "💨" or message:find("egg") and "🥚" or "🎯")
-		pop(guide)
+		slide(guide)
 	end
 	guide.Visible = message ~= nil and not player:GetAttribute("Duel")
 end
 
--- the name of the area you just walked into, large but brief
-local zoneTitle = title(gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.new(0.6, 0, 0, 46), TextColor3 = rgb(255, 226, 140), Text = "" }, 3)
-local zoneNote = title(gui, { AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0.3, 40), Size = UDim2.new(0.6, 0, 0, 21), Text = "" }, 2)
-local zoneLine = make("Frame", gui, { AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0.3, 25), Size = UDim2.new(0, 0, 0, 3), BackgroundColor3 = GOLD, BorderSizePixel = 0 })
-make("UIGradient", zoneLine, { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) })
-Kit.fade(zoneTitle, 1)
-Kit.fade(zoneNote, 1)
-local zoneId = 0
-function Hud.zone(title, note)
-	zoneId += 1
-	local mine = zoneId
-	zoneTitle.Text, zoneNote.Text = title, note
-	local function show(hidden, seconds)
-		Kit.fade(zoneTitle, hidden, seconds)
-		Kit.fade(zoneNote, hidden, seconds)
-		TweenService:Create(zoneLine, TweenInfo.new(seconds, Enum.EasingStyle.Quad), { Size = UDim2.new(hidden == 0 and 0.42 or 0, 0, 0, 3) }):Play()
+-- bigger news, such as a new area, a level or a beaten boss: a heading and one line under it
+local news, newsId
+function Hud.zone(heading, note)
+	if news then
+		news:Destroy()
 	end
-	show(0, 0.4)
-	task.delay(2.4, function()
-		if zoneId == mine then
-			show(1, 0.8)
+	local mine = {}
+	newsId = mine
+	local line, label, picture, edge = strip(GOLD, 2)
+	news = line
+	picture.Visible = false
+	edge.Size = UDim2.new(0, 4, 1, 0)
+	label.Position, label.Size = UDim2.fromOffset(12, 18), UDim2.new(1, -18, 0, 20)
+	label.Text, label.TextSize, label.TextColor3 = note, 12, MUTED
+	title(line, { Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -18, 0, 18), TextXAlignment = LEFT, TextColor3 = rgb(255, 226, 140), Text = heading }, 1.5)
+	slide(line)
+	task.delay(3.4, function()
+		if newsId == mine then
+			TweenService:Create(line, TweenInfo.new(0.4), { GroupTransparency = 1 }):Play()
+			task.wait(0.42)
+			line:Destroy()
+			if news == line then
+				news = nil
+			end
 		end
 	end)
 end
@@ -197,11 +234,11 @@ function Hud.fighting(on, beast)
 	end
 end
 
--- combo at the right, big words in the middle, red edges when hurt
+-- combo and fighting words at the right edge, red edges when hurt
 local comboText = title(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -78, 0.4, 0), Size = UDim2.fromOffset(120, 42), TextXAlignment = RIGHT, TextColor3 = PAPER, Text = "" }, 3)
 Kit.shade(comboText, rgb(255, 236, 120), rgb(255, 130, 40))
 local comboNote = title(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -78, 0.4, 30), Size = UDim2.fromOffset(120, 16), TextXAlignment = RIGHT, Text = "" }, 2)
-local callout = title(gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.new(0.6, 0, 0, 42), Text = "" }, 3)
+local callout = title(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -78, 0.4, -31), Size = UDim2.fromOffset(210, 20), TextXAlignment = RIGHT, Text = "" }, 2)
 Kit.fade(callout, 1)
 local comboId = 0
 function Hud.combo(count)
@@ -557,17 +594,13 @@ function Hud.weapon(id, held, count)
 	local info = Combat.Weapons[id]
 	local name = Combat.Tiers[info.tier]
 	local color = Config.Tiers[name].color
-	local card = make("TextButton", gui, { Text = "", Name = "WeaponCard", AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(190, 178), BackgroundTransparency = 1, ZIndex = 5 })
+	local card = make("TextButton", feed, { Text = "", Name = "WeaponCard", Size = UDim2.new(1, 0, 0, 58), BackgroundTransparency = 1, LayoutOrder = 3 })
 	found = card
-	if info.tier >= 3 then
-		Kit.rays(card, color:Lerp(PAPER, 0.3), 260 + info.tier * 30, { ZIndex = 0 })
-	end
-	local plate = Kit.plate(card, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color:Lerp(Kit.NIGHT, 0.5) }, color, 4, UDim.new(0, 18))
-	Kit.rays(plate, PAPER, 150, { Position = UDim2.new(0.5, 0, 0, 62) })
-	local view = weaponView(card, id, { Size = UDim2.new(1, 0, 0, 112), Position = UDim2.fromOffset(0, 6), ZIndex = 2 })
-	title(card, { Position = UDim2.fromOffset(8, 116), Size = UDim2.new(1, -16, 0, 23), Text = info.title, ZIndex = 3 })
-	title(card, { Position = UDim2.fromOffset(8, 139), Size = UDim2.new(1, -16, 0, 15), Text = name, TextColor3 = color:Lerp(PAPER, 0.35), ZIndex = 3 }, 1.5)
-	text(card, { Position = UDim2.fromOffset(8, 156), Size = UDim2.new(1, -16, 0, 14), Text = held and "Now in your hand!" or count > 1 and `You have {count}. Brynn buys spares` or "In your bag: tap the sword badge", TextColor3 = MUTED, ZIndex = 3 })
+	Kit.plate(card, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color:Lerp(Kit.NIGHT, 0.5) }, color, 2.5, UDim.new(0, 10))
+	local view = weaponView(card, id, { Size = UDim2.fromOffset(56, 50), Position = UDim2.fromOffset(4, 4), ZIndex = 2 })
+	title(card, { Position = UDim2.fromOffset(64, 6), Size = UDim2.new(1, -70, 0, 17), TextXAlignment = LEFT, Text = info.title, ZIndex = 3 }, 1.5)
+	title(card, { Position = UDim2.fromOffset(64, 23), Size = UDim2.new(1, -70, 0, 13), TextXAlignment = LEFT, Text = name, TextColor3 = color:Lerp(PAPER, 0.35), ZIndex = 3 }, 1.5)
+	text(card, { Position = UDim2.fromOffset(64, 38), Size = UDim2.new(1, -70, 0, 12), TextXAlignment = LEFT, Text = held and "Now in your hand!" or count > 1 and `You have {count}. Brynn buys spares` or "In your bag", TextColor3 = MUTED, ZIndex = 3 })
 	pop(card)
 	pop(view)
 	card.Activated:Connect(function()
@@ -583,17 +616,15 @@ function Hud.hatch(name, level, isNew, kind, form)
 	if reveal then
 		reveal:Destroy()
 	end
-	toggleBook(false)
 	local info = Config.Creatures[name]
 	local tier = Config.Tiers[info.tier]
-	local card = make("TextButton", gui, { Text = "", AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromOffset(240, 256), BackgroundTransparency = 1, ZIndex = 5 })
+	local card = make("TextButton", feed, { Text = "", Name = "HatchCard", Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1, LayoutOrder = 3 })
 	reveal = card
-	local rays = Kit.rays(card, tier.color:Lerp(PAPER, 0.3), 520, { ZIndex = 0 })
-	local plate = Kit.plate(card, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = tier.color:Lerp(Kit.NIGHT, 0.45) }, tier.color, 5, UDim.new(0, 20))
-	Kit.rays(plate, PAPER, 200, { Position = UDim2.new(0.5, 0, 0, 92) })
+	local plate = Kit.plate(card, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = tier.color:Lerp(Kit.NIGHT, 0.45), ClipsDescendants = true }, tier.color, 3, UDim.new(0, 12))
+	local rays = Kit.rays(plate, PAPER, 110, { Position = UDim2.new(0, 42, 0.5, 0) })
 	pop(card)
 
-	local eggView = make("ViewportFrame", card, { ZIndex = 2, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 170), Position = UDim2.fromOffset(0, 8), Ambient = rgb(190, 190, 200), LightDirection = Vector3.new(0.4, -1, 0.8) })
+	local eggView = make("ViewportFrame", card, { ZIndex = 2, BackgroundTransparency = 1, Size = UDim2.fromOffset(80, 80), Position = UDim2.fromOffset(2, 2), Ambient = rgb(190, 190, 200), LightDirection = Vector3.new(0.4, -1, 0.8) })
 	eggView.CurrentCamera = make("Camera", eggView, { FieldOfView = 35, CFrame = CFrame.lookAt(Vector3.new(0, 1, -9), Vector3.zero) })
 	local egg = Build.egg(kind, CFrame.new(), 1, eggView)
 	for i = 1, 14 do
@@ -606,15 +637,11 @@ function Hud.hatch(name, level, isNew, kind, form)
 	end
 	eggView:Destroy()
 	play("hatch")
-	local view, _, rig = portrait(card, name, { Size = UDim2.new(1, 0, 0, 164), Position = UDim2.fromOffset(0, 8), ZIndex = 2 }, form)
+	local view, _, rig = portrait(card, name, { Size = UDim2.fromOffset(82, 82), Position = UDim2.fromOffset(1, 1), ZIndex = 2 }, form)
 	pop(view)
-	title(card, { Position = UDim2.fromOffset(10, 172), Size = UDim2.new(1, -20, 0, 32), Text = `{Config.Forms[form].name} {name}`, ZIndex = 3 })
-	title(card, { Position = UDim2.fromOffset(10, 205), Size = UDim2.new(1, -20, 0, 19), Text = (isNew and "NEW! " or `Level {level}! `) .. info.tier, TextColor3 = tier.color:Lerp(PAPER, 0.35), ZIndex = 3 }, 1.5)
-	text(card, { Position = UDim2.fromOffset(10, 228), Size = UDim2.new(1, -20, 0, 17), Text = Config.Powers[info.power].text, TextColor3 = MUTED, ZIndex = 3 })
-	if isNew then
-		local badge = Kit.plate(card, { AnchorPoint = CENTER, Position = UDim2.new(1, -14, 0, 16), Size = UDim2.fromOffset(70, 30), Rotation = 14, BackgroundColor3 = Kit.RED, ZIndex = 4 }, GOLD, 2.5, UDim.new(0, 9))
-		title(badge, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.86, 0.7), Text = "NEW!" }, 1.5)
-	end
+	title(card, { Position = UDim2.fromOffset(86, 10), Size = UDim2.new(1, -94, 0, 19), TextXAlignment = LEFT, Text = form == 1 and name or `{Config.Forms[form].name} {name}`, ZIndex = 3 }, 1.5)
+	title(card, { Position = UDim2.fromOffset(86, 31), Size = UDim2.new(1, -94, 0, 15), TextXAlignment = LEFT, Text = (isNew and "NEW! " or `Level {level}! `) .. info.tier, TextColor3 = tier.color:Lerp(PAPER, 0.35), ZIndex = 3 }, 1.5)
+	text(card, { Position = UDim2.fromOffset(86, 52), Size = UDim2.new(1, -94, 0, 24), TextXAlignment = LEFT, TextWrapped = true, TextScaled = false, TextSize = 11, Text = Config.Powers[info.power].text, TextColor3 = MUTED, ZIndex = 3 })
 	card.Activated:Connect(function()
 		card:Destroy()
 	end)
@@ -707,30 +734,30 @@ function Hud.duelHealth(mine, theirs)
 	duelMine.Size, duelTheirs.Size = UDim2.fromScale(math.max(mine, 0.01), 1), UDim2.fromScale(math.max(theirs, 0.01), 1)
 end
 
-local bossFrame = make("Frame", gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.new(0.44, 0, 0, 34), BackgroundTransparency = 1, Visible = false })
-make("UISizeConstraint", bossFrame, { MaxSize = Vector2.new(430, 34) })
+local bossFrame = make("Frame", gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.new(0.34, 0, 0, 34), BackgroundTransparency = 1, Visible = false })
+make("UISizeConstraint", bossFrame, { MaxSize = Vector2.new(360, 34) })
 Kit.icon(bossFrame, "💀", { AnchorPoint = CENTER, Position = UDim2.fromOffset(16, 25), Size = UDim2.fromOffset(44, 44), ZIndex = 3 })
-local bossName = title(bossFrame, { Size = UDim2.new(1, 0, 0, 18) })
+local bossName = title(bossFrame, { Size = UDim2.new(1, 0, 0, 16) }, 1.5)
 local bossBar = bar(bossFrame, UDim2.fromOffset(16, 20), UDim2.new(1, -16, 0, 13), rgb(255, 64, 64))
 Kit.trim(bossBar.Parent, rgb(255, 120, 90), 2)
 local guardBar = bar(bossFrame, UDim2.fromOffset(38, 37), UDim2.new(1, -44, 0, 6), rgb(255, 215, 80))
-function Hud.boss(title, health, guard, broken)
-	bossFrame.Visible = title ~= nil and not guide.Visible and not duelFrame.Visible
+function Hud.boss(title, health, guard, broken, move)
+	bossFrame.Visible = title ~= nil and not duelFrame.Visible
 	if title then
-		bossName.Text = broken and "BROKEN! HIT IT NOW!" or title
+		bossName.Text = broken and "BROKEN! HIT IT NOW!" or move and `{title}  ·  {move}` or title
 		bossName.TextColor3 = broken and GOLD or rgb(255, 215, 205)
 		guardBar.Size = UDim2.fromScale(math.max(guard or 1, 0.01), 1)
 		bossBar.Size = UDim2.fromScale(math.max(health, 0.02), 1)
 	end
 end
 
--- someone asks for a duel: small, near the top, gone by itself
-local askFrame = Kit.plate(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 98), Size = UDim2.fromOffset(300, 84), Visible = false, Active = true, ZIndex = 4 }, Kit.RED, 3)
-Kit.icon(askFrame, "⚔", { AnchorPoint = CENTER, Position = UDim2.fromOffset(16, 14), Size = UDim2.fromOffset(52, 52), ZIndex = 2 })
-local askText = text(askFrame, { Position = UDim2.fromOffset(46, 9), Size = UDim2.new(1, -58, 0, 20), Text = "" })
+-- someone asks for a duel: small, at the left edge, gone by itself
+local askFrame = Kit.plate(feed, { Size = UDim2.new(1, 0, 0, 74), Visible = false, Active = true, LayoutOrder = 1 }, Kit.RED, 2.5)
+Kit.icon(askFrame, "⚔", { Position = UDim2.fromOffset(6, 5), Size = UDim2.fromOffset(22, 22), ZIndex = 2 })
+local askText = text(askFrame, { Position = UDim2.fromOffset(32, 8), Size = UDim2.new(1, -40, 0, 15), TextXAlignment = LEFT, Text = "" })
 local askId, asker = 0, nil
 for i, choice in { { "accept", "Fight!", GREEN }, { "refuse", "Not now", Kit.GREY } } do
-	Kit.button(askFrame, { Position = UDim2.new((i - 1) * 0.5, 12 - (i - 1) * 6, 0, 38), Size = UDim2.new(0.5, -18, 0, 38) }, choice[2], choice[3]).Activated:Connect(function()
+	Kit.button(askFrame, { Position = UDim2.new((i - 1) * 0.5, 8 - (i - 1) * 4, 0, 30), Size = UDim2.new(0.5, -12, 0, 38) }, choice[2], choice[3]).Activated:Connect(function()
 		askFrame.Visible = false
 		play("swap")
 		if asker then

@@ -4,6 +4,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Attacks = require(Shared.Attacks)
+local Bosses = require(script.Parent.Bosses)
 local Build = require(Shared.Build)
 local Combat = require(Shared.Combat)
 local Config = require(Shared.Config)
@@ -142,7 +144,7 @@ end
 local function fell(foe)
 	foe.dead = os.clock()
 	foe.health, foe.guard = 0, 1
-	foe.broken, foe.ticks, foe.stunned, foe.slowed, foe.statusEnds = nil, nil, nil, nil, nil
+	foe.broken, foe.ticks, foe.stunned, foe.slowed, foe.statusEnds, foe.dash, foe.busy = nil, nil, nil, nil, nil, nil, nil
 	for name, value in { Status = false, Broken = false, Angry = false, Guard = 1 } do
 		foe.marker:SetAttribute(name, value or nil)
 	end
@@ -239,6 +241,7 @@ function wearGuard(foe, amount, now)
 	foe.guard = math.max(foe.guard - amount, 0)
 	if foe.guard == 0 then
 		foe.broken = now + Combat.BREAK_SECONDS
+		foe.dash, foe.busy, foe.nextHit = nil, nil, foe.broken + 1
 		foe.marker:SetAttribute("Broken", true)
 		show(foe.at, "broken", foe.marker)
 	end
@@ -411,61 +414,27 @@ local function walk(foe, spot, speed, dt)
 	foe.at = Vector3.new(to.X, math.max(Zones.height(to.X, to.Z), 0), to.Z)
 end
 
--- a marked circle that strikes a moment later: seen by everyone near, and possible to dodge
-local function strike(foe, spot, radius, delay, damage)
-	spot = Vector3.new(spot.X, math.max(Zones.height(spot.X, spot.Z), 0), spot.Z)
-	show(spot, "danger", spot, radius, delay)
-	task.delay(delay, function()
-		if foe.dead or foe.gone or os.clock() < (foe.broken or 0) then
-			return
-		end
-		for _, person in near(spot, radius) do
-			if person.root.Parent and person.root.Position.Y < spot.Y + 9 then
-				hurtPlayer(person, foe, damage)
-			end
-		end
-	end)
+-- bosses -----------------------------------------------------------------
+
+local live = {} -- shapes on their way, see shared/Attacks
+local plans = {} -- { at, foe, move, run }: what a boss does later in the same move
+local GAP = 1.3 -- a breath between two moves
+
+local function busted(foe, now) -- fallen, gone or on its knees: whatever it had begun comes to nothing
+	return foe.dead or foe.gone or now < (foe.broken or 0)
 end
 
--- a long marked strip from the boss straight through its target
-local function charge(foe, target, delay, damage)
-	local from = foe.at * FLAT
-	local way = target.at - from
-	way = way.Magnitude > 0.5 and way.Unit or Vector3.zAxis
-	local length, half = 34, 3 + foe.scale * 0.5
-	show(foe.at, "line", foe.at, way, length, half, delay)
-	task.delay(delay, function()
-		if foe.dead or foe.gone or os.clock() < (foe.broken or 0) then
-			return
-		end
-		for _, person in near(from, length + 4) do
-			local offset = person.at - from
-			local along = offset:Dot(way)
-			if along > -2 and along < length and (offset - way * along).Magnitude < half and person.root.Parent and person.root.Position.Y < foe.at.Y + 9 then
-				hurtPlayer(person, foe, damage)
-			end
-		end
-	end)
-end
-
--- a wave that rolls outward along the ground: jump over it, or dodge through
-local function wave(foe, delay, damage)
-	local center, reach = foe.at, 30
-	show(center, "wave", center, reach, delay)
-	local hit = {}
-	for step = 1, 6 do
-		task.delay(delay + step * 0.15, function()
-			if foe.dead or foe.gone or os.clock() < (foe.broken or 0) then
-				return
-			end
-			for _, person in near(center, step * reach / 6) do
-				if not hit[person.player] and (person.at - center * FLAT).Magnitude >= (step - 1) * reach / 6 - 1 and person.root.Parent and person.root.Position.Y < center.Y + 4.6 then
-					hit[person.player] = true
-					hurtPlayer(person, foe, damage)
-				end
-			end
-		end)
+-- a spot a boss may move to: near home, on dry ground, out of town
+local function within(foe, x, z)
+	local off = Vector3.new(x, 0, z) - foe.home * FLAT
+	if off.Magnitude > 34 then
+		off = off.Unit * 34
 	end
+	x, z = foe.home.X + off.X, foe.home.Z + off.Z
+	if Zones.height(x, z) < -0.3 or z > World.Border - 6 then
+		x, z = foe.at.X, foe.at.Z
+	end
+	return Vector3.new(x, math.max(Zones.height(x, z), 0), z)
 end
 
 local function bossMove(foe, target, now)
@@ -475,29 +444,94 @@ local function bossMove(foe, target, now)
 		show(foe.at, "angry", foe.marker)
 	end
 	foe.angry = angry
-	foe.nextHit = now + (angry and 1.9 or 2.8)
+	local moves = Bosses[foe.invader and "Titan" or foe.zone]
 	foe.moves += 1
-	foe.marker:SetAttribute("Act", foe.moves)
-	local kind = foe.moves % 5
-	if kind == 1 then
-		strike(foe, target.at, 8, 1.1, 26)
-	elseif kind == 2 then
-		charge(foe, target, 1.15, 30)
-	elseif kind == 3 then
-		strike(foe, foe.at, 9 + foe.scale * 2, 1.4, 32)
-	elseif kind == 4 then
-		wave(foe, 1.1, 24)
-	else
-		local turn = math.random() * 6
-		strike(foe, target.at, 5.5, 1, 20)
-		for i = 1, angry and 5 or 3 do
-			local a = turn + i / (angry and 5 or 3) * math.pi * 2
-			strike(foe, target.at + Vector3.new(math.cos(a), 0, math.sin(a)) * 11, 5.5, 1 + i * 0.12, 20)
+	local move = moves[(foe.moves - 1) % #moves + 1]
+	local hurt = {} -- one move can't hurt the same person twice at once
+	local b = { foe = foe, target = target, angry = angry }
+	local batch
+	function b.aim()
+		local d = b.target.at - foe.at * FLAT
+		return d.Magnitude > 0.5 and math.atan2(d.X, d.Z) or foe.yaw + math.pi
+	end
+	function b.hit(a)
+		a.x, a.z = a.x or foe.at.X, a.z or foe.at.Z
+		a.began, a.past, a.foe, a.hurt = os.clock(), 0, foe, hurt
+		table.insert(live, a)
+		table.insert(batch, a)
+	end
+	function b.later(seconds, run)
+		table.insert(plans, { at = os.clock() + seconds, foe = foe, run = run, send = b.send })
+	end
+	function b.dash(x, z, from, to, high)
+		foe.dash = { goal = within(foe, x, z), from = os.clock() + from, to = os.clock() + to }
+		face(foe, foe.dash.goal)
+		if high then
+			show(foe.at, "leap", foe.marker, from, to - from, high)
+		elseif to < 0.1 then
+			show(foe.at, "blink", foe.at, foe.dash.goal, foe.scale)
 		end
+	end
+	-- everything begun together travels to the phones in one message
+	function b.send(run)
+		batch = {}
+		b.target = { at = target.root.Parent and target.root.Position * FLAT or b.target.at } -- where they are by now
+		run(b)
+		if #batch > 0 then
+			local list = {}
+			for i, a in batch do
+				local copy = table.clone(a)
+				copy.began, copy.past, copy.foe, copy.hurt = nil, nil, nil, nil
+				list[i] = copy
+			end
+			show(foe.at, "strike", foe.marker, list)
+		end
+	end
+	local busy = 0
+	foe.marker:SetAttribute("Move", move[1])
+	foe.marker:SetAttribute("Act", foe.moves)
+	b.send(function()
+		busy = move[2](b)
+	end)
+	foe.busy = now + busy
+	foe.nextHit = now + busy + (angry and GAP * 0.6 or GAP)
+end
+
+local function stepAttacks(now)
+	for i = #plans, 1, -1 do
+		local plan = plans[i]
+		if busted(plan.foe, now) then
+			table.remove(plans, i)
+		elseif now >= plan.at then
+			table.remove(plans, i)
+			plan.send(plan.run)
+		end
+	end
+	for i = #live, 1, -1 do
+		local a = live[i]
+		local past = now - a.began
+		if busted(a.foe, now) or a.past > Attacks.ends(a) then
+			live[i] = live[#live]
+			live[#live] = nil
+			continue
+		end
+		if past > a.delay then
+			for _, person in people do
+				local spot = person.root.Parent and person.root.Position
+				if spot and now >= (a.hurt[person.player] or 0) and not person.camp and Attacks.struck(a, a.past, past, spot.X, spot.Z, spot.Y - math.max(Zones.height(spot.X, spot.Z), 0)) then
+					a.hurt[person.player] = now + 0.7
+					hurtPlayer(person, a.foe, a.damage)
+				end
+			end
+		end
+		a.past = past
 	end
 end
 
 local function stepFoe(foe, now, dt)
+	if now < (foe.sleeps or 0) then
+		return
+	end
 	if foe.dead then
 		if not foe.invader and now - foe.dead > (foe.boss and Config.BossRespawn or Config.WildRespawn) then
 			foe.dead = nil
@@ -542,13 +576,21 @@ local function stepFoe(foe, now, dt)
 	if now < (foe.stunned or 0) then
 		return
 	end
+	if foe.dash then
+		local dash = foe.dash
+		if now >= dash.to then
+			foe.at, foe.dash = dash.goal, nil
+		elseif now >= dash.from then
+			foe.at = foe.at:Lerp(dash.goal, math.min(dt / (dash.to - now + dt), 1))
+		end
+	end
 	local slow = now < (foe.slowed or 0) and 0.4 or 1
 	local target, best
 	local watching = false
 	local leash = foe.boss and 30 or 42
 	for _, person in people do
 		local distance = (person.at - foe.at * FLAT).Magnitude
-		watching = watching or distance < 130
+		watching = watching or distance < 150
 		local sight = foe.hurt[person.player] and 45 or foe.boss and 22 or Wild.night and 23 or 17
 		if distance < sight and (person.at - foe.home * FLAT).Magnitude < leash + 8 and person.root.Position.Y < foe.at.Y + 14 and not ctx.hidden(person.s) and not person.camp then
 			if not best or distance < best then
@@ -563,11 +605,15 @@ local function stepFoe(foe, now, dt)
 		foe.marker:SetAttribute("Angry", nil)
 	end
 	if not watching then
-		return -- nobody to see it, nothing to send
+		-- nobody to see it, nothing to send: most of the wild sleeps, and looks up twice a second
+		foe.sleeps = not foe.ticks and foe.health == 1 and now + 0.4 + math.random() * 0.2 or nil
+		return
 	end
 	local reach = 3.5 + foe.scale * 1.7
 	if target then
-		if best > reach then
+		if now < (foe.busy or 0) then
+			-- it stands its ground until its move is over
+		elseif best > reach then
 			if (foe.at - foe.home).Magnitude < leash or (target.at - foe.home * FLAT).Magnitude < (foe.at - foe.home).Magnitude then
 				walk(foe, target.at, (foe.boss and 8 or Wild.night and 13 or 11) * slow, dt)
 			end
@@ -739,24 +785,25 @@ function Wild.step(dt)
 	for _, foe in Wild.foes do
 		stepFoe(foe, now, dt)
 	end
+	stepAttacks(now)
 end
 
 function Wild.start(context)
 	ctx = context
 	for _, name in Journey.Order do
 		local zone = Journey.Zones[name]
-		-- small packs near the roads; the first two of the first area wait right outside town
+		-- packs all over the area; the first two of the first area wait right outside town
 		local middles = name == "Meadow" and { Vector3.new(-62, 0, -150), Vector3.new(128, 0, -165) } or {}
 		local gentle = name == "Meadow" or name == "Blossom" -- beginners meet them one at a time
 		for pack = 1, Config.Packs do
 			local middle = middles[pack] or openSpot(name, 8, nil, nil, function(x, z)
 				local road = Zones.road(x, z)
 				for _, other in middles do
-					if (other - Vector3.new(x, 0, z)).Magnitude < 95 then
+					if (other - Vector3.new(x, 0, z)).Magnitude < 74 then
 						return false
 					end
 				end
-				return road > 16 and road < 75
+				return road > 16 and road < 170
 			end)
 			middles[pack] = middle * FLAT
 			for i = 1, Config.PackSize do

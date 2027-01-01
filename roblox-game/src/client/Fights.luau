@@ -15,13 +15,14 @@ local Beasts = require(script.Parent.Beasts)
 local Hud = require(script.Parent.Hud)
 local Kit = require(script.Parent.Kit)
 local Moves = require(script.Parent.Moves)
+local Strikes = require(script.Parent.Strikes)
 local play = require(script.Parent.Sounds)
 
 local Fights = { shake = 0, near = false }
 local player = Players.LocalPlayer
 local rgb = Color3.fromRGB
 local FLAT = Vector3.new(1, 0, 1)
-local NEAR, FAR = 115, 145
+local NEAR, FAR = 150, 180
 local foes = {} -- marker -> { rig, at, yaw, ... }
 
 local function put(foe)
@@ -35,6 +36,7 @@ local function add(marker)
 end
 CollectionService:GetInstanceAddedSignal("Foe"):Connect(add)
 CollectionService:GetInstanceRemovedSignal("Foe"):Connect(function(marker)
+	Strikes.cancel(marker)
 	if foes[marker] then
 		put(foes[marker])
 		foes[marker] = nil
@@ -101,9 +103,18 @@ local function showMood(foe, mood)
 end
 
 local function stepFoe(marker, foe, dt, eye, allow)
-	local health = marker:GetAttribute("Health")
 	local distance = (marker.Position - eye).Magnitude
+	if not foe.rig and distance > NEAR then
+		return false -- most of the wild: far away and not drawn
+	end
+	local health = marker:GetAttribute("Health")
 	local key = `{marker:GetAttribute("Beast")} {marker:GetAttribute("Scale")}`
+	if health <= 0 and not foe.fell then
+		foe.fell = true
+		Strikes.cancel(marker)
+	elseif health > 0 then
+		foe.fell = false
+	end
 	if health <= 0 and foe.rig and distance < NEAR then -- it topples, sinks and fades
 		foe.dying = (foe.dying or 0) + dt / 0.7
 		if foe.dying < 1 then
@@ -167,10 +178,18 @@ local function stepFoe(marker, foe, dt, eye, allow)
 	end
 	foe.push = (foe.push or Vector3.zero) * math.exp(-11 * dt)
 	foe.slump = (foe.slump or 0) + ((broken and 1 or 0) - (foe.slump or 0)) * (1 - math.exp(-7 * dt))
-	-- far ones move at half rate
-	foe.skip = distance > 65 and not foe.skip
-	if not foe.skip then
-		Beasts.place(rig, CFrame.new(foe.at + foe.push) * CFrame.Angles(0, foe.yaw, 0) * CFrame.Angles(-0.32 * foe.slump, 0, math.sin(os.clock() * 5) * 0.05 * foe.slump))
+	local leap = 0
+	if foe.leap then
+		local x = (os.clock() - foe.leap.from) / foe.leap.seconds
+		leap = x > 0 and x < 1 and foe.leap.high * 4 * x * (1 - x) or 0
+		if x >= 1 then
+			foe.leap = nil
+		end
+	end
+	-- the farther away, the fewer frames it gets
+	foe.skip = ((foe.skip or 0) + 1) % (distance > 110 and 4 or distance > 65 and 2 or 1)
+	if foe.skip == 0 then
+		Beasts.place(rig, CFrame.new(foe.at + foe.push + Vector3.new(0, leap, 0)) * CFrame.Angles(0, foe.yaw, 0) * CFrame.Angles(-0.32 * foe.slump, 0, math.sin(os.clock() * 5) * 0.05 * foe.slump))
 	end
 	if foe.health ~= health then
 		foe.health = health
@@ -374,9 +393,25 @@ local handle = {
 		play("hurt", nil, 0.8)
 		Fights.shake = math.max(Fights.shake, 0.55)
 	end,
+	strike = Strikes.show,
+	leap = function(marker, wait, seconds, high)
+		if marker and foes[marker] then
+			foes[marker].leap = { from = os.clock() + wait, seconds = seconds, high = high }
+		end
+	end,
+	blink = function(from, to, scale)
+		for _, spot in { from, to } do
+			Moves.puff(spot + Vector3.new(0, scale * 1.5, 0), rgb(45, 20, 70), 16, { texture = Config.Textures.Puff, area = scale * 2, size = scale * 1.4, grow = 1.7, speed = 7, light = 0, thin = 0.3, life = 0.9 })
+			Moves.puff(spot + Vector3.new(0, scale * 1.5, 0), rgb(200, 90, 255), 18, { size = 0.9, speed = 22 })
+		end
+		play("Shadow", to, 0.9, 1.3)
+	end,
 	broken = function(marker)
 		local foe = marker and foes[marker]
-		Hud.callout("GUARD BROKEN! DOUBLE DAMAGE!", rgb(255, 225, 90))
+		if marker then
+			Strikes.cancel(marker)
+		end
+		Hud.callout("BROKEN! DOUBLE DAMAGE!", rgb(255, 225, 90))
 		play("shatter", marker and marker.Position, 1)
 		if foe and foe.rig then
 			sparks(foe.at + Vector3.new(0, foe.rig.scale * 2, 0), rgb(255, 240, 150), 50, 1.1)
@@ -392,8 +427,6 @@ local handle = {
 		end
 		Fights.shake = 0.8
 	end,
-	line = Moves.line,
-	wave = Moves.wave,
 	weapon = function(id, held, count)
 		play("gear")
 		Hud.weapon(id, held, count)
@@ -402,7 +435,6 @@ local handle = {
 		local info, name = Combat.Gear[id], Combat.Tiers[tier]
 		if kept then
 			play("gear")
-			Hud.callout(`{info.icon} {name:upper()} {info.title:upper()}!`, Config.Tiers[name].color)
 			Hud.toast(`New {name} {info.title}: +{math.round(info.tier * tier * 100)}% {info.text}. It's on already!`)
 		else
 			Hud.toast(`{info.icon} {name} {info.title} sold for {Journey.short(coins)} coins`)
@@ -510,6 +542,7 @@ function Fights.step(dt, eye)
 			allow = false -- build one a frame
 		end
 	end
+	Strikes.step(dt, eye)
 	spin += dt * 2.5
 	for _, coin in CollectionService:GetTagged("Coin") do
 		if (coin.Position - eye).Magnitude < 90 then
@@ -526,7 +559,7 @@ function Fights.step(dt, eye)
 			end
 		end
 	end
-	Hud.boss(near and near:GetAttribute("Title"), near and near:GetAttribute("Health"), near and near:GetAttribute("Guard"), near and near:GetAttribute("Broken"))
+	Hud.boss(near and near:GetAttribute("Title"), near and near:GetAttribute("Health"), near and near:GetAttribute("Guard"), near and near:GetAttribute("Broken"), near and near:GetAttribute("Move"))
 	-- fighting buttons and music come and go with danger nearby
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	Fights.near = false

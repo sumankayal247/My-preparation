@@ -10,7 +10,11 @@ def api(path,body=None):
 src=open(sys.argv[1]).read()
 if src.startswith('-- with bots'): src=open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])),'bots.luau')).read()+src
 v=f'/versions/{sys.argv[2]}' if len(sys.argv)>2 else ''
-t=api(f'universes/10797853981/places/114699859029861{v}/luau-execution-session-tasks',{'script':src,'timeout':os.environ.get('SECONDS_ALLOWED','120')+'s'})
+def start(): return api(f'universes/10797853981/places/114699859029861{v}/luau-execution-session-tasks',{'script':src,'timeout':os.environ.get('SECONDS_ALLOWED','120')+'s'})
+t=start()
+for wait in (5,10,20,20): # Roblox runs only a few at once: wait for a free place
+    if 'path' in t: break
+    time.sleep(wait); t=start()
 if 'path' not in t: sys.exit(json.dumps(t))
 p=t['path']
 while t.get('state') not in('COMPLETE','FAILED','CANCELLED'):

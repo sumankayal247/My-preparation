@@ -73,7 +73,7 @@ World.Npcs = {
 	train = { name = "Fen", job = "Trainer", position = Vector3.new(26, 0, -27), says = "Again! Faster!" },
 }
 for _, zone in Journey.Zones do
-	Zones.keepFlat(zone.arena.X, zone.arena.Z, 19)
+	Zones.keepFlat(zone.arena.X, zone.arena.Z, 27) -- room to dodge
 end
 
 local random, decal, stain, tree, pine, prop = Nature.random, Nature.decal, Nature.stain, Nature.tree, Nature.pine, Nature.prop

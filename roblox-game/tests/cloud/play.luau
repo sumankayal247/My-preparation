@@ -30,7 +30,7 @@ local function listen()
 			elseif k == "weapon" then say("weapon: " .. m[4])
 			elseif k == "stage" then say(`STAGE {m[5]} opened`)
 			elseif k == "broken" then say("boss guard broken")
-			elseif k == "danger" or k == "line" or k == "wave" then table.insert(threats, { at = os.clock(), k = k, m = m }) end
+			elseif k == "strike" then table.insert(threats, { at = os.clock(), lands = m[5][1].delay }) end
 		end
 	end
 end
@@ -82,7 +82,7 @@ local function fight(boss)
 		if t0 and os.clock() > (s.specialReady or 0) and math.random() < PROFILE.special * 0.05 then remotes.Skill.OnServerEvent:Fire(me, "special") specials += 1 end
 		for i = #threats, 1, -1 do
 			local th = threats[i]
-			local lands = th.k == "danger" and th.m[6] or th.k == "line" and th.m[8] or th.m[6] + 0.3
+			local lands = th.lands
 			if os.clock() - th.at > math.max(PROFILE.react, lands - 0.2) then
 				table.remove(threats, i)
 				if PROFILE.react < lands and math.random() < PROFILE.dodge then remotes.Skill.OnServerEvent:Fire(me, "dodge") side += 1 end

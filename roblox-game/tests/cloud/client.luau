@@ -188,7 +188,7 @@ local names = { "burn", "poison", "stun", "slow", "burn", "poison" }
 for i, f in foes do f:SetAttribute("Status", names[i]) events.Fight:Fire("hit", f, "99", i % 2 == 0, i % 3 == 0 and "special" or i == 5 and "tick" or "bite", i % 2 == 0 and 1.35 or 0.8, i * 4) end
 foes[3]:SetAttribute("Guard", 0) foes[3]:SetAttribute("Broken", true) foes[3]:SetAttribute("Angry", true)
 frames(20)
-for _, e in { { "broken", foes[3] }, { "angry", foes[3] }, { "line", Vector3.new(0, 0, 40), Vector3.xAxis, 30, 4, 0.3 }, { "wave", Vector3.new(0, 0, 40), 30, 0.3 }, { "cooldown", 7 }, { "perfect", 2 }, { "hurt", Vector3.zero, 4 }, { "gear", "fang", 4, true, 0 }, { "gear", "shell", 1, false, 50 } } do events.Fight:Fire(table.unpack(e)) frames(8) end
+for _, e in { { "broken", foes[3] }, { "angry", foes[3] }, { "leap", foes[3], 0.1, 0.4, 9 }, { "blink", Vector3.new(0, 0, 40), Vector3.new(9, 0, 40), 2.7 }, { "cooldown", 7 }, { "perfect", 2 }, { "hurt", Vector3.zero, 4 }, { "gear", "fang", 4, true, 0 }, { "gear", "shell", 1, false, 50 } } do events.Fight:Fire(table.unpack(e)) frames(8) end
 frames(90)
 Hud.fighting(true, "Infernyx") frames(5)
 events.Fight:Fire("danger", Vector3.new(10, 0, 40), 8, 0.5) events.Fight:Fire("loot", Vector3.new(0, 3, 50), 1234, 50)
@@ -211,6 +211,46 @@ for _, name in { "quests", "hero", "shop", "train", "daily", "thanks", "friends"
 	for _, d in guiHolder:GetDescendants() do if d:IsA("ScrollingFrame") then for _, r in d:GetChildren() do if r:IsA("Frame") and r:FindFirstChildOfClass("TextLabel") then local t = {} for _, x in r:GetChildren() do if x:IsA("TextLabel") or x:IsA("TextButton") then table.insert(t, x.Text) end end table.insert(lines, table.concat(t, " | ")) end end end end
 	print("PANEL", name, "\n   " .. table.concat(lines, "\n   "))
 	if #lines < 2 then errors += 1 end
+end
+do -- every boss's every move, calm and furious, drawn and cleared; then the messages at the side
+	local Strikes = require(client.Strikes)
+	local source = game.ServerScriptService.Server.Bosses:Clone() source.Parent = rs
+	local names, slowest, most, moves = {}, 0, 0, 0
+	for zone, list in require(source) do
+		for _, move in list do
+			moves += 1
+			assert(not names[move[1]], "two bosses share " .. move[1]) names[move[1]] = true
+			for _, angry in { false, true } do
+				if OTHERS and angry then continue end
+				local shapes = {}
+				local b b = { foe = { at = Vector3.new(0, 0, 40) }, target = { at = Vector3.new(6, 0, 55) }, angry = angry, aim = function() return 0.4 end, dash = function() end,
+					later = function(_, run) run(b) end, hit = function(a) a.x, a.z = a.x or 0, a.z or 40 table.insert(shapes, a) end }
+				local busy = move[2](b)
+				local ends = 0
+				for _, a in shapes do ends = math.max(ends, require(rs.Shared.Attacks).ends(a)) a.delay = math.min(a.delay, 0.5) if a.sweep then a.sweep = 0.5 end if a.stay then a.stay = 0.5 end end
+				if busy < 1 or busy > 7 or #shapes == 0 then errors += 1 print("odd move", zone, move[1], busy, #shapes) end
+				events.Fight:Fire("strike", foes[3], shapes)
+				for _ = 1, 14 do local t0 = os.clock() frame:Fire(1 / 10) slowest = math.max(slowest, os.clock() - t0) most = math.max(most, #workspace:GetChildren()) end
+				task.wait()
+				for _ = 1, 12 do frame:Fire(1 / 10) end
+				if Strikes.count() > 0 then errors += 1 print("left on the ground", zone, move[1], Strikes.count()) end
+			end
+		end
+	end
+	events.Fight:Fire("strike", foes[3], { { shape = "circle", x = 0, z = 40, radius = 5, delay = 3, look = "ice" } })
+	events.Fight:Fire("broken", foes[3]) if Strikes.count() > 0 then errors += 1 print("a broken boss still strikes") end
+	print("boss moves", moves, "slowest frame ms", slowest * 1000, "most in the world", most)
+	task.wait(6)
+	local feed = guiHolder:FindFirstChild("Feed", true)
+	local function shown_() local n = 0 for _, c in feed:GetChildren() do if c:IsA("CanvasGroup") and c.Visible then n += 1 end end return n end
+	local before = shown_()
+	for i = 1, 6 do events.Notice:Fire("Message " .. i) end
+	events.Notice:Fire("Message 6")
+	task.wait(0.6)
+	print("messages at once", shown_() - before) if shown_() - before ~= 3 then errors += 1 end
+	Hud.zone("LEVEL 9", "Stronger") Hud.zone("LEVEL 10", "Stronger") task.wait(6)
+	if shown_() ~= before then errors += 1 print("messages stay", shown_(), before) end
+	if feed.Position.X.Scale ~= 0 or feed.Size.X.Offset > 230 then errors += 1 print("messages reach the middle") end
 end
 -- the map: new player, then one who knows every place, from home and from a camp
 do

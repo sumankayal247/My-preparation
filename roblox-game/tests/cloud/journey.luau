@@ -89,7 +89,7 @@ local boss = foeIn("Meadow", true)
 sa.data.hunts = 0
 warp(a, boss.at + up)
 check("boss marks the ground before striking", wait(8, function()
-	for _, m in sent do if m[1] == "Fight" and m[3] == "danger" then return true end end
+	for _, m in sent do if m[1] == "Fight" and m[3] == "strike" then return true end end
 	return false
 end))
 for _ = 1, 8 do if sa.dodgeReady == nil or os.clock() > sa.dodgeReady then remotes.Skill.OnServerEvent:Fire(a, "dodge") end task.wait(0.2) end
@@ -216,7 +216,7 @@ for i, info in Wild.Events do
 		sa.data.train = 200
 		sa.safe = os.clock() + 60 -- this bot never steps aside
 		warp(a, titan.at + Vector3.new(0, 3, 0))
-		titan.health = 0.15
+		titan.health, titan.lastHurt = 0.15, os.clock()
 		check("titan can be beaten", titan.invader and wait(40, function() return titan.dead end), `{titan.health} player health {a.Character.Humanoid.Health} apart {(titan.at - at(a)).Magnitude}`)
 	else
 		task.wait(0.3)
