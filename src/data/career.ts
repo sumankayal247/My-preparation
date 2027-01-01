@@ -1,4 +1,4 @@
-import { lesson } from './build'
+import { lesson, q } from './build'
 
 /** Career track starts with JavaScript fundamentals; later modules are added in sequence. */
 export const CAREER = [
@@ -39,3 +39,110 @@ export const CAREER = [
     ['Where should a rejected Promise from await normally be handled?', 'Inside try/catch', ['Inside a CSS rule', 'With JSON.stringify only', 'By adding a setTimeout'], 'try/catch handles a rejection thrown at the await expression.'],
   ], 'Understand Promises, async/await and basic error handling.'),
 ]
+
+/** Expanded retrieval bank across all six career topics. */
+const EXTRA_CAREER_QUESTIONS = [
+  // JavaScript fundamentals
+  q('career-js-01','c-programming','career-js','What is logged by typeof NaN?','number',['NaN','undefined','object'],'NaN is a numeric value representing an invalid number result.'),
+  q('career-js-02','c-programming','career-js','What does Array.isArray([]) return?','true',['false','undefined','"array"'],'Array.isArray is the reliable built-in array check.'),
+  q('career-js-03','c-programming','career-js','What is the result of "5" + 2?','"52"',['7','"7"','NaN'],'With a string operand, + performs concatenation.'),
+  q('career-js-04','c-programming','career-js','What is the result of "5" - 2?','3',['"52"','"3"','NaN'],'The minus operator converts numeric strings to numbers.'),
+  q('career-js-05','c-programming','career-js','Which value is falsy?','0',['[]','{}','"0"'],'Zero is falsy; arrays and objects are truthy, even when empty.'),
+  q('career-js-06','c-programming','career-js','What kind of copy does [...items] create?','A shallow copy',['A deep clone','A frozen copy','A sorted copy'],'Nested object references remain shared in a shallow copy.'),
+  q('career-js-07','c-programming','career-js','Which method checks whether at least one item matches?','some',['every','map','reduce'],'some returns true when at least one callback result is truthy.'),
+  q('career-js-08','c-programming','career-js','Which method checks whether all items match?','every',['some','find','flat'],'every returns true only when all callback results are truthy.'),
+  q('career-js-09','c-programming','career-js','What does Object.keys(user) return?','An array of own enumerable string keys',['An array of values','A deep copy','Only inherited keys'],'Object.keys returns own enumerable string-keyed property names.'),
+  q('career-js-10','c-programming','career-js','What does JSON.parse do?','Converts JSON text into a value',['Converts objects to JSON text','Clones functions','Validates TypeScript'],'JSON.parse parses JSON text and throws for invalid JSON.'),
+  q('career-js-11','c-programming','career-js','Which block handles an exception thrown in try?','catch',['finally','throw','await'],'catch receives an exception from the associated try block.'),
+  q('career-js-12','c-programming','career-js','What happens when one Promise.all input rejects?','The returned promise rejects',['It silently removes that item','It retries automatically','It always fulfils'],'Promise.all rejects when any input promise rejects.'),
+  q('career-js-13','c-programming','career-js','Which keyword creates class inheritance?','extends',['implements','inherits','prototype'],'A class uses extends to inherit from another class.'),
+  q('career-js-14','c-programming','career-js','What delimiter starts and ends a template literal?','Backticks',['Parentheses','Square brackets','Single quotes only'],'Template literals use backticks and support embedded expressions.'),
+  q('career-js-15','c-programming','career-js','What does strict equality avoid?','Type coercion',['Comparing values','Comparing booleans','Returning a boolean'],'=== compares without the coercion performed by loose equality.'),
+
+  // Data structures and algorithms
+  q('career-dsa-01','c-dsa','career-dsa','Binary search on a sorted array takes what time?','O(log n)',['O(n)','O(n log n)','O(1)'],'Each step halves the remaining search interval.'),
+  q('career-dsa-02','c-dsa','career-dsa','Which structure follows LIFO order?','Stack',['Queue','Graph','Heap'],'The last item pushed is the first item popped.'),
+  q('career-dsa-03','c-dsa','career-dsa','Which structure follows FIFO order?','Queue',['Stack','Tree','Set'],'The first item enqueued is the first item dequeued.'),
+  q('career-dsa-04','c-dsa','career-dsa','Average lookup in a well-sized hash map is typically?','O(1)',['O(log n)','O(n)','O(n log n)'],'Hashing provides expected constant-time lookup.'),
+  q('career-dsa-05','c-dsa','career-dsa','Which traversal visits left, node, then right?','Inorder',['Preorder','Postorder','Level order'],'Inorder traversal is left subtree, root, right subtree.'),
+  q('career-dsa-06','c-dsa','career-dsa','Worst-case linear search complexity?','O(n)',['O(1)','O(log n)','O(n log n)'],'In the worst case every element is checked.'),
+  q('career-dsa-07','c-dsa','career-dsa','Which sorting algorithm is stable by standard implementation?','Merge sort',['Selection sort','Heap sort','Quick sort'],'Merge sort can preserve the relative order of equal keys.'),
+  q('career-dsa-08','c-dsa','career-dsa','Extra space for iterative in-place array reversal?','O(1)',['O(n)','O(log n)','O(n log n)'],'Swapping from both ends uses a constant number of variables.'),
+  q('career-dsa-09','c-dsa','career-dsa','Which structure is commonly used for BFS?','Queue',['Stack','Min-heap only','Hash set only'],'BFS explores its frontier in first-in-first-out order.'),
+  q('career-dsa-10','c-dsa','career-dsa','Which structure is commonly used for iterative DFS?','Stack',['Queue','Circular buffer only','Trie'],'DFS explores the most recently discovered path first.'),
+  q('career-dsa-11','c-dsa','career-dsa','What does Big-O describe?','Asymptotic resource growth',['Exact runtime in milliseconds','Only memory usage','The programming language'],'Big-O describes how resource use grows with input size.'),
+  q('career-dsa-12','c-dsa','career-dsa','What is a recursion base case?','A condition that stops recursive calls',['The largest input','A loop inside a function','A global variable'],'A base case prevents recursion from continuing indefinitely.'),
+  q('career-dsa-13','c-dsa','career-dsa','Which structure is useful for balanced bracket checking?','Stack',['Queue','Binary search tree','Graph'],'Push opening brackets and match them when closing brackets appear.'),
+  q('career-dsa-14','c-dsa','career-dsa','Balanced binary search tree height is typically?','O(log n)',['O(1)','O(n)','O(n²)'],'Balancing keeps tree height logarithmic in the node count.'),
+  q('career-dsa-15','c-dsa','career-dsa','Which technique caches overlapping subproblem results?','Dynamic programming',['Binary search','Two pointers only','Breadth-first search'],'Memoization or tabulation avoids repeated computation.'),
+
+  // SQL and relational databases
+  q('career-sql-01','c-sql','career-sql','Which clause filters rows before grouping?','WHERE',['HAVING','ORDER BY','LIMIT'],'WHERE filters source rows before GROUP BY.'),
+  q('career-sql-02','c-sql','career-sql','Which clause filters grouped results?','HAVING',['WHERE','FROM','JOIN'],'HAVING applies conditions to groups, often using aggregates.'),
+  q('career-sql-03','c-sql','career-sql','Which join keeps every row from the left table?','LEFT JOIN',['INNER JOIN','CROSS JOIN','RIGHT JOIN'],'LEFT JOIN preserves left rows and fills unmatched right columns with NULL.'),
+  q('career-sql-04','c-sql','career-sql','What does COUNT(*) count?','Rows in the result set',['Only non-NULL values in one column','Distinct values only','Columns in the table'],'COUNT(*) counts rows, including rows containing NULL values.'),
+  q('career-sql-05','c-sql','career-sql','Which keyword removes duplicate result rows?','DISTINCT',['UNIQUE BY','FILTER','GROUP'],'DISTINCT removes duplicate rows from the selected result.'),
+  q('career-sql-06','c-sql','career-sql','What does a primary key guarantee?','Uniqueness and non-NULL values',['Automatic sorting','A database connection','Duplicate values are allowed'],'A primary key uniquely identifies each row and cannot be NULL.'),
+  q('career-sql-07','c-sql','career-sql','What does a foreign key enforce?','Referential integrity',['Column encryption','Automatic sorting','A unique value in every row'],'Foreign keys enforce valid references between related rows.'),
+  q('career-sql-08','c-sql','career-sql','How do you check for missing SQL values?','IS NULL',['= NULL','== NULL','EQUALS NULL'],'Use IS NULL because NULL does not behave like an ordinary value.'),
+  q('career-sql-09','c-sql','career-sql','What is the usual purpose of an index?','Speed up selected reads and lookups',['Guarantee every query is faster','Remove duplicate rows','Replace the primary key'],'Indexes can speed reads but add storage and write-maintenance costs.'),
+  q('career-sql-10','c-sql','career-sql','What does GROUP BY do?','Groups rows for aggregation',['Sorts rows alphabetically','Deletes duplicates permanently','Joins two databases'],'GROUP BY creates groups that aggregate functions can summarize.'),
+  q('career-sql-11','c-sql','career-sql','Which command changes existing row values?','UPDATE',['ALTER DATABASE','CREATE','GRANT'],'UPDATE modifies values in rows selected by its WHERE clause.'),
+  q('career-sql-12','c-sql','career-sql','Which command removes selected rows?','DELETE',['DROP COLUMN','TRUNCATE DATABASE','ALTER'],'DELETE removes rows and can use a WHERE condition.'),
+  q('career-sql-13','c-sql','career-sql','What does ACID atomicity mean?','A transaction is all-or-nothing',['Queries always run in parallel','Data is always duplicated','Indexes never change'],'Atomicity treats a transaction as a single all-or-nothing unit.'),
+  q('career-sql-14','c-sql','career-sql','What does ORDER BY salary DESC do?','Sorts salary highest to lowest',['Sorts lowest to highest','Groups equal salaries','Removes NULL salaries'],'DESC requests descending order.'),
+  q('career-sql-15','c-sql','career-sql','Why use a parameterized SQL query?','Separate data from SQL syntax to reduce injection risk',['Make every query asynchronous','Bypass constraints','Automatically create indexes'],'Parameters keep user input from being interpreted as SQL code.'),
+
+  // React and TypeScript
+  q('career-react-01','c-react','career-react','What is the purpose of a React list key?','Identify items across renders',['Style each item','Make a component global','Store API data'],'Stable keys help React match list elements during updates.'),
+  q('career-react-02','c-react','career-react','How should React state normally be updated?','With its state setter',['By mutating state directly','By editing the DOM manually','By changing props'],'State setters schedule updates; direct mutation does not reliably rerender.'),
+  q('career-react-03','c-react','career-react','What does useEffect primarily synchronize?','A component with external systems',['Two JSX tags','CSS class names only','TypeScript interfaces'],'Effects synchronize with systems outside React rendering.'),
+  q('career-react-04','c-react','career-react','When does an effect with [] dependencies run after mount?','After the initial commit',['After every state update','Before every render','Only when the browser closes'],'An empty dependency list means there are no reactive dependencies to track.'),
+  q('career-react-05','c-react','career-react','What is a controlled input?','An input whose value is driven by React state',['An input with no onChange','An input rendered only by browser','A disabled input'],'A controlled input receives value and updates state from onChange.'),
+  q('career-react-06','c-react','career-react','Why should props be treated as read-only?','They are parent-owned component inputs',['Props are always strings','Props cannot contain objects','React freezes every prop'],'A child communicates changes through callbacks, not prop mutation.'),
+  q('career-react-07','c-react','career-react','What does useMemo cache?','A calculated value between renders',['A network response forever','A DOM node','Props permanently'],'useMemo can skip recalculation while dependencies remain unchanged.'),
+  q('career-react-08','c-react','career-react','What does useCallback cache?','A function reference between renders',['A function result','An API response','A CSS selector'],'useCallback memoizes function identity based on dependencies.'),
+  q('career-react-09','c-react','career-react','What can cause an effect update loop?','It updates state and a dependency changes each run',['It returns cleanup','It reads a constant','It uses a fragment'],'A changing dependency can retrigger an effect that schedules another update.'),
+  q('career-react-10','c-react','career-react','What is lifting state up?','Moving shared state to the nearest common parent',['Moving state into localStorage','Putting all state in Redux','Converting every state to props'],'A common parent can coordinate state shared by sibling components.'),
+  q('career-react-11','c-react','career-react','What does TypeScript add to JavaScript?','Static type checking and tooling support',['Runtime type enforcement by default','Automatic database schemas','A new browser engine'],'TypeScript checks types during development and compiles to JavaScript.'),
+  q('career-react-12','c-react','career-react','What does a TypeScript interface describe?','The shape of a value or object contract',['A runtime database table','A React lifecycle method','A CSS layout'],'Interfaces describe structural contracts checked by TypeScript.'),
+  q('career-react-13','c-react','career-react','Why avoid array indexes as keys in reorderable lists?','Identity can attach to the wrong item',['Indexes are invalid numbers','React forbids numeric keys','It disables CSS'],'Stable item IDs preserve identity when items move or are inserted.'),
+  q('career-react-14','c-react','career-react','What is an error boundary for?','Catch rendering errors in descendant components',['Catch every async error globally','Validate API payloads','Replace all try/catch blocks'],'Error boundaries handle rendering and lifecycle errors in descendants.'),
+  q('career-react-15','c-react','career-react','What is a custom hook?','A reusable function that uses React hooks',['A class component','A browser event','A hook that must return JSX'],'Custom hooks share stateful logic and conventionally start with use.'),
+
+  // Projects and engineering workflow
+  q('career-project-01','c-projects','career-projects','What should a useful README explain first?','What the project does and how to run it',['Only the author biography','Every source line','Unrelated tools'],'Visitors should quickly understand purpose, setup and usage.'),
+  q('career-project-02','c-projects','career-projects','Why keep secrets out of Git?','Committed secrets can be copied and abused',['Git encrypts commits automatically','Secrets slow builds','Environment variables cannot be read'],'Use environment variables and rotate any secret accidentally committed.'),
+  q('career-project-03','c-projects','career-projects','What is the main purpose of a Git branch?','Develop changes independently',['Back up the whole computer','Encrypt source code','Run a production database'],'Branches provide isolated lines of development that can later be integrated.'),
+  q('career-project-04','c-projects','career-projects','What should a good commit message communicate?','The intent of the change',['The developer mood','The full source code','The machine password'],'A concise message explains why or what the commit changes.'),
+  q('career-project-05','c-projects','career-projects','What does a unit test check?','A small unit of behaviour in isolation',['The whole production network','Only page styling','Domain availability'],'Unit tests isolate a function or component from broader systems.'),
+  q('career-project-06','c-projects','career-projects','What does CI commonly automate?','Builds and checks on code changes',['Manual salary payments','Password recovery','Design approval'],'Continuous integration runs repeatable checks such as tests and builds.'),
+  q('career-project-07','c-projects','career-projects','Why validate API responses at the UI boundary?','Handle unexpected or malformed data safely',['Avoid writing tests','Make HTTP faster','Replace backend validation'],'Runtime checks protect the UI from assumptions about external data.'),
+  q('career-project-08','c-projects','career-projects','Which UI states should an async list handle?','Loading, success, empty and error',['Spinner forever only','Hide page until refresh','Treat empty as error'],'Explicit states make asynchronous interfaces understandable and resilient.'),
+  q('career-project-09','c-projects','career-projects','What should a portfolio project demonstrate?','A real problem, decisions, features and trade-offs',['Many dependencies','A copied tutorial only','Screenshots only'],'Interviewers need evidence of reasoning and implementation.'),
+  q('career-project-10','c-projects','career-projects','What is a regression test?','Checks that existing behaviour still works',['Runs only before coding','Tests database load only','Checks formatting only'],'Regression tests protect existing behaviour as code changes.'),
+  q('career-project-11','c-projects','career-projects','Why paginate a very large list?','Reduce payload and rendering work per request',['Guarantee all items are cached','Avoid database queries','Make sorting impossible'],'Pagination limits each response and supports incremental browsing.'),
+  q('career-project-12','c-projects','career-projects','What is code review mainly for?','Find defects and improve maintainability',['Prove the author is wrong','Replace all tests','Increase file size'],'Review is collaborative quality control and knowledge sharing.'),
+  q('career-project-13','c-projects','career-projects','What should happen when a deployment fails?','Inspect logs and restore a known-good version if needed',['Delete the repository','Hide the error','Retry blindly'],'Use evidence and a safe rollback or fix-forward plan.'),
+  q('career-project-14','c-projects','career-projects','Why document an architectural trade-off?','Preserve why the choice fits its constraints',['Make the README longer','Avoid future discussion','Guarantee no refactor'],'Trade-off notes preserve reasoning for future contributors.'),
+  q('career-project-15','c-projects','career-projects','What does semantic versioning communicate?','Compatibility through major, minor and patch numbers',['Git commit order','Number of developers','Build duration'],'Major signals breaking changes, minor adds compatible features, patch fixes bugs.'),
+
+  // Technical interviews and communication
+  q('career-interview-01','c-interview','career-interview','When stuck on a coding problem, what is a strong first move?','Clarify constraints and test a small example',['Write random code','Claim it is impossible','Skip edge cases'],'Clarifying inputs, outputs and constraints narrows the solution space.'),
+  q('career-interview-02','c-interview','career-interview','How should you explain time complexity?','Describe how work grows with input size',['Give laptop runtime only','Name a language feature','Avoid input size'],'Complexity communicates scalability independent of a particular machine.'),
+  q('career-interview-03','c-interview','career-interview','How should you discuss a project challenge?','Explain context, options, decision and result',['Blame a teammate','Describe only the UI','Avoid trade-offs'],'A structured story demonstrates ownership and engineering judgment.'),
+  q('career-interview-04','c-interview','career-interview','If you do not know an answer, what should you do?','State what you know and reason transparently',['Invent an answer','Change topic','Stay silent'],'Honest reasoning lets the interviewer assess your fundamentals.'),
+  q('career-interview-05','c-interview','career-interview','What should you do before optimizing code?','Identify or measure the actual bottleneck',['Rewrite everything','Add memoization everywhere','Increase dependencies'],'Optimization should target an evidenced bottleneck, not guesswork.'),
+  q('career-interview-06','c-interview','career-interview','What is an edge case?','An unusual or boundary input that tests assumptions',['A longer function','A replacement for normal cases','A guaranteed fast path'],'Boundary cases expose assumptions ordinary examples may miss.'),
+  q('career-interview-07','c-interview','career-interview','How should you respond to an interviewer hint?','Reassess and explain your updated approach',['Ignore it automatically','Treat it as failure','Stop solving'],'Hints can explore collaboration and adaptability.'),
+  q('career-interview-08','c-interview','career-interview','What makes a React interview answer stronger?','Explain the concept and a practical consequence',['Repeat a definition only','List hook names only','Discuss unrelated CSS'],'Connect fundamentals to behaviour, trade-offs and debugging.'),
+  q('career-interview-09','c-interview','career-interview','What should a project demo prioritize?','A clear user journey and key technical decisions',['Every menu in random order','Only the login screen','A dependency list'],'A focused walkthrough shows value and gives context for technical depth.'),
+  q('career-interview-10','c-interview','career-interview','What is a useful debugging process?','Reproduce, isolate, hypothesize, test and verify',['Change many things at once','Delete the failing test','Assume the first guess'],'A disciplined loop makes debugging observable and repeatable.'),
+  q('career-interview-11','c-interview','career-interview','What is a useful end-of-interview question?','Ask about the role, team or expectations',['Ask for coworkers private data','Always ask nothing','Request the answer key'],'Thoughtful questions clarify expectations and role fit.'),
+  q('career-interview-12','c-interview','career-interview','Why explain a brute-force solution first?','Establish a correct baseline before optimizing',['It is always fastest','It avoids testing','It proves advanced DSA'],'A baseline helps validate correctness and reveal optimization opportunities.'),
+  q('career-interview-13','c-interview','career-interview','What does STAR structure?','Situation, Task, Action and Result',['SQL, Type, Array, React','Scope, Test, Answer, Return','Speed, Time, Accuracy, Runtime'],'STAR is a framework for structuring behavioural examples.'),
+  q('career-interview-14','c-interview','career-interview','What should you do when a requirement is ambiguous?','Ask a focused clarifying question',['Choose silently','Refuse to continue','Implement every interpretation'],'Clarification prevents solving the wrong problem.'),
+  q('career-interview-15','c-interview','career-interview','What should you do after completing a coding solution?','Test normal, boundary and invalid inputs',['Stop immediately','Remove variable names','Assume it works'],'A quick test pass catches logical and boundary errors.')
+]
+
+export const CAREER = [...CAREER, ...EXTRA_CAREER_QUESTIONS]
