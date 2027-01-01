@@ -1,6 +1,6 @@
 // Shared types. Content (data/) and learning state (engine/) are kept separate from UI.
 
-export type SubjectId = 'maths' | 'reasoning' | 'ga'
+export type SubjectId = 'maths' | 'reasoning' | 'ga' | 'career'
 export type PriorityBand = 'very-high' | 'high' | 'medium-high' | 'medium'
 export type Confidence = 'sure' | 'unsure' | 'guessed'
 
@@ -227,4 +227,5 @@ export const SUBJECTS: Subject[] = [
   { id: 'maths', name: 'Mathematics', short: 'Maths' },
   { id: 'reasoning', name: 'General Intelligence & Reasoning', short: 'Reasoning' },
   { id: 'ga', name: 'General Awareness', short: 'GA' },
+  { id: 'career', name: 'Career Preparation', short: 'Career' },
 ]
