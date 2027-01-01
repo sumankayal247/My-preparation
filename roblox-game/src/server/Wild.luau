@@ -9,6 +9,7 @@ local Combat = require(Shared.Combat)
 local Config = require(Shared.Config)
 local Journey = require(Shared.Journey)
 local Rules = require(Shared.Rules)
+local Nature = require(Shared.Nature)
 local World = require(Shared.World)
 local Zones = require(Shared.Zones)
 
@@ -21,12 +22,23 @@ local people = {} -- { player, s, root, humanoid, at } for everyone who can figh
 
 -- places -----------------------------------------------------------------
 
--- an open, dry spot in an area, away from nests, bosses and the lair
-local function openSpot(zone, room)
-	for _ = 1, 400 do
-		local x, z = math.random(-164, 164), math.random(-352, -60)
+-- an open, dry, fairly level spot in an area, away from nests, bosses, camps and the lair.
+-- With a middle it stays within reach of that; test(x, z) may refuse a spot
+local function openSpot(zone, room, middle, reach, test)
+	local camp = Zones.Camps[zone]
+	for _ = 1, 500 do
+		local x, z
+		if middle then
+			local a, r = math.random() * math.pi * 2, math.sqrt(math.random()) * reach
+			x, z = middle.X + math.cos(a) * r, middle.Z + math.sin(a) * r
+		else
+			x, z = camp.x + math.random(-330, 330), camp.z + math.random(-300, 300)
+		end
 		local p = Vector3.new(x, 0, z)
-		local good = Zones.at(x, z) == zone and Zones.height(x, z) >= 0 and (p - World.Lair).Magnitude > 44
+		local height = Zones.height(x, z)
+		local good = z < -66 and Zones.at(x, z) == zone and Zones.shore(x, z) < -18 and height >= 0 and (p - World.Lair).Magnitude > 44 and not Zones.campAt(x, z, 48)
+		good = good and math.abs(Zones.height(x + 6, z) - height) < 2.6 and math.abs(Zones.height(x - 6, z) - height) < 2.6 and math.abs(Zones.height(x, z + 6) - height) < 2.6 and math.abs(Zones.height(x, z - 6) - height) < 2.6
+		good = good and Nature.clear(x, z, room * 0.3) and (not test or test(x, z))
 		for _, nest in World.Nests do
 			good = good and (nest.position * FLAT - p).Magnitude > 28
 		end
@@ -47,7 +59,7 @@ local function openSpot(zone, room)
 			end
 		end
 	end
-	return Journey.Zones[zone].arena + Vector3.new(0, 0, 22)
+	return middle or Journey.Zones[zone].arena + Vector3.new(0, 0, 24)
 end
 
 -- foes -------------------------------------------------------------------
@@ -509,7 +521,7 @@ local function stepFoe(foe, now, dt)
 		local distance = (person.at - foe.at * FLAT).Magnitude
 		watching = watching or distance < 130
 		local sight = foe.hurt[person.player] and 45 or foe.boss and 22 or Wild.night and 23 or 17
-		if distance < sight and (person.at - foe.home * FLAT).Magnitude < leash + 8 and person.root.Position.Y < foe.at.Y + 14 and not ctx.hidden(person.s) then
+		if distance < sight and (person.at - foe.home * FLAT).Magnitude < leash + 8 and person.root.Position.Y < foe.at.Y + 14 and not ctx.hidden(person.s) and not person.camp then
 			if not best or distance < best then
 				target, best = person, distance
 			end
@@ -563,11 +575,11 @@ end
 
 -- chests -----------------------------------------------------------------
 
-local function placeChest(zone)
+local function placeChest(zone, number)
 	local spot = openSpot(zone, 4)
 	local chest = Build.chest(CFrame.new(spot) * CFrame.Angles(0, math.random() * 6, 0), workspace)
 	chest:AddTag("Chest")
-	Wild.chests[zone] = chest
+	Wild.chests[zone .. number] = chest
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by client/Prompts
 	prompt.ActionText = "Open"
@@ -588,7 +600,7 @@ local function placeChest(zone)
 		ctx.tell(player, "You found a hidden chest!", "upgrade")
 		ctx.quest(player, "chest")
 		ctx.sync(player)
-		task.delay(math.random(45, 90), placeChest, zone)
+		task.delay(math.random(45, 90), placeChest, zone, number)
 	end)
 end
 
@@ -639,7 +651,7 @@ function Wild.begin(index)
 		end
 	elseif info.name == "Invasion" then
 		local beast = ({ "Magmaw", "Infernyx", "Dreadlich" })[math.random(3)]
-		addFoe({ beast = beast, scale = 4.2, title = "Titan " .. beast, boss = true, invader = true, zone = "Meadow", home = Vector3.new(0, 0, -100) })
+		addFoe({ beast = beast, scale = 4.2, title = "Titan " .. beast, boss = true, invader = true, zone = "Meadow", home = World.Titan })
 	end
 end
 
@@ -678,11 +690,11 @@ function Wild.step(dt)
 	for player, s in ctx.sessions do
 		local root, humanoid = ctx.rootOf(player)
 		if s.ready and root and s.data.step >= 3 then
-			table.insert(people, { player = player, s = s, root = root, humanoid = humanoid, at = root.Position * FLAT })
+			table.insert(people, { player = player, s = s, root = root, humanoid = humanoid, at = root.Position * FLAT, camp = Zones.campAt(root.Position.X, root.Position.Z) })
 		end
 	end
 	for _, person in people do
-		if person.root.Position.Y < 24 then
+		if person.root.Position.Y - math.max(Zones.height(person.at.X, person.at.Z), 0) < 24 then
 			bite(person, now)
 		end
 		for coin, spot in Wild.coins do
@@ -704,12 +716,37 @@ function Wild.start(context)
 	ctx = context
 	for _, name in Journey.Order do
 		local zone = Journey.Zones[name]
-		for i = 1, Config.WildPerZone do
-			local beast = zone.wild[(i - 1) % #zone.wild + 1]
-			addFoe({ beast = beast, scale = math.max(Config.Creatures[beast].scale, Config.WildSize) * (1.15 + i * 0.07), title = "Cursed " .. beast, zone = name, home = openSpot(name, 6) })
+		-- small packs near the roads; the first two of the first area wait right outside town
+		local middles = name == "Meadow" and { Vector3.new(-62, 0, -150), Vector3.new(128, 0, -165) } or {}
+		local gentle = name == "Meadow" or name == "Blossom" -- beginners meet them one at a time
+		for pack = 1, Config.Packs do
+			local middle = middles[pack] or openSpot(name, 8, nil, nil, function(x, z)
+				local road = Zones.road(x, z)
+				for _, other in middles do
+					if (other - Vector3.new(x, 0, z)).Magnitude < 95 then
+						return false
+					end
+				end
+				return road > 16 and road < 75
+			end)
+			middles[pack] = middle * FLAT
+			for i = 1, Config.PackSize do
+				local beast = zone.wild[(pack + i) % #zone.wild + 1]
+				local home = openSpot(name, 6, middle * FLAT, gentle and 48 or 30, function(x, z)
+					for _, other in Wild.foes do
+						if (other.home * FLAT - Vector3.new(x, 0, z)).Magnitude < (gentle and 24 or 15) then
+							return false
+						end
+					end
+					return true
+				end)
+				addFoe({ beast = beast, scale = math.max(Config.Creatures[beast].scale, Config.WildSize) * (1.15 + (pack + i) % 4 * 0.08), title = "Cursed " .. beast, zone = name, home = home })
+			end
 		end
 		addFoe({ beast = zone.beast, scale = 2.7, title = zone.boss, boss = true, zone = name, home = zone.arena })
-		placeChest(name)
+		for number = 1, Config.Chests do
+			placeChest(name, number)
+		end
 	end
 	task.spawn(function()
 		local index = 0

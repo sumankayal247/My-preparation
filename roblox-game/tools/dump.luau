@@ -73,6 +73,17 @@ end
 for _, zone in Journey.Zones do
 	Build.critter(zone.beast, CFrame.new(zone.arena + Vector3.new(0, 1.6 * 2.7, 0)) * CFrame.Angles(0, math.pi, 0), 2.7, map, "Cursed")
 end
+-- what each player's device would grow around them
+local Nature = load("Nature")
+for cx = -11, 10 do
+	for cz = -21, 0 do
+		for _, list in { Nature.tall(cx, cz), Nature.small(cx, cz) } do
+			for _, item in list do
+				Nature.place(item, map)
+			end
+		end
+	end
+end
 local mapMeshes = takeMeshes()
 local lineup = roblox.Instance.new("Folder")
 for i, name in names do
@@ -82,7 +93,7 @@ for level = 1, 5 do
 	Build.house(level, CFrame.new((level - 3) * 25, 0, 22), Config.Creatures[names[level]].color, lineup)
 end
 Build.guardian(CFrame.new(32, 0, 0), lineup)
-local ground = { x0 = -260, z0 = -460, step = 4, nx = 131, nz = 181, points = {}, ponds = Zones.Ponds }
+local ground = { x0 = -704, z0 = -1376, step = 4, nx = 353, nz = 401, points = {}, ponds = Zones.Ponds }
 for k = 0, ground.nz - 1 do
 	for i = 0, ground.nx - 1 do
 		local x, z = ground.x0 + i * 4, ground.z0 + k * 4

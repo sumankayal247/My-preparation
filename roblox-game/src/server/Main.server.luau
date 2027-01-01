@@ -314,7 +314,7 @@ for _, nest in World.Nests do
 			task.delay(Config.EggRespawn, function()
 				egg.Parent = workspace
 			end)
-			Notice:FireClient(player, "Run home! It's safe once you reach town.", "grab")
+			Notice:FireClient(player, s.data.step < 4 and "Run home! It's safe once you reach town." or "Carry it home, or to a camp's waystone!", "grab")
 		end
 	end)
 end
@@ -346,6 +346,54 @@ end
 
 local function deliver(player)
 	hatch(player, (drop(player)))
+end
+
+-- the first visit to a camp or a sight
+local function find(player, s, root)
+	local p = root.Position
+	for name, camp in Zones.Camps do
+		local sight = Zones.Sights[name]
+		local inCamp = Zones.campAt(p.X, p.Z) == name
+		local atSight = not inCamp and ((p.X - sight.x) ^ 2 + (p.Z - sight.z) ^ 2) < (sight.r + 14) ^ 2
+		local id = inCamp and name or atSight and name .. "Sight"
+		if id and not s.data.found[id] then
+			s.data.found[id] = true
+			local stage = s.data.stage
+			reward(player, Journey.coins(stage) * Journey.FIND_COINS, Journey.xp(stage) * Journey.FIND_XP, p)
+			Notice:FireClient(player, inCamp and `{camp.title} found! Travel here any time from the map` or `You found {sight.title}!`, "upgrade")
+			sync(player)
+		end
+	end
+end
+
+-- to a camp you know, from town or any other camp; home, from anywhere quiet
+local function travel(player, s, id)
+	local root = rootOf(player)
+	local camp = type(id) == "string" and Zones.Camps[id]
+	if not root or s.data.step < 4 or not (camp or id == "Town") or not Journey.knows(s.data, id) then
+		return
+	end
+	local p, now = root.Position, os.clock()
+	if s.carrying then
+		Notice:FireClient(player, "Not with an egg! Bring it to the waystone first.")
+	elseif Duel.busy(player) then
+		return
+	elseif now - math.max(s.hurtAt or -9, s.fighting or -9) < 5 then
+		Notice:FireClient(player, "Not in a fight! Get away first.")
+	elseif id ~= "Town" and p.Z < World.Border and not Zones.campAt(p.X, p.Z) then
+		Notice:FireClient(player, "Travel from town or from any camp.")
+	elseif now - (s.travelled or -9) > 2 then
+		s.travelled = now
+		s.safe = now + 4
+		if camp then
+			local a = math.random() * math.pi * 2
+			local spot = Vector3.new(camp.x + math.cos(a) * 9, 4, camp.z + math.sin(a) * 9)
+			player.Character:PivotTo(CFrame.lookAt(spot, Vector3.new(camp.x, 4, camp.z)))
+		else
+			moveHome(player)
+		end
+		Fight:FireClient(player, "travel", camp and camp.title or "Hometown")
+	end
 end
 
 -- powers ----------------------------------------------------------------
@@ -424,6 +472,7 @@ local SKILLS = {
 		(Duel.busy(player) and Duel.special or Wild.special)(player)
 	end,
 	dodge = Wild.dodge,
+	travel = travel,
 	duel = function(player, _, id)
 		Duel.ask(player, id)
 	end,
@@ -752,7 +801,8 @@ local function guardStep(dt)
 	for player, s in sessions do
 		local root = s.ready and rootOf(player)
 		-- learners are ignored, and so is anyone it can't see or reach
-		if root and s.data.step >= 3 and root.Position.Z < World.Border and root.Position.Y < 15 and not active(s, "Invisible") then
+		if root and s.data.step >= 3 and root.Position.Z < World.Border and root.Position.Y - math.max(Zones.height(root.Position.X, root.Position.Z), 0) < 15 and not active(s, "Invisible") and not Zones.campAt(root.Position.X, root.Position.Z)
+			and ((root.Position - World.Lair) * Vector3.new(1, 0, 1)).Magnitude < Config.GuardRange then
 			local flat = Vector3.new(root.Position.X, 0, root.Position.Z)
 			local distance = (flat - here).Magnitude
 			if distance < Config.GuardReach then
@@ -801,7 +851,8 @@ local function carryStep()
 			s.lastSpot, s.lastCheck = root.Position, now
 		end
 		local fromHome = root.Position - plots[s.plot].center
-		if math.abs(fromHome.X) < 21 and math.abs(fromHome.Z) < 21 then
+		-- beginners learn the whole way home first
+		if math.abs(fromHome.X) < 21 and math.abs(fromHome.Z) < 21 or s.data.step >= 4 and Zones.campAt(root.Position.X, root.Position.Z, Zones.DROP) then
 			-- the last hop counts too, or a teleport straight home would slip through
 			local hop = (root.Position - s.lastSpot) * Vector3.new(1, 0, 1)
 			if Rules.moveOk(hop.Magnitude, now - s.lastCheck, Config.CarrySpeed + Config.SpeedBonus) then
@@ -816,6 +867,7 @@ local function carryStep()
 			if
 				thiefRoot
 				and (thiefRoot.Position - root.Position).Magnitude < Config.StealRange
+				and not Zones.campAt(root.Position.X, root.Position.Z)
 				and Rules.canSteal(s, other, now, root.Position.Z, thiefRoot.Position.Z, Config, World.Border)
 			then
 				local kind = drop(player)
@@ -926,8 +978,12 @@ while true do
 				player:SetAttribute("Coins", s.data.coins)
 				-- wounds close quickly in town, slowly after a fight
 				local root, humanoid = rootOf(player)
-				if root and humanoid.Health < humanoid.MaxHealth and (root.Position.Z > World.Border or os.clock() - (s.hurtAt or 0) > 4) then
-					humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + (root.Position.Z > World.Border and 20 or 6))
+				local sheltered = root and (root.Position.Z > World.Border or Zones.campAt(root.Position.X, root.Position.Z))
+				if root and s.data.step >= 4 then
+					find(player, s, root)
+				end
+				if root and humanoid.Health < humanoid.MaxHealth and (sheltered or os.clock() - (s.hurtAt or 0) > 4) then
+					humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + (sheltered and 20 or 6))
 				end
 				-- respawn after about three seconds, however the character was lost
 				s.deadFor = rootOf(player) and 0 or (s.deadFor or 0) + 1

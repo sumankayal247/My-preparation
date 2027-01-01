@@ -43,6 +43,7 @@ local bookButton = door(0, "🐾", "Beasts", rgb(120, 84, 210))
 local heroButton = door(1, "⚔", "Hero", rgb(64, 132, 226))
 local friendsButton = door(2, "👥", "Friends", rgb(226, 92, 142))
 heroButton.Visible, friendsButton.Visible = false, false
+local mapButton = Kit.tile(top, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 110), Size = UDim2.fromOffset(54, 54), Visible = false }, "🗺", "Map", rgb(70, 170, 120))
 local dotFrame = round(make("Frame", heroButton, { AnchorPoint = CENTER, Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Kit.RED, Visible = false, ZIndex = 5 }), Kit.ROUND)
 outline(dotFrame, PAPER, 2)
 local heroDot = title(dotFrame, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.86, 0.7), Text = "" }, 1)
@@ -114,6 +115,13 @@ function Hud.zone(title, note)
 	end)
 end
 
+-- a flash of light that clears again, to travel behind
+local veil = make("Frame", gui, { Position = UDim2.fromOffset(-100, -100), Size = UDim2.new(1, 200, 1, 200), BackgroundColor3 = rgb(225, 245, 255), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 9 })
+function Hud.veil(seconds)
+	veil.BackgroundTransparency = 0
+	TweenService:Create(veil, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.15), { BackgroundTransparency = 1 }):Play()
+end
+
 -- power button with a cooldown that drains
 local power, powerRing, powerIcon, powerText, powerCover = Kit.orb(gui, 78, GOLD, "👟")
 Hud.power = power
@@ -178,9 +186,9 @@ function Hud.fighting(on, beast)
 end
 
 -- combo at the right, big words in the middle, red edges when hurt
-local comboText = title(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.4, 0), Size = UDim2.fromOffset(120, 42), TextXAlignment = RIGHT, TextColor3 = PAPER, Text = "" }, 3)
+local comboText = title(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -78, 0.4, 0), Size = UDim2.fromOffset(120, 42), TextXAlignment = RIGHT, TextColor3 = PAPER, Text = "" }, 3)
 Kit.shade(comboText, rgb(255, 236, 120), rgb(255, 130, 40))
-local comboNote = title(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.4, 30), Size = UDim2.fromOffset(120, 16), TextXAlignment = RIGHT, Text = "" }, 2)
+local comboNote = title(gui, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -78, 0.4, 30), Size = UDim2.fromOffset(120, 16), TextXAlignment = RIGHT, Text = "" }, 2)
 local callout = title(gui, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.new(0.6, 0, 0, 42), Text = "" }, 3)
 Kit.fade(callout, 1)
 local comboId = 0
@@ -256,6 +264,11 @@ local Wardrobe = require(script.Parent.Wardrobe)(gui, function(id)
 	Hud.onSkill("wear", id)
 end)
 Hud.style = Wardrobe
+local Chart = require(script.Parent.Chart)(gui, function(name)
+	Hud.onSkill("travel", name)
+end, function(name)
+	Hud.onGuide(name)
+end)
 local grid = make("ScrollingFrame", book, { Position = UDim2.new(0, 12, 0, 54), Size = UDim2.new(1, -24, 1, -64), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, ScrollBarImageColor3 = GOLD, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y })
 make("UIGridLayout", grid, { CellSize = UDim2.new(1 / 3, -10, 0, 108), CellPadding = UDim2.fromOffset(9, 9), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
 make("UIPadding", grid, { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) })
@@ -295,6 +308,7 @@ end
 
 function Hud.update(data, packs)
 	Wardrobe.update(data, packs)
+	Chart.update(data)
 	for name, card in cards do
 		local info = Config.Creatures[name]
 		local level = data.creatures[name]
@@ -342,6 +356,7 @@ local function toggleBook(open)
 	end
 	if open then
 		Wardrobe.open(false)
+		Chart.open(false)
 		pop(book)
 	end
 end
@@ -372,6 +387,7 @@ styleButton.Activated:Connect(function()
 	play("swap")
 	Hud.open(nil)
 	toggleBook(false)
+	Chart.open(false)
 	Wardrobe.open(true)
 end)
 
@@ -831,7 +847,8 @@ local PANELS = {
 		row("👑 Hats, trails and home themes", "Dress up your beast and your home", nil, "Try on", Kit.PINK, function()
 			play("swap")
 			Hud.open(nil)
-			Wardrobe.open(true)
+			Chart.open(false)
+	Wardrobe.open(true)
 		end)
 		local base = Rules.base(data, Config)
 		local eggs = {}
@@ -891,6 +908,7 @@ function Hud.open(name)
 	if name then
 		toggleBook(false)
 		Wardrobe.open(false)
+		Chart.open(false)
 		fill()
 		list.CanvasPosition = Vector2.zero
 		pop(panel)
@@ -907,13 +925,24 @@ end)
 panelClose.Activated:Connect(function()
 	Hud.open(nil)
 end)
+function Hud.map(on)
+	local open = on ~= false
+	Hud.open(nil)
+	toggleBook(false)
+	Wardrobe.open(false)
+	Chart.open(open)
+end
+mapButton.Activated:Connect(function()
+	play("swap")
+	Hud.map(not Chart.isOpen())
+end)
 goal.Activated:Connect(function()
 	play("swap")
 	Hud.open(shown ~= "quests" and "quests" or nil)
 end)
 
 function Hud.isOpen()
-	return shown ~= nil or book.Visible or Wardrobe.isOpen() or reveal ~= nil and reveal.Parent ~= nil
+	return shown ~= nil or book.Visible or Wardrobe.isOpen() or Chart.isOpen() or reveal ~= nil and reveal.Parent ~= nil
 end
 
 function Hud.dailyReady()
@@ -923,7 +952,7 @@ end
 function Hud.showJourney(data)
 	latest, stamp = data, os.clock()
 	goal.Visible = data.step >= 4
-	heroButton.Visible, friendsButton.Visible = data.step >= 4, data.step >= 4
+	heroButton.Visible, friendsButton.Visible, mapButton.Visible = data.step >= 4, data.step >= 4, data.step >= 4
 	local points = Combat.points(data)
 	heroDot.Parent.Visible = points > 0
 	heroDot.Text = points > 9 and "9+" or tostring(points)

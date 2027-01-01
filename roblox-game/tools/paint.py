@@ -11,7 +11,7 @@ from scipy.spatial import cKDTree
 FUR = {"Sparkit", "Nibbin", "Mothkin", "Voltfang", "Magmaw", "Guardian"}
 SCALE = {"Spineback", "Razorclaw", "Wraithcoil", "Infernyx", "Venomire", "MeadowEgg", "CaveEgg", "TowerEgg"}
 SMALL = {"Tuft", "TuftFlower", "TuftDead", "Reeds", "Lily", "Flagpole", "Lantern", "IceShard", "CloudA", "CloudB"}
-LEAFY = {"TreeA", "TreeB", "TreeC", "Willow", "Pine", "SnowPine"}
+LEAFY = {"GreatOak", "GreatBlossom", "GreatWillow", "TreeA", "TreeB", "TreeC", "Willow", "Pine", "SnowPine"}
 
 def _hash(i, seed):
     h = (i[..., 0] * 374761393 + i[..., 1] * 668265263 + i[..., 2] * 2147483647 + seed * 1274126177) & 0xFFFFFFFF

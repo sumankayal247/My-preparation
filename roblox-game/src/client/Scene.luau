@@ -286,7 +286,7 @@ local function curve(points, t)
 	return 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ^ 3)
 end
 
--- opening shot: over the wastes, past the lair and the podium, down to the player's home
+-- opening shot: toward the volcano, over the lake and the meadow, past the podium, down to the player's home
 function Scene.opening()
 	local camera = workspace.CurrentCamera
 	local home = player.RespawnLocation
@@ -294,8 +294,8 @@ function Scene.opening()
 		return
 	end
 	local spot = home.Position
-	local eyes = { Vector3.new(-150, 75, -390), Vector3.new(-45, 42, -265), Vector3.new(26, 26, -120), Vector3.new(30, 19, 34), spot + Vector3.new(0, 18, -34) }
-	local looks = { Vector3.new(-60, 20, -300), Vector3.new(0, 8, -170), Vector3.new(0, 6, -20), Vector3.new(0, 9, 8), spot + Vector3.new(0, 4, 6) }
+	local eyes = { Vector3.new(-60, 130, -620), Vector3.new(-120, 78, -430), Vector3.new(-30, 44, -200), Vector3.new(30, 19, 34), spot + Vector3.new(0, 18, -34) }
+	local looks = { Vector3.new(-330, 30, -1200), Vector3.new(40, 10, -300), Vector3.new(0, 6, -20), Vector3.new(0, 9, 8), spot + Vector3.new(0, 4, 6) }
 	local skipped = false
 	local tap = UserInputService.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Keyboard then

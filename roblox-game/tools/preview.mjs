@@ -66,7 +66,7 @@ window.addGround = g => {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals()
   const m = new THREE.Mesh(geo, grain(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 1.1)); m.receiveShadow = true; window.scene.add(m)
   const water = new THREE.MeshStandardMaterial({ color: 0x287c9e, roughness: 0.15, transparent: true, opacity: 0.8 })
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(2048, 2048).rotateX(-Math.PI / 2), water); sea.position.set(0, -2.4, -100); window.scene.add(sea)
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), water); sea.position.set(0, -2.4, -576); window.scene.add(sea)
   for (const p of g.ponds) if (!p.frozen) { const d = new THREE.Mesh(new THREE.CircleGeometry(p.r + 3, 32).rotateX(-Math.PI / 2), water); d.position.set(p.x, -0.7, p.z); window.scene.add(d) }
 }
 window.addGlb = async (b64, x, y, z, k, r) => {
@@ -101,7 +101,7 @@ window.shoot = (w, h, from, to, fov, span, mood = {}) => {
   const t = new THREE.Vector3(...to); sun.target.position.copy(t); sun.position.copy(t).add(new THREE.Vector3(...m.angle)); sun.color.set(m.sun); sun.intensity = m.power
   window.hemi.intensity = m.sky
   window.scene.background = new THREE.Color(m.air); window.scene.fog = new THREE.FogExp2(m.air, 1.1 / m.far)
-  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 800 }); sun.shadow.camera.updateProjectionMatrix()
+  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 1600 }); sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05
   if (dust) window.scene.remove(dust)
   if (m.dust) {

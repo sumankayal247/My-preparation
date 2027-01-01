@@ -87,6 +87,26 @@ for name in Config_.Creatures do
 	end
 	task.wait(0.15)
 end
+do -- running from area to area: the wild grows ahead, never stutters, and is cleared behind
+	local Scenery = require(client.Scenery)
+	local slow, most, slowest = 0, 0, 0
+	for lap, line in Zones.Paths do
+		for i = 1, #line, 2 do
+			root.CFrame = CFrame.new(line[i][1], 3, line[i][2])
+			workspace.CurrentCamera.CFrame = root.CFrame * CFrame.new(0, 6, 14)
+			for _ = 1, 6 do
+				local t0 = os.clock() Scenery.step(workspace.CurrentCamera.CFrame.Position) local ms = (os.clock() - t0) * 1000
+				slowest = math.max(slowest, ms) if ms > 9 then slow += 1 end
+			end
+			most = math.max(most, Scenery.built)
+		end
+		task.wait()
+	end
+	print("scenery: most things at once", most, "slowest step ms", slowest, "over 9 ms", slow)
+	if most < 300 or most > 3500 then errors += 1 end
+	local t0 = os.clock() Scenery.fill(Vector3.new(-330, 10, -1010), 5) print("everything around a camp ms", (os.clock() - t0) * 1000, Scenery.ready())
+	if not Scenery.ready() then errors += 1 end
+end
 local loose = 0
 for _, m in workspace:GetChildren() do
 	if m:IsA("Model") and Config_.Creatures[m.Name] then
@@ -182,6 +202,31 @@ for _, name in { "quests", "hero", "shop", "train", "daily", "thanks", "friends"
 	for _, d in guiHolder:GetDescendants() do if d:IsA("ScrollingFrame") then for _, r in d:GetChildren() do if r:IsA("Frame") and r:FindFirstChildOfClass("TextLabel") then local t = {} for _, x in r:GetChildren() do if x:IsA("TextLabel") or x:IsA("TextButton") then table.insert(t, x.Text) end end table.insert(lines, table.concat(t, " | ")) end end end end
 	print("PANEL", name, "\n   " .. table.concat(lines, "\n   "))
 	if #lines < 2 then errors += 1 end
+end
+-- the map: new player, then one who knows every place, from home and from a camp
+do
+	local Chart = nil
+	for round_ = 1, 2 do
+		Hud.map() frames(3)
+		if not Hud.isOpen() then errors += 1 print("map did not open") end
+		for name, camp in Zones.Camps do
+			data.found[name] = round_ == 2 or nil data.found[name .. "Sight"] = round_ == 2 or nil
+			root.CFrame = CFrame.new(camp.x, 3, camp.z) frames(2)
+		end
+		events.State:Fire(data, false) frames(2)
+		local words = {}
+		for _, d in guiHolder:GetDescendants() do if d.Name == "Tap" then
+			table.insert(words, d.Name)
+		end end
+		print("map pins", #words) if #words ~= 9 then errors += 1 end
+		Hud.map(false) frames(1) if Hud.isOpen() then errors += 1 end
+	end
+	Hud.onGuide("Moor") root.CFrame = CFrame.new(0, 3, -60) frames(20)
+	events.Fight:Fire("travel", "Hometown") frames(20)
+	local stones = game:GetService("CollectionService"):GetTagged("Waystone")
+	local asked = 0 for _, s in stones do if s:FindFirstChildOfClass("ProximityPrompt") then asked += 1 end end
+	print("waystones", #stones, "with prompts", asked) if asked ~= 9 then errors += 1 end
+	root.CFrame = CFrame.new(20, 3, 70) frames(4)
 end
 -- the wardrobe: every look on every beast, owned or not
 do

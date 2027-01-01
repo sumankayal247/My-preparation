@@ -19,7 +19,7 @@ local function wait(limit, test)
 end
 local up = Vector3.new(0, 3, 0)
 
-check("every area has beasts and a boss", #Wild.foes == 8 * (Config.WildPerZone + 1), #Wild.foes)
+check("every area has beasts and a boss", #Wild.foes == 8 * (Config.Packs * Config.PackSize + 1), #Wild.foes)
 local spread = true
 for _, foe in Wild.foes do
 	local zone = require(Shared.Zones).at(foe.home.X, foe.home.Z)
@@ -28,7 +28,7 @@ end
 check("each foe lives in its own area", spread)
 local chests = 0
 for _ in Wild.chests do chests += 1 end
-check("a hidden chest in every area", chests == 8, chests)
+check("hidden chests in every area", chests == 8 * Config.Chests, chests)
 check("three quests from the start", #sa.data.quests == 3)
 
 local foe = foeIn("Meadow", false)
@@ -145,7 +145,7 @@ sb.data.stage = 1
 
 -- chest
 local chest
-for zone, c in Wild.chests do if zone == "Blossom" then chest = c end end
+for zone, c in Wild.chests do if zone == "Blossom1" then chest = c end end
 local open = prompts[chest.PrimaryPart.ProximityPrompt]
 local before = sa.data.coins
 warp(a, game_.plots[sa.plot].center + up)
@@ -221,7 +221,7 @@ for i, info in Wild.Events do
 		task.wait(0.3)
 	end
 	Wild.finish()
-	check(info.title .. " cleans up", #Wild.foes == 8 * (Config.WildPerZone + 1) and next(Wild.coins) == nil)
+	check(info.title .. " cleans up", #Wild.foes == 8 * (Config.Packs * Config.PackSize + 1) and next(Wild.coins) == nil)
 end
 
 local stage, gifts = sa.data.stage, sa.data.gifts

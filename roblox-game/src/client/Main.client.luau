@@ -87,9 +87,15 @@ local function learned(name)
 	end
 end
 
-local guideUntil = 0
-function Hud.onGuide()
+local guideUntil, wayTo = 0, nil
+-- shows the way to the next hunt or boss, or to the named camp until you are there
+function Hud.onGuide(name)
+	wayTo = name
 	guideUntil = os.clock() + 30
+end
+-- far things are reached by road
+local function byRoad(goal, position)
+	return ((goal - position) * Vector3.new(1, 0, 1)).Magnitude > 130 and Zones.way(position, goal) or goal
 end
 
 local function guideTarget(position)
@@ -107,12 +113,22 @@ local function guideTarget(position)
 	elseif step == 2 then
 		local spawn = player.RespawnLocation
 		return spawn and spawn.Position
+	end
+	local _, zone = Journey.place(data and data.stage or 1)
+	local here = Zones.campAt(position.X, position.Z)
+	if wayTo and here == wayTo then
+		wayTo = nil
+	end
+	-- an area never seen before: lead the way until they arrive
+	local new = step == 4 and data.stage > 1 and not Journey.knows(data, zone) and Zones.at(position.X, position.Z) ~= zone
+	if data and step == 4 and (wayTo or new) then
+		local camp = Zones.Camps[wayTo or zone]
+		return byRoad(Vector3.new(camp.x, 2, camp.z), position)
 	elseif data and step == 4 and (data.stage <= 2 or os.clock() < guideUntil) then
 		-- to the hunting ground, then to its boss
-		local _, zone = Journey.place(data.stage)
 		local info = Journey.Zones[zone]
 		if data.hunts >= Journey.hunts(data.stage) then
-			return (info.arena - position).Magnitude > 26 and info.arena or nil
+			return (info.arena - position).Magnitude > 26 and byRoad(info.arena, position) or nil
 		end
 		local best, nearest
 		for _, foe in CollectionService:GetTagged("Foe") do
@@ -123,7 +139,7 @@ local function guideTarget(position)
 				end
 			end
 		end
-		return best and nearest > 20 and best + Vector3.new(0, 2, 0) or nil
+		return best and nearest > 20 and byRoad(best + Vector3.new(0, 2, 0), position) or nil
 	end
 	return nil
 end
@@ -221,6 +237,30 @@ end
 CollectionService:GetInstanceAddedSignal("Npc"):Connect(addNpc)
 for _, spot in CollectionService:GetTagged("Npc") do
 	addNpc(spot)
+end
+
+-- every waystone opens the map
+local function addStone(spot)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by client/Prompts
+	prompt.ActionText = "Travel"
+	local camp = Zones.Camps[spot:GetAttribute("Place")]
+	prompt.ObjectText = camp and camp.title or "Waystone"
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = spot
+	prompt.Triggered:Connect(function()
+		if data and data.step >= 4 then
+			play("swap")
+			Hud.map()
+		else
+			Hud.toast("Bring home your first egg, then travel the world!")
+		end
+	end)
+end
+CollectionService:GetInstanceAddedSignal("Waystone"):Connect(addStone)
+for _, spot in CollectionService:GetTagged("Waystone") do
+	addStone(spot)
 end
 
 local function usePower()
@@ -326,6 +366,7 @@ end)
 require(script.Parent.Effects)
 require(script.Parent.Prompts)(player)
 require(script.Parent.Stands)
+local Scenery = require(script.Parent.Scenery)
 local Scene = require(script.Parent.Scene)
 task.spawn(function()
 	while not player:GetAttribute("Ready") do
@@ -354,7 +395,15 @@ task.spawn(function()
 	end
 end)
 remote("Fight").OnClientEvent:Connect(function(kind, ...)
-	if kind == "danger" or kind == "line" then
+	if kind == "travel" then
+		play("power")
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		Hud.veil(0.55)
+		if root then
+			Scenery.fill(root.Position, 0.05)
+		end
+		return
+	elseif kind == "danger" or kind == "line" then
 		teach("dodge")
 	end
 	Fights.on(kind, ...)

@@ -25,7 +25,7 @@ local People = {
 local ORDER = { "grinder", "newcomer", "casual", "regular", "runner", "hardcore", "farmer", "rusher", "booster", "buyer", "sleeper" }
 local TIERS = { "Rare", "Epic", "Legendary", "Mythical", "Demigod", "God" }
 -- seconds there, seconds back while carrying, chance of being caught or robbed
-local Runs = { Meadow = { 7, 9, 0.03 }, Cave = { 15, 19, 0.15 }, Tower = { 26, 27, 0.3 } }
+local Runs = { Meadow = { 7, 9, 0.03 }, Cave = { 12, 15, 0.15 }, Tower = { 22, 18, 0.3 } }
 
 -- night, and now and then a Blood Moon
 local function bonus()

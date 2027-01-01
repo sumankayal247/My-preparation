@@ -1,3 +1,4 @@
+local Vector3 = require("@lune/roblox").Vector3
 local load = require("../tools/load")
 local Rules, Config = load("Rules"), load("Config")
 
@@ -108,23 +109,82 @@ end
 -- every area exists; nests, paths and town are level
 local Zones, World = load("Zones"), load("World")
 local seen = {}
-for x = -180, 180, 5 do
-	for z = -370, 180, 5 do
+local Journey_ = load("Journey")
+for x = -660, 660, 10 do
+	for z = -1320, 180, 10 do
+		if z > -50 and math.abs(x) > 185 then continue end
 		local zone = Zones.at(x, z)
 		seen[zone] = (seen[zone] or 0) + 1
+		local height = Zones.height(x, z)
 		assert(Zones.List[zone] and Zones.Colors[Zones.surface(x, z)])
-		assert(z < -46 or Zones.height(x, z) == 0 or math.abs(x) > 185 or z > 150, `town not level at {x}, {z}`)
+		assert(z < -46 or height == 0 or z > 150, `town not level at {x}, {z}`)
+		assert(height == height and height > -11 and height < 100)
 	end
 end
 for zone in Zones.List do
-	assert((seen[zone] or 0) > 60, zone .. " is too small")
+	assert((seen[zone] or 0) > (zone == "Town" and 300 or 1200), zone .. " is too small: " .. (seen[zone] or 0))
 end
-for _, nest in World.Nests do
-	assert(Zones.height(nest.position.X + 15, nest.position.Z) == 0, "nest ground must be level")
+-- everything has its own level ground, in the area it belongs to, clear of water and of each other
+local ground = {}
+local function claim(name, x, z, r, zone, sea)
+	assert(Zones.shore(x, z) < -(sea or r + 8), `{name} is too close to the sea`)
+	assert(not zone or table.find(zone, Zones.at(x, z)), `{name} lies in {Zones.at(x, z)}`)
+	for _, other in ground do
+		local gap = math.sqrt((other.x - x) ^ 2 + (other.z - z) ^ 2) - other.r - r
+		assert(gap > 4, `{name} is {gap} from {other.name}`)
+	end
+	for a = 0, 6, 0.5 do
+		for d = 0, r - 2, 4 do
+			local h = Zones.height(x + math.cos(a) * d, z + math.sin(a) * d)
+			assert(h == 0 or name:match("^water") or name == "Ember sight", `{name} isn't level: {h}`)
+		end
+	end
+	table.insert(ground, { name = name, x = x, z = z, r = r })
 end
-for z = -145, -45, 5 do
-	assert(Zones.height(0, z) == 0, "main path must be level")
+local HOME = { Meadow = { "Meadow", "Blossom", "Marsh" }, Cave = { "Frost", "Hollow", "Canyon" }, Tower = { "Ember", "Moor" } }
+for name, camp in Zones.Camps do
+	claim(name .. " camp", camp.x, camp.z, 27, { name })
+	assert(Zones.road(camp.x, camp.z) < 1, name .. " camp has no road")
 end
+for name, zone in Journey_.Zones do
+	claim(name .. " arena", zone.arena.X, zone.arena.Z, 19, { name })
+	assert(Zones.road(zone.arena.X, zone.arena.Z) < 1, name .. " arena has no road")
+end
+for name, sight in Zones.Sights do claim(name .. " sight", sight.x, sight.z, sight.r, { name }, sight.r * 0.8) end
+for i, nest in World.Nests do claim(`{nest.kind} nest {i}`, nest.position.X, nest.position.Z, 22, HOME[nest.kind]) end
+claim("lair", World.Lair.X, World.Lair.Z, 32, { "Hollow" })
+for i, pond in Zones.Ponds do claim(`water {i}`, pond.x, pond.z, pond.r) end
+for _, thing in ground do -- roads lead to places, never through a cave, a sight or a lake
+	if not thing.name:match("camp") and not thing.name:match("arena") then
+		assert(Zones.road(thing.x, thing.z) > thing.r - 6, `a road runs through {thing.name}: {Zones.road(thing.x, thing.z)}`)
+	end
+end
+for _, sign in Zones.Signs do assert(Zones.road(sign.x, sign.z) > 6.5 and Zones.road(sign.x, sign.z) < 20, `sign at {sign.x} {sign.z}: {Zones.road(sign.x, sign.z)}`) end
+for _, line in Zones.Paths do
+	for _, p in line do assert(Zones.height(p[1], p[2]) == 0, `road not level at {p[1]} {p[2]}`) end
+end
+-- by road, every camp can be reached from town, and every step gets closer
+for name, camp in Zones.Camps do
+	local spot, goal, steps = Vector3.new(0, 0, -60), Vector3.new(camp.x, 0, camp.z), 0
+	while (spot - goal).Magnitude > 2 do
+		spot = Zones.way(spot, goal) * Vector3.new(1, 0, 1)
+		steps += 1
+		assert(steps < 90, "no way to " .. name)
+	end
+end
+-- nature: the same every time, never on a road or inside a camp
+local Nature = load("Nature")
+local grown = 0
+for cx = -11, 10 do
+	for cz = -21, 0 do
+		for _, item in Nature.tall(cx, cz) do
+			grown += 1
+			assert(Zones.road(item.x, item.z) > 7 and not Zones.campAt(item.x, item.z, 27), "a tree stands in the way")
+		end
+	end
+end
+assert(grown > 2500, "the wild is bare: " .. grown)
+print("trees and rocks", grown)
 
 -- the journey: never ends, never stalls, and saves can't be broken
 local Journey = load("Journey")

@@ -15,14 +15,14 @@ end
 
 -- who lives there, who rules it, and where the ruler waits
 Journey.Zones = {
-	Meadow = { wild = { "Nibbin", "Spineback" }, boss = "Old Thornback", beast = "Spineback", arena = Vector3.new(36, 0, -125) },
-	Blossom = { wild = { "Mothkin", "Venomire" }, boss = "The Bloom Widow", beast = "Venomire", arena = Vector3.new(-125, 0, -135) },
-	Marsh = { wild = { "Spineback", "Wraithcoil" }, boss = "Mire King", beast = "Wraithcoil", arena = Vector3.new(104, 0, -84) },
-	Frost = { wild = { "Sparkit", "Voltfang" }, boss = "Frostmaw", beast = "Voltfang", arena = Vector3.new(-150, 0, -176) },
-	Hollow = { wild = { "Shade", "Venomire" }, boss = "Gravetalon", beast = "Razorclaw", arena = Vector3.new(-42, 0, -228) },
-	Canyon = { wild = { "Razorclaw", "Mothkin" }, boss = "Prism Brute", beast = "Magmaw", arena = Vector3.new(124, 0, -250) },
-	Ember = { wild = { "Magmaw", "Razorclaw" }, boss = "Cinderwing", beast = "Infernyx", arena = Vector3.new(-132, 0, -321) },
-	Moor = { wild = { "Shade", "Wraithcoil" }, boss = "The Hollow King", beast = "Dreadlich", arena = Vector3.new(28, 0, -335) },
+	Meadow = { wild = { "Nibbin", "Spineback" }, boss = "Old Thornback", beast = "Spineback", arena = Vector3.new(70, 0, -165) },
+	Blossom = { wild = { "Mothkin", "Venomire" }, boss = "The Bloom Widow", beast = "Venomire", arena = Vector3.new(-470, 0, -330) },
+	Marsh = { wild = { "Spineback", "Wraithcoil" }, boss = "Mire King", beast = "Wraithcoil", arena = Vector3.new(520, 0, -320) },
+	Frost = { wild = { "Sparkit", "Voltfang" }, boss = "Frostmaw", beast = "Voltfang", arena = Vector3.new(-520, 0, -760) },
+	Hollow = { wild = { "Shade", "Venomire" }, boss = "Gravetalon", beast = "Razorclaw", arena = Vector3.new(-130, 0, -800) },
+	Canyon = { wild = { "Razorclaw", "Mothkin" }, boss = "Prism Brute", beast = "Magmaw", arena = Vector3.new(530, 0, -770) },
+	Ember = { wild = { "Magmaw", "Razorclaw" }, boss = "Cinderwing", beast = "Infernyx", arena = Vector3.new(-490, 0, -1190) },
+	Moor = { wild = { "Shade", "Wraithcoil" }, boss = "The Hollow King", beast = "Dreadlich", arena = Vector3.new(480, 0, -1200) },
 }
 
 -- every realm looks different; after the last the list starts again, one number higher
@@ -57,6 +57,14 @@ function Journey.realm(number)
 	local round = (number - 1) // #REALMS + 1
 	return round > 1 and `{item[1]} {round}` or item[1], item[2]
 end
+
+-- may this player travel to an area's camp? Once they have been there, or beaten its boss
+function Journey.knows(data, zone)
+	return zone == "Town" or data.found[zone] == true or (indexOf[zone] ~= nil and data.stage > indexOf[zone])
+end
+
+-- what finding a camp or a sight pays, in beasts' worth
+Journey.FIND_COINS, Journey.FIND_XP = 12, 8
 
 -- how hard an area is for this player, in the realm they have reached
 function Journey.stageIn(stage, zone)

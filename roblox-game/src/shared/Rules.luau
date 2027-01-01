@@ -37,7 +37,7 @@ function Rules.newData(config)
 	return {
 		coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0,
 		level = 1, xp = 0, train = 0, stage = 1, hunts = 0, dry = 0, forms = {}, quests = {},
-		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {}, wins = 0, show = {}, eggDay = 0,
+		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {}, wins = 0, show = {}, eggDay = 0, found = {},
 	}
 end
 
@@ -214,6 +214,13 @@ function Rules.sanitize(saved, config)
 		for _, place in { "1", "2", "3", "4", "podium" } do
 			local name = saved.show[place]
 			data.show[place] = type(name) == "string" and data.creatures[name] and name or nil
+		end
+	end
+	if type(saved.found) == "table" then
+		for _, name in Journey.Order do
+			for _, id in { name, name .. "Sight" } do
+				data.found[id] = saved.found[id] == true or nil
+			end
 		end
 	end
 	data.seen = whole(saved.seen, 0, 1e11, 0)

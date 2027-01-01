@@ -3,7 +3,7 @@
 // upload_meshes.py into tools/icon_ids.json, then run tools/pack_icons.py.
 import { createRequire } from 'node:module'; import fs from 'node:fs'
 const { chromium } = createRequire('/tmp/pv/x.js')('playwright')
-const NAMES = 'COIN PAW crown crossed-swords handshake glowing-star red-heart dashing-away collision high-voltage fire herb cyclone new-moon four-leaf-clover dagger shield crystal-ball ghost person-climbing locked wrapped-gift thumbs-up egg crescent-moon sun trophy bullseye flexed-biceps scroll skull house sparkles gem-stone check-mark-button warning person-running running-shoe JUMP'.split(' ')
+const NAMES = 'COIN PAW crown crossed-swords handshake glowing-star red-heart dashing-away collision high-voltage fire herb cyclone new-moon four-leaf-clover dagger shield crystal-ball ghost person-climbing locked wrapped-gift thumbs-up egg crescent-moon sun trophy bullseye flexed-biceps scroll skull house sparkles gem-stone check-mark-button warning person-running running-shoe JUMP world-map camping'.split(' ')
 const set = JSON.parse(fs.readFileSync(process.argv[2])), C = 256
 const paw = f => `<g fill="${f}"><path d="M16 15.5c-4 0-8 4.6-8 8.300 0 2.700 2 4 4.200 3.800 1.500-.1 2.500-.7 3.800-.7s2.300.6 3.800.7c2.200.2 4.200-1.100 4.200-3.800 0-3.700-4-8.300-8-8.300z"/><ellipse cx="6.300" cy="14.500" rx="2.900" ry="3.900" transform="rotate(-24 6.300 14.500)"/><ellipse cx="25.700" cy="14.500" rx="2.900" ry="3.900" transform="rotate(24 25.700 14.500)"/><ellipse cx="12" cy="8" rx="3" ry="4.300" transform="rotate(-8 12 8)"/><ellipse cx="20" cy="8" rx="3" ry="4.300" transform="rotate(8 20 8)"/></g>`
 const own = {

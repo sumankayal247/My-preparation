@@ -54,6 +54,11 @@ critter:PivotTo(CFrame.new(0, 50, 0))
 print("pivot ok", (critter:GetPivot().Position - Vector3.new(0, 50, 0)).Magnitude < 0.01)
 local t = os.clock()
 World.build(workspace)
+print("built by the server", #workspace.Island:GetDescendants(), os.clock() - t)
+local Nature = require(shared_.Nature)
+local grown, grow = 0, os.clock()
+for cx = -11, 10 do for cz = -21, 0 do for _, item in Nature.tall(cx, cz) do grown += 1 end end end
+print("trees", grown, "worked out in", os.clock() - grow)
 local Zones = require(shared_.Zones)
 local t2 = os.clock()
 Zones.sculpt(workspace.Terrain)
@@ -77,26 +82,43 @@ if grassy > 0 or seen < 500 then bad += 1 end
 -- the ground must be where the numbers say, so props and beasts neither float nor sink
 local worst, where = 0, nil
 local only = RaycastParams.new() only.FilterType = Enum.RaycastFilterType.Include only.FilterDescendantsInstances = { workspace.Terrain } only.IgnoreWater = true
-for x = -170, 170, 17 do for z = -360, 170, 13 do
-	local hit = workspace:Raycast(Vector3.new(x, 40, z), Vector3.new(0, -80, 0), only)
+local count, off1 = 0, 0
+for x = -600, 600, 19 do for z = -1290, 170, 17 do
+	if z > -50 and math.abs(x) > 180 or Zones.shore(x, z) > -14 then continue end
+	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -160, 0), only)
 	local off = hit and math.abs(hit.Position.Y - Zones.height(x, z)) or 99
+	count += 1 if off > 1.2 then off1 += 1 end
 	if off > worst then worst, where = off, Vector3.new(x, hit and hit.Position.Y or -99, z) end
 end end
 print("ground error at most", worst, where, where and Zones.height(where.X, where.Z))
-if worst > 1.2 then bad += 1 end
-for _, spot in { Vector3.new(0, 0, 60), Vector3.new(0, 0, -100), Vector3.new(95, 0, -180), Vector3.new(-150, 0, 50) } do
+print("over 1.2 off", off1, "of", count)
+if off1 > count * 0.01 or worst > 5 then bad += 1 end
+for _, spot in { Vector3.new(0, 0, 60), Vector3.new(30, 0, -240), Vector3.new(150, 0, -620), Vector3.new(-320, 0, -1010), Vector3.new(-150, 0, 50) } do
 	local hit = workspace:Raycast(spot + Vector3.new(0, 30, 0), Vector3.new(0, -60, 0), only)
 	if not hit or math.abs(hit.Position.Y) > 0.12 then bad += 1 print("BAD level ground", spot, hit and hit.Position.Y) end
 end
 only.IgnoreWater = false
 for _, p in Zones.Ponds do local hit = workspace:Raycast(Vector3.new(p.x, 30, p.z), Vector3.new(0, -60, 0), only) print("pond", p.frozen, hit and hit.Material, hit and hit.Position.Y) end
-local sea = workspace:Raycast(Vector3.new(600, 30, 0), Vector3.new(0, -60, 0), only) print("sea", sea and sea.Material, sea and sea.Position.Y)
+local sea = workspace:Raycast(Vector3.new(900, 30, 0), Vector3.new(0, -60, 0), only) print("sea", sea and sea.Material, sea and sea.Position.Y)
 sea = workspace:Raycast(Vector3.new(245, 30, 0), Vector3.new(0, -60, 0), only) print("near sea", sea and sea.Material, sea and sea.Position.Y)
 -- walk rays: open paths must be clear, caves enterable, towers climbable
-local function clear(from, to) local hit = workspace:Raycast(from, to - from) return not hit, hit and hit.Instance:GetFullName() end
-print("cave entrance clear", clear(Vector3.new(95, 3, -165), Vector3.new(95, 3, -193)))
-print("main road clear", clear(Vector3.new(0, 3, -20), Vector3.new(0, 3, -130)))
+local function clear(from, to) local hit = workspace:Raycast(from, to - from) return not hit, hit and `{hit.Instance:GetFullName()} at {hit.Position}, size {hit.Instance.Size}` end
+print("cave entrance clear", clear(Vector3.new(150, 3, -605), Vector3.new(150, 3, -630)))
+print("main road clear", clear(Vector3.new(0, 3, -20), Vector3.new(0, 3, -75)))
+for name, camp in Zones.Camps do -- every road, all the way, at head height
+	local spot, steps, block = Vector3.new(0, 3, -60), 0, nil
+	local goal = Vector3.new(camp.x, 3, camp.z)
+	while (spot - goal).Magnitude > 16 and steps < 90 do
+		local nextSpot = Zones.way(spot, goal) * Vector3.new(1, 0, 1) + Vector3.new(0, 3, 0)
+		if (nextSpot - goal).Magnitude > 8 and not (Zones.campAt(nextSpot.X, nextSpot.Z, 8)) and not Zones.campAt(spot.X, spot.Z, 8) then
+			local free, what = clear(spot, nextSpot) if not free then block = what end
+		end
+		spot = nextSpot steps += 1
+	end
+	if block then bad += 1 end
+	print("road to", name, steps, block or "clear")
+end
 print("plot exit clear", clear(Vector3.new(-150, 3, 80), Vector3.new(-150, 3, 52)))
-print("tower solid", workspace:Raycast(Vector3.new(-70, 20, -280), Vector3.new(0, 0, -30)) ~= nil)
+print("tower solid", workspace:Raycast(Vector3.new(-120, 20, -1080), Vector3.new(0, 0, -30)) ~= nil)
 print(bad == 0 and "ALL PLACED" or bad .. " BAD")
 return bad

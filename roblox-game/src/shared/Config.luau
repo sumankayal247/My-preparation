@@ -14,12 +14,15 @@ return {
 
 	GuardSpeed = 14,
 	GuardSight = 85,
+	GuardRange = 330, -- it never goes farther from its lair
 	GuardReach = 8,
 	GuardNear = 34, -- it notices people without an egg only this close
 
 	BiteEvery = 0.8, -- seconds between a beast's attacks
 	BiteRange = 17,
-	WildPerZone = 4,
+	Packs = 4, -- groups of wild beasts in every area
+	PackSize = 3,
+	Chests = 3, -- hidden in every area
 	WildRespawn = 12,
 	BossRespawn = 60,
 	EventGap = 150,
@@ -100,5 +103,5 @@ return {
 	Sounds = { grab = 138080898948389, hatch = 88174782745797, power = 132988215752881, stolen = 96846968219656, caught = 120665236817970, swap = 86156251253575, upgrade = 98254170156785, roar = 83220938995155, music = 71623469113520, battle = 97717867128623, battlemusic = 138878600507338 },
 
 	-- painted by tools/make_textures.py
-	Textures = { Cover = "rbxassetid://121471201643958", Cracks = "rbxassetid://123644285024621", Flake = "rbxassetid://119594051301435", Grime = "rbxassetid://105057092321795", Lava = "rbxassetid://73355783192490", Leaves = "rbxassetid://126763892005489", Moss = "rbxassetid://77673146015745", Petal = "rbxassetid://109732373929316", Puff = "rbxassetid://131377429684256", Ripple = "rbxassetid://85057778647842", Rune = "rbxassetid://137138453944204", Shaft = "rbxassetid://101288944891038", Streak = "rbxassetid://124715434828228" },
+	Textures = { WorldMap = "rbxassetid://130188486702410", Cover = "rbxassetid://121471201643958", Cracks = "rbxassetid://123644285024621", Flake = "rbxassetid://119594051301435", Grime = "rbxassetid://105057092321795", Lava = "rbxassetid://73355783192490", Leaves = "rbxassetid://126763892005489", Moss = "rbxassetid://77673146015745", Petal = "rbxassetid://109732373929316", Puff = "rbxassetid://131377429684256", Ripple = "rbxassetid://85057778647842", Rune = "rbxassetid://137138453944204", Shaft = "rbxassetid://101288944891038", Streak = "rbxassetid://124715434828228" },
 }
