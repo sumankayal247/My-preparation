@@ -1,7 +1,7 @@
 import { lesson, q } from './build'
 
 /** Career track starts with JavaScript fundamentals; later modules are added in sequence. */
-export const CAREER = [
+const BASE_CAREER = [
   ...lesson('career-variable', 'c-programming', 'explain', 'career-variable', 'Variables are labelled storage', 'A variable is a name bound to a value.', 'Use const by default when the binding will not be reassigned. Use let when reassignment is required. Avoid var in modern JavaScript because its function-scoping and hoisting rules can surprise you. Example: const username = "Suman"; let score = 0; score += 1.', [
     ['Which declaration should normally be preferred when a binding will not be reassigned?', 'const', ['let', 'var', 'function'], 'const communicates that the binding is not reassigned. It does not make nested objects immutable.'],
     ['What happens when you try to reassign a const binding?', 'JavaScript throws a TypeError', ['The value silently changes', 'It becomes a let', 'The program always reloads'], 'A const binding cannot be reassigned after initialization.'],
@@ -145,4 +145,4 @@ const EXTRA_CAREER_QUESTIONS = [
   q('career-interview-15','c-interview','career-interview','What should you do after completing a coding solution?','Test normal, boundary and invalid inputs',['Stop immediately','Remove variable names','Assume it works'],'A quick test pass catches logical and boundary errors.')
 ]
 
-export const CAREER = [...CAREER, ...EXTRA_CAREER_QUESTIONS]
+export const CAREER = [...BASE_CAREER, ...EXTRA_CAREER_QUESTIONS]
