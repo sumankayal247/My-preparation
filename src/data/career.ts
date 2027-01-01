@@ -1,0 +1,41 @@
+import { lesson } from './build'
+
+/** Career track starts with JavaScript fundamentals; later modules are added in sequence. */
+export const CAREER = [
+  ...lesson('career-variable', 'c-programming', 'explain', 'career-variable', 'Variables are labelled storage', 'A variable is a name bound to a value.', 'Use const by default when the binding will not be reassigned. Use let when reassignment is required. Avoid var in modern JavaScript because its function-scoping and hoisting rules can surprise you. Example: const username = "Suman"; let score = 0; score += 1.', [
+    ['Which declaration should normally be preferred when a binding will not be reassigned?', 'const', ['let', 'var', 'function'], 'const communicates that the binding is not reassigned. It does not make nested objects immutable.'],
+    ['What happens when you try to reassign a const binding?', 'JavaScript throws a TypeError', ['The value silently changes', 'It becomes a let', 'The program always reloads'], 'A const binding cannot be reassigned after initialization.'],
+  ], 'Choose and explain const, let and var correctly.'),
+  ...lesson('career-types', 'c-programming', 'explain', 'career-types', 'Know the value types', 'JavaScript values have types, and the type can affect operations.', 'Primitive types include string, number, bigint, boolean, undefined, symbol and null. Objects, arrays and functions are reference values. typeof null returns "object" for historical reasons, so check null explicitly with value === null.', [
+    ['What does typeof null return in JavaScript?', '"object"', ['"null"', '"undefined"', '"boolean"'], 'This is a long-standing JavaScript quirk. Use value === null to test for null.'],
+    ['Which of these is a primitive value?', 'true', ['[]', '{}', 'function() {}'], 'Boolean values such as true and false are primitives. Arrays, objects and functions are objects.'],
+  ], 'Identify primitive and reference values and avoid common type pitfalls.'),
+  ...lesson('career-operators', 'c-programming', 'explain', 'career-operators', 'Operators and comparisons', 'Small operator choices can change the whole result.', 'Use === and !== for strict equality in normal application code. && and || short-circuit. ?? falls back only for null or undefined, unlike || which also falls back for 0, false and an empty string. Use parentheses when precedence is not obvious.', [
+    ['What is the result of 0 || 10?', '10', ['0', 'false', 'undefined'], '|| returns the right operand when the left operand is falsy.'],
+    ['Which operator falls back only for null or undefined?', '??', ['||', '&&', '==='], 'Nullish coalescing preserves valid falsy values such as 0 and false.'],
+  ], 'Choose comparison and logical operators with correct semantics.'),
+  ...lesson('career-control', 'c-programming', 'explain', 'career-control', 'Control the flow', 'Conditions and loops decide which instructions run.', 'Use if/else for branching, switch for a set of discrete cases, and for/of to iterate values from an iterable. A while loop is useful when the number of iterations is not known in advance. Make loop exit conditions explicit to avoid infinite loops.', [
+    ['Which loop directly iterates values from an array?', 'for...of', ['for...in only', 'while...case', 'switch...of'], 'for...of yields iterable values. for...in iterates enumerable property keys.'],
+    ['What is the main risk when a loop condition never becomes false?', 'An infinite loop', ['Automatic type conversion', 'A syntax error in every case', 'The loop runs exactly once'], 'Ensure each iteration can move the state toward the exit condition.'],
+  ], 'Select appropriate branching and iteration constructs.'),
+  ...lesson('career-functions', 'c-programming', 'explain', 'career-functions', 'Functions package behaviour', 'A function takes inputs, performs work and may return a result.', 'Function declarations are hoisted. Function expressions and arrow functions are values assigned to bindings. Arrow functions do not create their own this. Prefer explicit parameters and return values over hidden shared state.', [
+    ['Which statement about arrow functions is correct?', 'They do not have their own this', ['They are always asynchronous', 'They cannot return values', 'They are hoisted like function declarations'], 'Arrow functions capture this from the surrounding lexical scope.'],
+    ['What does return do inside a function?', 'Ends the function and supplies a result', ['Repeats the function', 'Declares a global variable', 'Pauses the browser'], 'The returned expression becomes the function call result.'],
+  ], 'Write small functions with clear inputs and outputs.'),
+  ...lesson('career-arrays', 'c-programming', 'explain', 'career-arrays', 'Arrays and transformations', 'Arrays store ordered collections. Learn to transform them without accidental mutation.', 'map creates a transformed array, filter keeps matching elements, find returns the first matching element, and reduce accumulates a result. These methods do not mutate the original array, although callbacks can still mutate referenced objects.', [
+    ['Which array method returns a new array containing only matching elements?', 'filter', ['find', 'forEach', 'some'], 'filter keeps every element whose callback returns a truthy value.'],
+    ['Which method is best suited to turn each item into a corresponding new value?', 'map', ['find', 'every', 'includes'], 'map returns a new array with one callback result per input element.'],
+  ], 'Choose common array methods and predict their return values.'),
+  ...lesson('career-objects', 'c-programming', 'explain', 'career-objects', 'Objects model related data', 'Objects group values under named properties.', 'Access properties with dot notation when the key is known, or bracket notation for dynamic keys. Destructuring extracts properties. Spread syntax makes a shallow copy, not a deep clone. Optional chaining safely reads a property when an earlier value may be nullish.', [
+    ['What kind of copy does {...user} create?', 'A shallow copy', ['A deep recursive clone', 'A frozen object', 'A reference to the same object'], 'Nested objects remain shared references in a shallow copy.'],
+    ['What does user?.profile?.name help avoid?', 'Errors when an intermediate value is nullish', ['All possible runtime errors', 'Network failures', 'Mutation of the profile'], 'Optional chaining short-circuits when a value is null or undefined.'],
+  ], 'Read, destructure and copy objects without confusing shallow and deep copies.'),
+  ...lesson('career-scope', 'c-programming', 'explain', 'career-scope', 'Scope and closures', 'Scope controls where a binding can be accessed.', 'let and const are block-scoped. A closure is a function that retains access to variables from its lexical environment after the outer function has returned. Closures are useful for callbacks and encapsulating state.', [
+    ['What makes a closure useful?', 'A function can retain access to its lexical variables', ['It automatically runs in another thread', 'It prevents all mutation', 'It converts variables into constants'], 'A closure preserves access to the surrounding lexical environment.'],
+    ['Which declarations are block-scoped?', 'let and const', ['var only', 'var and function only', 'None of them'], 'let and const are scoped to the nearest enclosing block.'],
+  ], 'Explain lexical scope and identify practical closure behaviour.'),
+  ...lesson('career-async', 'c-programming', 'explain', 'career-async', 'Asynchronous JavaScript', 'Do not block the whole application while waiting for I/O.', 'A Promise represents an eventual completion or failure. async functions always return a Promise. await pauses that async function until the Promise settles, not the entire JavaScript runtime. Handle failures with try/catch or .catch().', [
+    ['What does an async function always return?', 'A Promise', ['A callback', 'A string', 'A generator only'], 'Even a returned plain value is wrapped in a fulfilled Promise.'],
+    ['Where should a rejected Promise from await normally be handled?', 'Inside try/catch', ['Inside a CSS rule', 'With JSON.stringify only', 'By adding a setTimeout'], 'try/catch handles a rejection thrown at the await expression.'],
+  ], 'Understand Promises, async/await and basic error handling.'),
+]
