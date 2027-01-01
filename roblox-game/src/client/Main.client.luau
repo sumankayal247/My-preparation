@@ -65,7 +65,7 @@ local function showGuide(new)
 end
 
 -- two more lessons, each given at the moment it's needed and gone once done
-local lessons = { special = "Tap 💥 for your beast's SPECIAL move!", dodge = "Red circle! Tap 💨 to DODGE away" }
+local lessons = { attack = "Hold ⚔ to ATTACK with your weapon!", special = "Tap 💥 for your beast's SPECIAL move!", dodge = "Red circle! Tap 💨 to DODGE away" }
 local lesson
 local function teach(name)
 	if data and data.stage <= 2 and data.level < 12 and step == 4 and lessons[name] and not lesson then
@@ -200,10 +200,17 @@ showCoins()
 
 -- input -----------------------------------------------------------------
 
-function Hud.onEquip(name)
-	if data and data.creatures[name] then
+-- slot 1 leads, 2 and 3 help
+function Hud.onEquip(name, slot)
+	if player:GetAttribute("Duel") then
+		Hud.toast("No swapping in a duel!")
+	elseif data and data.creatures[name] then
 		play("swap")
-		Equip:FireServer(name)
+		if (slot or 1) > 1 then
+			Skill:FireServer("team", `{slot} {name}`)
+		else
+			Equip:FireServer(name)
+		end
 	else
 		Hud.toast("You haven't hatched this one yet.")
 	end
@@ -307,6 +314,14 @@ local function useDodge()
 		RunService.Heartbeat:Wait()
 	end
 end
+local Arms = require(script.Parent.Arms)
+Arms.bind(Hud.attack, function()
+	if Arms.swing(function()
+		Skill:FireServer("swing")
+	end) then
+		learned("attack")
+	end
+end)
 Hud.special.Activated:Connect(useSpecial)
 Hud.dodge.Activated:Connect(useDodge)
 for name, action in { Special = { useSpecial, Enum.KeyCode.R, Enum.KeyCode.ButtonY }, Dodge = { useDodge, Enum.KeyCode.F, Enum.KeyCode.ButtonB } } do
@@ -333,7 +348,10 @@ RunService.Heartbeat:Connect(function()
 	Hud.showPower(running and activeName or info.power, info.color, activeUntil - now, Config.PowerDuration, readyAt - now, coolTotal)
 
 	Hud.fighting(Fights.near and data.step >= 3, data.equipped)
-	if Fights.near and Hud.canSpecial() then
+	Hud.showAttack(data.step >= 4 and not player:GetAttribute("Duel"), data.weapon)
+	if Fights.near and lessons.attack then
+		teach("attack")
+	elseif Fights.near and Hud.canSpecial() then
 		teach("special")
 	end
 
@@ -366,6 +384,7 @@ end)
 require(script.Parent.Effects)
 require(script.Parent.Prompts)(player)
 require(script.Parent.Stands)
+require(script.Parent.People)
 local Scenery = require(script.Parent.Scenery)
 local Scene = require(script.Parent.Scene)
 task.spawn(function()

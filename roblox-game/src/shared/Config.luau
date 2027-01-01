@@ -5,7 +5,7 @@ return {
 	Cooldown = 40,
 	PassCooldown = 25,
 	-- game pass numbers from the Creator Dashboard; 0 keeps that offer hidden
-	Passes = { Hats = 2136174334, Trails = 2135785136, Homes = 2136004458, Quick = 2135504025 },
+	Passes = { Trio = 0, Hats = 2136174334, Trails = 2135785136, Homes = 2136004458, Quick = 2135504025 },
 
 	WalkSpeed = 16,
 	CarrySpeed = 13,
@@ -20,6 +20,7 @@ return {
 
 	BiteEvery = 0.8, -- seconds between a beast's attacks
 	BiteRange = 17,
+	Helpers = { 0.25, 0.15 }, -- how hard the second and third beast bite, as a share of their own strength
 	Packs = 4, -- groups of wild beasts in every area
 	PackSize = 3,
 	Chests = 3, -- hidden in every area
@@ -93,10 +94,10 @@ return {
 	-- cost to reach the level, and the coin multiplier it gives
 	Houses = {
 		{ cost = 0, multiplier = 1 },
-		{ cost = 150, multiplier = 1.5 },
-		{ cost = 1500, multiplier = 2 },
-		{ cost = 12000, multiplier = 3 },
-		{ cost = 100000, multiplier = 5 },
+		{ cost = 600, multiplier = 1.5 },
+		{ cost = 8000, multiplier = 2 },
+		{ cost = 80000, multiplier = 3 },
+		{ cost = 900000, multiplier = 5 },
 	},
 
 	-- uploaded audio; battle holds every fighting sound, see SoundMap

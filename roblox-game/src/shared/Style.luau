@@ -62,6 +62,7 @@ Style.Packs = {
 	Hats = { title = "Hat Pack", text = "Royal Crown, Wizard Hat, Pirate Hat and Halo" },
 	Trails = { title = "Trail Pack", text = "Flames, Stardust, Rainbow and Blossom Petals" },
 	Homes = { title = "Home Pack", text = "Frostland, Volcano and Moonlight Garden" },
+	Trio = { title = "Third Beast Slot", text = "A third beast runs and fights beside you" },
 	Quick = { title = "Quick Powers", text = "Powers are ready sooner" },
 }
 

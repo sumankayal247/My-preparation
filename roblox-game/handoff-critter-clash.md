@@ -84,7 +84,7 @@ Session rules:
 
 ## 8. Data & facts (exact)
 - Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
-- Game's current Roblox name: "Critter Clash: Beast RPG". Visibility: PRIVATE. Latest version: 44, sent as Published (players still can't join: the game is private).
+- Game's current Roblox name: "Critter Clash: Beast RPG". Visibility: PRIVATE. Latest version: 50, sent as Published (players still can't join: the game is private).
 - API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
 
 - Looks (version 28): `shared/Style.luau` lists 7 hats, 6 trails, 4 home themes; 6 are earned by playing, 11 come in 3 packs. Window: Beasts > Style, or Mira's shop (`client/Wardrobe.luau`). Packs and Quick Powers stay hidden until their pass numbers are set in `Config.Passes`; the API key can't create passes (403), so the user makes them (text, prices and images in `store/`) and sends the numbers. Real purchases are untested until then.
@@ -94,12 +94,15 @@ Session rules:
 - Economy: shop prices rise with home income so eggs cannot pay for themselves; copies past 10 count less; wins pay at least 3 s of home income; half income while away, up to 4 h; boss egg every 4th stage, cave egg otherwise.
 - Like request: shown once on the first visit after the first boss; a one-time comeback gift (cave egg + double coins) waits on the second visit for everyone. Never tie rewards to likes: Roblox does not report who liked, and inflating likes appears to be against its rules (official text not read).
 - Newcomers: no knock-outs below level 3 in stage 1; no egg stealing before stage 3.
+- Beast slots (version 50): everyone has 2 beasts at their side, 3 with the pass "Third Beast Slot" (user's wish, an exception to looks-only). `Config.Passes.Trio` is 0 until the user creates the pass and sends its number; until then the third slot is hidden. Leader sets power and special move; helpers bite at 25% and 15% of their own strength (`Config.Helpers`); duels are leader only. `Rules.team`, `Rules.assign`, `data.team`.
+- Player's attack (version 50): big attack button (hold), left click or R2; small jump button above it. 16 weapons, two in each of 8 tiers (`Combat.Weapons`, meshes from `tools/weapons.py`), held in the hand (`arm` in `Main.server.luau`), swings in `client/Arms.luau` and `Wild.swing`. Every hidden chest holds one: Common 74%, Uncommon 21.7, Rare 4, Epic 0.25, Legendary 0.04, Mythical 0.008, Demigod 0.0017, God 0.0003. Brynn the weaponsmith buys at 2% and sells very dear (`Journey.weaponPrice`); God weapons are never for sale.
+- User rule: money grows fast, so everything must be very expensive. Version 50 made houses, boosts, shop eggs and forging about 3 to 8 times dearer; pacing stayed the same in the balance tool.
 - Money plan (not built): sell looks, not strength. Quick Powers pass 149, Welcome Pack 79, 3 plot themes 149 each, beast outfits 129, private servers 100 a month. Never sell coins, eggs, luck or damage for Robux.
 - Special forms: Golden 1% ×2, Void 0.1% ×4, Prismatic 0.01% ×10. Epic or better is certain after 40 eggs without one.
 - Events every 150 s, 75 s long: Coin Rain, Blood Moon, Titan Invasion, Lucky Eggs. Day of 14 minutes; at night foes hit harder and pay ×1.5.
-- Townsfolk: Mira (shop), Rook (quests, daily bounty), Fen (training). Daily gifts: 7-day cycle of ×2 coins / XP / damage for 30 or 60 minutes and eggs.
+- Townsfolk are real avatars in Roblox-made clothes (`server/Townsfolk.luau`, moved by `client/People.luau`): Mira (shop), Brynn (weapons), Rook (quests, daily bounty), Fen (training). Daily gifts: 7-day cycle of ×2 coins / XP / damage for 30 or 60 minutes and eggs.
 
-- House cost / multiplier: 0 / 1, 150 / 1.5, 1500 / 2, 12000 / 3, 100000 / 5
+- House cost / multiplier: 0 / 1, 600 / 1.5, 8000 / 2, 80000 / 3, 900000 / 5
 - 12 plots, 16 nests. Since version 44 the wild is about 14 times bigger (1320 x 1280 studs; all roads together take about 7 minutes to run). `shared/Zones.luau` holds the layout (camps, sights, roads, ponds, hills); `tests/rules.luau` checks nothing overlaps.
 - Every area has a safe camp with a waystone: it heals, takes eggs, and allows travel between known camps (`travel` and `find` in `server/Main.server.luau`; `data.found`). Map window: `client/Chart.luau`, picture painted by `tools/make_map.py` (repaint and upload it if the land changes).
 - Trees, rocks and grass are worked out by `shared/Nature.luau` and built only around each player by `client/Scenery.luau`. The four passes are on sale since version 29 (numbers in `Config.Passes`).
@@ -121,9 +124,9 @@ Session rules:
 | Equipped beast follows its player; auras from Rare up; darker air deeper in the wild | Done | `src/client/Effects.luau`, `Build.aura` | Never seen in the real game |
 | Sounds and music | Uploaded | IDs in `src/shared/Config.luau` | Checked by numbers, never listened to |
 | Zones, sky, weather, podium, live ranking, fights, bosses, quests, shop, daily gifts, events | Done | `src/` | Never seen in the real game |
-| Live tests | Pass on version 43 (same code as 44) | `tests/cloud/` | Server, journey, camps, duel pass; client 0 errors; models placed correctly |
+| Live tests | Pass on version 50 | `tests/cloud/` | Server, journey, camps, duel pass; client 0 errors; models placed correctly |
 | Phone performance | Not measured | | |
-| Weapons | Gear tiers done (Fang, Shell, Charm) | `Combat.luau` | No weapons a player holds yet |
+| Weapons | Done: 16 in 8 tiers, plus gear (Fang, Shell, Charm) | `Combat.luau` | Never played by a real person |
 | Painted textures, 12 special-move effects, battle sounds and music | Done | `tools/paint.py`, `src/client/Moves.luau`, `tools/make_battle_sounds.py` | Seen in offline previews only; sounds never listened to |
 | Playtests by six age-group agents | Done on version 19; main findings fixed | `tests/cloud/play.luau` | Simulated, not real people |
 | Cooldown pass, avatar item shop | Not started | | |
@@ -136,7 +139,7 @@ How to work:
 - Known traps: Roblox turns imported models half a turn, and `pack_meshes.py` undoes it. Pieces named Glow, Roof and Trim are coloured by the game. The houses look white in previews only.
 
 ## 11. Next steps
-1. **Next action:** get the friend test's results on version 44 and fix what they find. New in 32, tested only with simulated players: friend duels, the Friends window (invite, add friend, duel) and the restyled interface. Check them on a real phone.
+1. **Next action:** get the friend test's results on version 50 and fix what they find. New in 32, tested only with simulated players: friend duels, the Friends window (invite, add friend, duel) and the restyled interface. Check them on a real phone.
    - Duels: `src/server/Duel.luau`, numbers in `Combat.Duel`, ring at `World.Ring`, test `tests/cloud/duel.luau`. Everyone has equal health and strength; nobody loses anything; 5 wins earn the Champion Laurel hat. A friend on the same server gives +10% XP.
    - On show: homes have 4 stands (`Rules.STANDS`), and the owner chooses each beast at the stand; top-three players choose their podium beast at the podium, where a copy of their avatar stands beside it (`Ranking.luau`, `Stands.luau`, `data.show`).
    - Interface: `src/client/Kit.luau` holds all colours, buttons, windows and icons (one picture each: `tools/make_icons.mjs`, `upload_meshes.py` into `icon_ids.json`, `pack_icons.py`; a plain symbol shows until the picture loads; Microsoft Fluent Emoji, MIT licence); `Prompts.luau` draws the Talk/Grab/Open prompts.
@@ -147,7 +150,7 @@ How to work:
 5. Before opening to players: the user sets the name, description, icon, thumbnail (all in `store/`) and max players 12 in the Creator Dashboard, and answers the content questions. The API key may not change these ("Scope not authorized").
 
 ## 12. Open questions ⚠️
-- Weapons: what should they do? Candidates: knock the egg out of a thief's hands, stun the Guardian, or fight other players.
+- The pass number of "Third Beast Slot" (199 Robux suggested, image `store/passes/third_beast.png`).
 - How did the playtest go?
 
 ## 13. Re-attach checklist

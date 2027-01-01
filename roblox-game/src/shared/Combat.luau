@@ -76,7 +76,7 @@ end
 
 -- a boss's guard breaks after enough hits; then it's helpless and takes double
 Combat.BREAK_SECONDS = 5
-Combat.Guard = { bite = 0.012, special = 0.09, storm = 0.15, dodge = 0.12 }
+Combat.Guard = { bite = 0.012, swing = 0.005, special = 0.09, storm = 0.15, dodge = 0.12 }
 
 -- talents: one point a level ----------------------------------------------
 
@@ -156,7 +156,7 @@ function Combat.plusMost(tier)
 	return 10 * tier
 end
 function Combat.forgeCost(plus)
-	return math.ceil(120 * 1.28 ^ plus)
+	return math.ceil(320 * 1.28 ^ plus)
 end
 function Combat.forge(data, id)
 	local item = Combat.Gear[id] and data.gear[id]
@@ -165,6 +165,90 @@ function Combat.forge(data, id)
 	end
 	data.coins -= Combat.forgeCost(item.plus)
 	item.plus += 1
+	return true
+end
+
+-- weapons: the player's own attack. Strength is a share of the beasts', so a good one is good for ever ---
+
+Combat.Kinds = {
+	sword = { icon = "⚔", every = 0.48, reach = 9, hit = 1, text = "fast" },
+	heavy = { icon = "⚔", every = 0.8, reach = 9, hit = 1.06, text = "heavy hits" },
+	pole = { icon = "⚔", every = 0.62, reach = 13, hit = 0.95, text = "long reach" },
+}
+-- what swinging without a pause adds, in beast bites a second, tier by tier
+Combat.WeaponRate = { 0.35, 0.45, 0.58, 0.8, 1.1, 1.5, 2, 2.8 }
+Combat.STARTER = "WoodSword"
+Combat.Weapons = {
+	WoodSword = { tier = 1, kind = "sword", title = "Wooden Sword", glow = rgb(255, 225, 170) },
+	StoneHammer = { tier = 1, kind = "heavy", title = "Stone Hammer", glow = rgb(210, 215, 225) },
+	IronSword = { tier = 2, kind = "sword", title = "Iron Sword", glow = rgb(225, 235, 255) },
+	HunterAxe = { tier = 2, kind = "heavy", title = "Hunter's Axe", glow = rgb(190, 240, 170) },
+	FrostSaber = { tier = 3, kind = "sword", title = "Frost Saber", glow = rgb(120, 215, 255) },
+	TideSpear = { tier = 3, kind = "pole", title = "Tide Spear", glow = rgb(70, 255, 220) },
+	CrystalBlade = { tier = 4, kind = "sword", title = "Crystal Blade", glow = rgb(205, 110, 255) },
+	ShadowScythe = { tier = 4, kind = "pole", title = "Shadow Scythe", glow = rgb(165, 70, 255) },
+	SunSword = { tier = 5, kind = "sword", title = "Sunfire Sword", glow = rgb(255, 150, 40) },
+	ThunderHammer = { tier = 5, kind = "heavy", title = "Thunder Hammer", glow = rgb(255, 225, 70) },
+	BloodReaver = { tier = 6, kind = "sword", title = "Blood Reaver", glow = rgb(255, 35, 60) },
+	DragonAxe = { tier = 6, kind = "heavy", title = "Dragon Axe", glow = rgb(255, 95, 30) },
+	MoonGlaive = { tier = 7, kind = "pole", title = "Moon Glaive", glow = rgb(150, 185, 255) },
+	StormTrident = { tier = 7, kind = "pole", title = "Storm Trident", glow = rgb(70, 245, 255) },
+	DawnSword = { tier = 8, kind = "sword", title = "Dawnbringer", glow = rgb(255, 235, 150) },
+	WorldHammer = { tier = 8, kind = "heavy", title = "Worldbreaker", glow = rgb(255, 140, 235) },
+}
+-- strongest first, for lists; designs holds the two of each tier
+Combat.WeaponOrder, Combat.Designs = {}, {}
+for id, info in Combat.Weapons do
+	table.insert(Combat.WeaponOrder, id)
+	Combat.Designs[info.tier] = Combat.Designs[info.tier] or {}
+	table.insert(Combat.Designs[info.tier], id)
+end
+table.sort(Combat.WeaponOrder, function(a, b)
+	local x, y = Combat.Weapons[a].tier, Combat.Weapons[b].tier
+	return x > y or (x == y and a < b)
+end)
+for _, pair in Combat.Designs do
+	table.sort(pair)
+end
+-- what a hidden chest holds, in percent, shown to players as it is
+Combat.ChestOdds = { 74, 21.7, 4, 0.25, 0.04, 0.008, 0.0017, 0.0003 }
+
+-- one swing, in beast bites
+function Combat.swing(id)
+	local info = Combat.Weapons[id]
+	local kind = Combat.Kinds[info.kind]
+	return Combat.WeaponRate[info.tier] * kind.every * kind.hit
+end
+-- extra damage while swinging, next to one beast biting alone
+function Combat.weaponGain(id, biteEvery)
+	return Combat.WeaponRate[Combat.Weapons[id].tier] * Combat.Kinds[Combat.Weapons[id].kind].hit * biteEvery
+end
+
+-- true when it went straight into the hand: only for a better tier
+function Combat.addWeapon(data, id)
+	data.weapons[id] = (data.weapons[id] or 0) + 1
+	if Combat.Weapons[id].tier > Combat.Weapons[data.weapon].tier then
+		data.weapon = id
+		return true
+	end
+	return false
+end
+function Combat.hold(data, id)
+	if type(id) ~= "string" or not data.weapons[id] or data.weapon == id then
+		return false
+	end
+	data.weapon = id
+	return true
+end
+-- how many may go: the one in the hand stays
+function Combat.spare(data, id)
+	return math.max((data.weapons[id] or 0) - (data.weapon == id and 1 or 0), 0)
+end
+function Combat.takeWeapon(data, id)
+	if Combat.spare(data, id) < 1 then
+		return false
+	end
+	data.weapons[id] = data.weapons[id] > 1 and data.weapons[id] - 1 or nil
 	return true
 end
 

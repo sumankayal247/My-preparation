@@ -17,6 +17,7 @@ Zones.sculpt(workspace.Terrain)
 
 local me = Instance.new("Folder")
 local guiHolder = Instance.new("Folder") guiHolder.Name = "PlayerGui" guiHolder.Parent = me
+me.Parent = game.ReplicatedStorage -- or its beasts would be taken for a leaver's
 local character = game.Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
 character.Parent = workspace
 local face = setmetatable({ Character = character, UserId = 1, DisplayName = "Ana" }, { __index = function(_, k)
@@ -227,6 +228,43 @@ do
 	local asked = 0 for _, s in stones do if s:FindFirstChildOfClass("ProximityPrompt") then asked += 1 end end
 	print("waystones", #stones, "with prompts", asked) if asked ~= 9 then errors += 1 end
 	root.CFrame = CFrame.new(20, 3, 70) frames(4)
+end
+do -- the team: two helpers beside the leader, and its buttons
+	data.creatures = { Voltfang = 2, Spineback = 1, Magmaw = 1 } data.equipped = "Voltfang"
+	me:SetAttribute("Beast", "Voltfang") me:SetAttribute("Beast2", "Magmaw") me:SetAttribute("Beast3", "Spineback")
+	Config.Passes.Trio = 1 events.State:Fire(data, {}) frames(40)
+	local Beasts = require(client.Beasts)
+	local lead, two, three = Beasts.beside(face), Beasts.helper(face, "Magmaw"), Beasts.helper(face, "Spineback")
+	local gap = lead and two and three and math.min((lead.at - two.at).Magnitude, (lead.at - three.at).Magnitude, (two.at - three.at).Magnitude) or 0
+	print("three beasts, closest pair", gap, lead and lead.at, two and two.at, three and three.at, root.Position, lead and lead.prey and lead.prey.at, workspace.CurrentCamera.CFrame.Position) if gap < 2.5 then errors += 1 end
+	local crew = 0
+	for _, d in guiHolder:GetDescendants() do if d.Name:match("^Crew%d") and d.Visible then crew += 1 end end
+	print("team buttons", crew) if crew ~= 3 then errors += 1 end
+	events.Fight:Fire("hit", foes[1], "12", false, "help", 1, 3, "Magmaw") frames(5)
+	me:SetAttribute("Duel", 1) frames(3) if Beasts.helper(face, "Magmaw") then errors += 1 print("helper in a duel") end
+	me:SetAttribute("Duel", nil) me:SetAttribute("Beast2", nil) me:SetAttribute("Beast3", nil) frames(3)
+	Config.Passes.Trio = 0
+	local d = Instance.new("HumanoidDescription")
+	local npc = game.Players:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15) npc.HumanoidRootPart.Anchored = true npc.Parent = workspace npc:PivotTo(root.CFrame * CFrame.new(3, 0, -6)) npc:AddTag("Person") task.wait(1) frames(30)
+	local n = 0 for _ in require(client.People) do n += 1 end print("people", n) if n ~= 1 then errors += 1 end
+end
+do -- weapons: the button, the card, the smith's panel
+	local Combat = require(rs.Shared.Combat)
+	data.step = 4 events.State:Fire(data, {}) frames(3)
+	if not Hud.attack.Visible then errors += 1 print("no attack button") end
+	for _, id in Combat.WeaponOrder do
+		me:SetAttribute("Weapon", id) data.weapon, data.weapons[id] = id, 2
+		events.Fight:Fire("weapon", id, true, 1) frames(2)
+		local before, sentOnce = me:GetAttribute("Weapon"), false
+		task.wait(0.05) require(client.Arms).swing(function() sentOnce = true end) frames(3)
+		if foes[1] then events.Fight:Fire("hit", foes[1], "12", id == "SunSword", "swing", 1, 3, "Voltfang") frames(2) end
+		task.wait(Combat.Kinds[Combat.Weapons[id].kind].every)
+		if not sentOnce then errors += 1 print("swing not sent", id) end
+	end
+	events.State:Fire(data, {}) Hud.open("smith") frames(3) Hud.open("hero") frames(3) Hud.open(nil)
+	local jump = Instance.new("ImageButton") jump.Name = "JumpButton" jump.Size = UDim2.fromOffset(120, 120) jump.Parent = guiHolder frames(3) task.wait(0.1)
+	print("jump button", jump.Size) if jump.Size.X.Offset > 74 then errors += 1 end
+	jump.Size = UDim2.fromOffset(120, 120) task.wait(0.05) if jump.Size.X.Offset > 74 then errors += 1 end jump:Destroy()
 end
 -- the wardrobe: every look on every beast, owned or not
 do

@@ -216,7 +216,7 @@ end
 
 -- hitting ----------------------------------------------------------------
 
-local function setStatus(foe, kind, now, person)
+local function setStatus(foe, kind, now, person, beast)
 	local info = Combat.Status[kind]
 	if not info.seconds then
 		return
@@ -228,7 +228,7 @@ local function setStatus(foe, kind, now, person)
 	elseif kind == "slow" then
 		foe.slowed = now + info.seconds
 	elseif info.bites then
-		foe.ticks = { person = person, left = math.floor(info.seconds), every = 1, next = now + 1, bites = info.bites / math.floor(info.seconds) }
+		foe.ticks = { person = person, beast = beast, left = math.floor(info.seconds), every = 1, next = now + 1, bites = info.bites / math.floor(info.seconds) }
 	end
 end
 
@@ -245,33 +245,36 @@ function wearGuard(foe, amount, now)
 	foe.marker:SetAttribute("Guard", foe.guard)
 end
 
--- every hit from a player's side lands here. bites is its strength; kind is bite, special or tick
-local function land(person, foe, bites, kind, now)
+-- every hit from a player's side lands here. bites is its strength; kind is bite, special, tick, swing (their own weapon)
+-- or help (from a second or third beast). beast is who strikes, the leader unless told otherwise
+local function land(person, foe, bites, kind, now, beast)
 	local s = person.s
 	local data = s.data
-	local mine = Combat.Moves[data.equipped].element
-	local match = Combat.matchup(mine, Combat.Moves[foe.beast].element)
-	local crit = kind ~= "tick" and (now < (s.focus or 0) or math.random() < 0.1)
-	if kind ~= "tick" then
+	beast = beast or data.equipped
+	local lead = kind == "bite" or kind == "special" or kind == "swing" -- helpers and poison build no combos
+	local mine = Combat.Moves[beast].element
+	local match = kind == "swing" and 1 or Combat.matchup(mine, Combat.Moves[foe.beast].element)
+	local crit = lead and (now < (s.focus or 0) or math.random() < 0.1)
+	if lead then
 		s.combo = now < (s.comboEnds or 0) and s.combo + 1 or 1
 		s.comboEnds = now + Combat.COMBO_TIME
 	end
 	local times = bites * match * (crit and 2 or 1) * Combat.comboBonus(s.combo or 0) * (now < (foe.broken or 0) and 2 or 1)
-	local power = Journey.power(data, Config)
+	local power = Journey.power(data, Config) * Journey.beastPower(data, beast, Config) / Journey.beastPower(data, data.equipped, Config)
 	local hits = foe.invader and Journey.BOSS_HITS * 2.5 or foe.boss and Journey.BOSS_HITS or Journey.HITS * (foe.alpha and 3 or 1)
 	local share = math.min(Journey.edge(power, stageFor(foe, data)) / hits * times, foe.health)
 	foe.health -= share
 	foe.hurt[person.player] = (foe.hurt[person.player] or 0) + share
 	foe.lastHurt = now
 	s.fighting = now
-	ctx.fight(person.player, "hit", foe.marker, Journey.short(power * times * (0.94 + math.random() * 0.12)), crit, kind, match, s.combo or 0)
+	ctx.fight(person.player, "hit", foe.marker, Journey.short(power * times * (0.94 + math.random() * 0.12)), crit, kind, match, s.combo or 0, beast)
 	if foe.health <= 1e-6 then
 		fell(foe)
 		return
 	end
 	foe.marker:SetAttribute("Health", foe.health)
-	if kind ~= "tick" then
-		wearGuard(foe, kind == "bite" and Combat.Guard.bite or mine == "Storm" and Combat.Guard.storm or Combat.Guard.special, now)
+	if lead then
+		wearGuard(foe, (kind == "bite" or kind == "swing") and Combat.Guard[kind] or mine == "Storm" and Combat.Guard.storm or Combat.Guard.special, now)
 	end
 end
 
@@ -303,6 +306,16 @@ local function bite(person, now)
 	s.special = nil
 	ctx.act(person.player)
 	land(person, best, strength, "bite", now)
+	local team = Rules.team(s.data, Rules.slots(s.packs), Config)
+	for i, share in Config.Helpers do
+		if team[i + 1] then
+			task.delay(0.22 * i, function()
+				if s.ready and ctx.sessions[person.player] == s and not best.dead and not best.gone and s.data.creatures[team[i + 1]] then
+					land(person, best, share, "help", os.clock(), team[i + 1])
+				end
+			end)
+		end
+	end
 end
 
 local function personOf(player)
@@ -339,10 +352,10 @@ function Wild.special(player)
 		for _, foe in table.clone(Wild.foes) do
 			if not foe.dead and ((foe.at - center) * FLAT).Magnitude < Combat.SPECIAL_RADIUS + foe.scale then
 				-- the one aimed at takes it all, the others most of it
-				land(person, foe, Combat.specialHits(level) * (foe == target and 1 or 0.7), "special", when)
+				land(person, foe, Combat.specialHits(level) * (foe == target and 1 or 0.7), "special", when, beast)
 				struck = true
 				if not foe.dead then
-					setStatus(foe, status, when, person)
+					setStatus(foe, status, when, person, beast)
 				end
 			end
 		end
@@ -350,6 +363,22 @@ function Wild.special(player)
 			person.humanoid.Health = math.min(person.humanoid.Health + person.humanoid.MaxHealth * Combat.Status.drain.heal, person.humanoid.MaxHealth)
 		end
 	end)
+end
+
+-- the player's own weapon, at the nearest foe in reach. Everyone near sees the swing, hit or not
+function Wild.swing(player)
+	local person, now = personOf(player), os.clock()
+	if not person or person.s.data.step < 3 or person.s.carrying or now < (person.s.swingReady or 0) then
+		return
+	end
+	local weapon = person.s.data.weapon
+	local kind = Combat.Kinds[Combat.Weapons[weapon].kind]
+	person.s.swingReady = now + kind.every * 0.9 -- a little slack for an uneven connection
+	player:SetAttribute("Swing", (player:GetAttribute("Swing") or 0) + 1)
+	local foe = nearestFoe(person.at, kind.reach + 3, person.root.Position.Y)
+	if foe then
+		land(person, foe, Combat.swing(weapon), "swing", now)
+	end
 end
 
 function Wild.dodge(player)
@@ -492,7 +521,7 @@ local function stepFoe(foe, now, dt)
 			foe.ticks = nil
 		end
 		if ctx.sessions[ticks.person.player] == ticks.person.s and ticks.person.s.ready then
-			land(ticks.person, foe, ticks.bites, "tick", now)
+			land(ticks.person, foe, ticks.bites, "tick", now, ticks.beast)
 			if foe.dead then
 				return
 			end
@@ -597,7 +626,7 @@ local function placeChest(zone, number)
 		chest:Destroy()
 		local stage = Journey.stageIn(s.data.stage, zone)
 		ctx.reward(player, Journey.coins(stage) * 10, Journey.xp(stage) * 6, spot)
-		ctx.tell(player, "You found a hidden chest!", "upgrade")
+		ctx.weapon(player)
 		ctx.quest(player, "chest")
 		ctx.sync(player)
 		task.delay(math.random(45, 90), placeChest, zone, number)

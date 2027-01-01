@@ -11,6 +11,7 @@ from mathutils import Matrix, Vector, noise
 from skimage.measure import marching_cubes
 from beasts import BEASTS, Beast
 from paint import paint, LEAFY
+from weapons import weapons
 
 SWAP = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Roblox Y-up to Blender Z-up
 
@@ -959,6 +960,7 @@ def save_rigs(path, made):
         f.write("}\n")
 
 if __name__ == "__main__":
+    NATURE.update(weapons(sys.modules[__name__]))
     plans = json.load(open(sys.argv[1])) if os.path.exists(sys.argv[1]) else {}
     out = os.path.abspath(sys.argv[2])
     os.makedirs(out, exist_ok=True)

@@ -1,5 +1,6 @@
 -- Builds the island. Town is south (+Z), the wild is north (-Z).
 local Build = require("./Build")
+local Combat = require("./Combat")
 local Config = require("./Config")
 local Zones = require("./Zones")
 local Journey = require("./Journey")
@@ -64,11 +65,12 @@ for _, nest in World.Nests do
 end
 Zones.keepFlat(World.Lair.X, World.Lair.Z, 36)
 Zones.keepFlat(World.Titan.X, World.Titan.Z, 18)
--- friendly talking beasts in town; opens = the panel they show
+-- the people in town; opens = the panel they show
 World.Npcs = {
-	shop = { name = "Mira", job = "Trader", beast = "Mothkin", grow = 2.3, position = Vector3.new(-31, 0, 37), says = "Shiny things for shiny coins!" },
-	quests = { name = "Rook", job = "Hunt Master", beast = "Voltfang", grow = 1.35, position = Vector3.new(31, 0, 37), says = "The curse won't hunt itself." },
-	train = { name = "Fen", job = "Trainer", beast = "Nibbin", grow = 2, position = Vector3.new(26, 0, -27), says = "Again! Faster!" },
+	shop = { name = "Mira", job = "Trader", position = Vector3.new(-31, 0, 37), says = "Shiny things for shiny coins!" },
+	quests = { name = "Rook", job = "Hunt Master", position = Vector3.new(31, 0, 37), says = "The curse won't hunt itself." },
+	smith = { name = "Brynn", job = "Weaponsmith", position = Vector3.new(-60, 0, 36), says = "Steel has a price. A high one." },
+	train = { name = "Fen", job = "Trainer", position = Vector3.new(26, 0, -27), says = "Again! Faster!" },
 }
 for _, zone in Journey.Zones do
 	Zones.keepFlat(zone.arena.X, zone.arena.Z, 19)
@@ -315,7 +317,7 @@ local function town(root)
 	-- townsfolk, each at a stall with a striped awning
 	for opens, npc in World.Npcs do
 		local c = at(npc.position) * CFrame.Angles(0, opens == "train" and 2.5 or math.pi, 0)
-		local tint = opens == "shop" and rgb(205, 70, 80) or opens == "quests" and rgb(70, 105, 190) or rgb(80, 150, 85)
+		local tint = opens == "shop" and rgb(205, 70, 80) or opens == "quests" and rgb(70, 105, 190) or opens == "smith" and rgb(215, 120, 50) or rgb(80, 150, 85)
 		disc(root, 0.4, 17, c * at(0, 0.06, 0), rgb(222, 205, 180), { material = "Cobblestone", shadow = false })
 		for _, x in { -5, 5 } do
 			part(root, Vector3.new(0.6, 9, 0.6), c * at(x, 4.5, 3.4), DARKWOOD)
@@ -334,12 +336,18 @@ local function town(root)
 			Build.egg("Cave", c * at(4.1, 2.8, 1.8), 0.45, root)
 			Build.egg("Meadow", c * at(-3.8, 4.5, 1.8), 0.4, root)
 		end
+		if opens == "smith" then -- her best work on the wall, an anvil and a glowing forge
+			for id, spot in { IronSword = { -2.3, 2.9, 0.2 }, FrostSaber = { 2.2, 3, -0.2 }, HunterAxe = { 0.6, 4, 1.35 } } do
+				Build.mesh(id, c * at(spot[1], spot[2], 3.1) * CFrame.Angles(0, 0, spot[3]), 0.8, root, { Glow = Combat.Weapons[id].glow })
+			end
+			part(root, Vector3.new(1.3, 1.5, 1.3), c * at(-3.6, 0.75, -1.2), DARKWOOD)
+			part(root, Vector3.new(2.3, 0.7, 1), c * at(-3.6, 1.85, -1.2), rgb(78, 82, 98), { material = "Metal" })
+			part(root, Vector3.new(0.9, 0.45, 0.7), c * at(-5.1, 1.95, -1.2), rgb(78, 82, 98), { material = "Metal" })
+			part(root, Vector3.new(2.6, 1.9, 2.2), c * at(3.9, 0.95, -0.9), DARKROCK, { material = "Brick" })
+			part(root, Vector3.new(1.9, 0.3, 1.5), c * at(3.9, 1.95, -0.9), rgb(255, 120, 40), { material = "Neon", solid = false, shadow = false })
+		end
 		local spot = part(root, Vector3.one, c * at(0, 0.3, -1.3), tint, { transparency = 1, solid = false, shadow = false, name = "Npc" })
-		spot:SetAttribute("Beast", npc.beast)
-		spot:SetAttribute("Grow", npc.grow)
-		spot:SetAttribute("Opens", opens)
-		spot:SetAttribute("Calm", true)
-		spot:AddTag("Critter")
+		spot:SetAttribute("Opens", opens) -- the person standing here: server/Townsfolk
 		spot:AddTag("Npc")
 		Build.label(spot, `{npc.name}\n{npc.job}`, 10.4, rgb(255, 240, 200))
 	end

@@ -37,7 +37,7 @@ function Rules.newData(config)
 	return {
 		coins = 0, earned = 0, house = 1, step = 1, creatures = { [config.Starter] = 1 }, equipped = config.Starter, powerReady = 0,
 		level = 1, xp = 0, train = 0, stage = 1, hunts = 0, dry = 0, forms = {}, quests = {},
-		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {}, wins = 0, show = {}, eggDay = 0, found = {},
+		boosts = {}, dailyDay = 0, gifts = 0, bountyDay = 0, bounty = 0, talents = {}, gear = {}, seen = 0, visits = 0, comeback = false, style = {}, wins = 0, show = {}, team = {}, weapons = { [Combat.STARTER] = 1 }, weapon = Combat.STARTER, eggDay = 0, found = {},
 	}
 end
 
@@ -105,6 +105,65 @@ function Rules.showcase(data, config)
 		list[slot] = list[slot] or table.remove(rest, 1)
 	end
 	return list
+end
+
+-- how many beasts come along: two for everyone, a third with the pass
+function Rules.slots(packs)
+	return packs and packs.Trio and 3 or 2
+end
+
+-- who runs beside the player: the leader, then the helpers they chose, then the strongest others
+function Rules.team(data, slots, config)
+	local list, used = { data.equipped }, { [data.equipped] = true }
+	local rest = {}
+	for name in data.creatures do
+		table.insert(rest, name)
+	end
+	table.sort(rest, function(a, b)
+		local x, y = Journey.beastPower(data, a, config), Journey.beastPower(data, b, config)
+		return x > y or (x == y and a < b)
+	end)
+	local picked = {} -- every choice has its place before the rest fill the gaps
+	for slot = 2, slots do
+		local name = data.team[tostring(slot)]
+		if name and data.creatures[name] and not used[name] then
+			picked[slot], used[name] = name, true
+		end
+	end
+	for slot = 2, slots do
+		local name = picked[slot]
+		for _, other in rest do
+			if not name and not used[other] then
+				name, used[other] = other, true
+			end
+		end
+		list[slot] = name
+	end
+	return list
+end
+
+-- puts a beast in a slot; if it's in the team already, the two trade places
+function Rules.assign(data, slot, name, slots, config)
+	if type(name) ~= "string" or not data.creatures[name] or type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > slots then
+		return false
+	end
+	local list = Rules.team(data, slots, config)
+	local from, before = table.find(list, name), list[slot]
+	if (from == slot and slot == 1) or (not before and from) then
+		return false -- a helper who joined by itself may still be chosen for good
+	end
+	local function put(at, who)
+		if at == 1 then
+			data.equipped = who
+		else
+			data.team[tostring(at)] = who
+		end
+	end
+	if from then
+		put(from, before)
+	end
+	put(slot, name)
+	return true
 end
 
 -- place is "1" to "4" at home, or "podium". Two stands swap when the beast already stands on another
@@ -251,6 +310,16 @@ function Rules.sanitize(saved, config)
 			end
 		end
 	end
+	if type(saved.weapons) == "table" then
+		for id, count in saved.weapons do
+			if Combat.Weapons[id] then
+				data.weapons[id] = whole(count, 1, 1e6, 1)
+			end
+		end
+	end
+	if type(saved.weapon) == "string" and data.weapons[saved.weapon] then
+		data.weapon = saved.weapon
+	end
 	if type(saved.quests) == "table" then
 		local seen = {}
 		for _, quest in saved.quests do
@@ -260,6 +329,12 @@ function Rules.sanitize(saved, config)
 				local need = whole(quest.need, info.low, info.high, info.low)
 				table.insert(data.quests, { kind = quest.kind, need = need, have = whole(quest.have, 0, need - 1, 0) })
 			end
+		end
+	end
+	if type(saved.team) == "table" then
+		for _, slot in { "2", "3" } do
+			local name = saved.team[slot]
+			data.team[slot] = type(name) == "string" and data.creatures[name] and name or nil
 		end
 	end
 	if saved.equipped and data.creatures[saved.equipped] then

@@ -67,8 +67,11 @@ for i, name in { "Dreadlich", "Infernyx", "Sparkit" } do
 	Build.critter(name, World.Podium * CFrame.new(spot[1], spot[2] + 1.6 * s, 0), s, map)
 end
 local Journey = load("Journey")
-for opens, npc in World.Npcs do
-	Build.critter(npc.beast, CFrame.new(npc.position + Vector3.new(0, 0.3 + 1.6 * npc.grow * Config.Creatures[npc.beast].scale, 0)) * CFrame.Angles(0, opens == "train" and 2.5 or math.pi, 0), npc.grow * Config.Creatures[npc.beast].scale, map)
+for opens, npc in World.Npcs do -- the real ones are avatars, made by server/Townsfolk; blocks stand in for them here
+	local c = CFrame.new(npc.position) * CFrame.Angles(0, opens == "train" and 2.5 or math.pi, 0) * CFrame.new(0, 0.3, -1.3)
+	Build.part(map, Vector3.new(1.8, 2.2, 1), c * CFrame.new(0, 3.2, 0), roblox.Color3.fromRGB(70, 90, 140), {})
+	Build.part(map, Vector3.new(1.8, 2.1, 1), c * CFrame.new(0, 1.05, 0), roblox.Color3.fromRGB(50, 50, 60), {})
+	Build.part(map, Vector3.new(1.2, 1.3, 1.2), c * CFrame.new(0, 4.95, 0), roblox.Color3.fromRGB(215, 165, 130), {})
 end
 for _, zone in Journey.Zones do
 	Build.critter(zone.beast, CFrame.new(zone.arena + Vector3.new(0, 1.6 * 2.7, 0)) * CFrame.Angles(0, math.pi, 0), 2.7, map, "Cursed")

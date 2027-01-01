@@ -32,7 +32,7 @@ Rules.addCreature(data, "Sparkit")
 Rules.addCreature(data, "Spineback")
 assert(data.creatures.Sparkit == 2 and Rules.income(data, Config) == 5)
 assert(not Rules.upgradeHouse(data, Config), "cannot afford")
-data.coins = 200
+data.coins = 650
 assert(Rules.upgradeHouse(data, Config) and data.coins == 50 and data.house == 2)
 assert(Rules.income(data, Config) == 7.5)
 data.house, data.coins = Rules.MOST_HOUSE, 1e299
@@ -239,7 +239,7 @@ j = Rules.newData(Config) Journey.addBoost(j, "coins", 30) Journey.addBoost(j, "
 assert(Rules.income(j, Config) == plain * 2 and Journey.power(j, Config) == 20)
 assert(Journey.buy(j, "xp30", 0, 1) == nil)
 j.coins = 1e6
-assert(Journey.buy(j, "xp30", 0) and j.boosts.xp == 1800 and j.coins == 1e6 - 350)
+assert(Journey.buy(j, "xp30", 0) and j.boosts.xp == 1800 and j.coins == 1e6 - 1500)
 for _ = 1, 9 do Journey.buy(j, "xp30", 0) end
 assert(j.boosts.xp <= 4 * 3600)
 for _ = 1, Journey.BOUNTY - 1 do assert(not Journey.bounty(j, 5)) end
@@ -348,4 +348,62 @@ do -- who is on show
 	assert(back.show.podium == "Sparkit" and back.show["3"] == "Nibbin")
 	assert(next(Rules.sanitize({ show = { podium = "Infernyx", ["1"] = 4, x = "Sparkit" } }, Config).show) == nil)
 end
+-- beast slots
+do
+	local d = Rules.newData(Config)
+	assert(Rules.slots({}) == 2 and Rules.slots({ Trio = true }) == 3 and Rules.slots(nil) == 2)
+	assert(#Rules.team(d, 3, Config) == 1, "one beast is a team of one")
+	d.creatures = { [Config.Starter] = 1, Shade = 1, Voltfang = 2, Magmaw = 1 }
+	local function team(n) return table.concat(Rules.team(d, n, Config), " ") end
+	assert(team(2) == Config.Starter .. " Magmaw", team(2)) -- the strongest joins by itself
+	assert(Rules.assign(d, 2, "Shade", 2, Config) and team(2) == Config.Starter .. " Shade")
+	assert(Rules.assign(d, 1, "Shade", 2, Config) and team(2) == "Shade " .. Config.Starter, "leader and helper trade places")
+	assert(not Rules.assign(d, 3, "Magmaw", 2, Config) and not Rules.assign(d, 2, "Dreadlich", 2, Config) and not Rules.assign(d, 1.5, "Shade", 3, Config) and not Rules.assign(d, 1, {}, 3, Config))
+	assert(Rules.assign(d, 3, "Voltfang", 3, Config) and team(3) == `Shade {Config.Starter} Voltfang`)
+	assert(Rules.assign(d, 2, "Voltfang", 3, Config) and team(3) == `Shade Voltfang {Config.Starter}` and team(2) == "Shade Voltfang")
+	for _ = 1, 300 do -- never the same beast twice, whatever is tapped
+		local names = { "Shade", "Voltfang", "Magmaw", Config.Starter }
+		Rules.assign(d, math.random(3), names[math.random(4)], 3, Config)
+		local seen_, list = {}, Rules.team(d, 3, Config)
+		assert(#list == 3)
+		for _, name in list do assert(not seen_[name]) seen_[name] = true end
+	end
+	local kept = Rules.sanitize({ creatures = { Shade = 1 }, team = { ["2"] = "Shade", ["3"] = "Dreadlich", ["9"] = "Shade" } }, Config)
+	assert(kept.team["2"] == "Shade" and kept.team["3"] == nil and kept.team["9"] == nil)
+end
+
+-- weapons
+do
+	local sum = 0
+	for _, percent in Combat.ChestOdds do sum += percent end
+	assert(math.abs(sum - 100) < 1e-9 and #Combat.ChestOdds == 8 and #Combat.WeaponOrder == 16, sum)
+	for tier = 1, 8 do assert(#Combat.Designs[tier] == 2) end
+	local d = Rules.newData(Config)
+	assert(d.weapon == Combat.STARTER and not Combat.takeWeapon(d, Combat.STARTER), "the one in the hand stays")
+	assert(Combat.addWeapon(d, "FrostSaber") and d.weapon == "FrostSaber" and not Combat.addWeapon(d, "FrostSaber") and not Combat.addWeapon(d, "TideSpear"))
+	assert(Combat.spare(d, "FrostSaber") == 1 and not Combat.hold(d, "WorldHammer") and not Combat.hold(d, {}) and Combat.hold(d, "TideSpear"))
+	d.coins = 0
+	local got = Journey.sellWeapon(d, "FrostSaber", 10)
+	assert(got > 0 and d.coins == got and d.weapons.FrostSaber == 1 and Journey.sellWeapon(d, "TideSpear", 10) == nil and Journey.sellWeapon(d, "Nope", 10) == nil)
+	for stage = 1, 400, 7 do -- dear, and never worth buying to sell again
+		for tier = 1, 7 do
+			local price = Journey.weaponPrice(stage, tier, 1e3)
+			assert(price > Journey.weaponWorth(stage, tier, 1e3) * 20 and (tier == 1 or price > Journey.weaponPrice(stage, tier - 1, 1e3) * 3))
+		end
+		assert(Journey.weaponWorth(stage, 8, 1e3) > Journey.weaponWorth(stage, 7, 1e3))
+	end
+	assert(Journey.weaponPrice(5, 8, 10) == nil, "the best are never sold")
+	local stock = Journey.weaponStock(100)
+	assert(#stock == 7 and stock[1] ~= Journey.weaponStock(101)[1])
+	d.coins = 1e12
+	assert(Journey.buyWeapon(d, "WorldHammer", 10, 100) == nil and Journey.buyWeapon(d, {}, 10, 100) == nil and Journey.buyWeapon(d, Journey.weaponStock(101)[4], 10, 100) == nil)
+	local held, price = Journey.buyWeapon(d, stock[5], 10, 100)
+	assert(held and d.weapon == stock[5] and d.coins == 1e12 - price)
+	d.coins = 0
+	assert(Journey.buyWeapon(d, stock[1], 10, 100) == nil)
+	local back = Rules.sanitize({ weapons = { SunSword = 2, Nope = 4, IronSword = -3 }, weapon = "SunSword" }, Config)
+	assert(back.weapon == "SunSword" and back.weapons.SunSword == 2 and back.weapons.Nope == nil and back.weapons.IronSword == 1 and back.weapons.WoodSword == 1)
+	assert(Rules.sanitize({ weapon = "SunSword" }, Config).weapon == "WoodSword", "an old save starts with the wooden sword")
+end
+
 print("rules ok")

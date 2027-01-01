@@ -17,6 +17,7 @@ local Journey = require(Shared.Journey)
 local Data = require(script.Parent.Data)
 local Duel = require(script.Parent.Duel)
 local Wild = require(script.Parent.Wild)
+local Townsfolk = require(script.Parent.Townsfolk)
 
 -- players pass through each other, so nobody can block a gate or be used as a ladder
 PhysicsService:RegisterCollisionGroup("Players")
@@ -47,7 +48,7 @@ local function rootOf(player)
 	return nil
 end
 
-local drawPlot
+local drawPlot, arm
 local function sync(player)
 	local s = sessions[player]
 	if s and s.ready then
@@ -55,6 +56,11 @@ local function sync(player)
 		player:SetAttribute("Income", Rules.income(s.data, Config))
 		player:SetAttribute("Beast", s.data.equipped)
 		player:SetAttribute("Form", s.data.forms[s.data.equipped] or 1)
+		local team = Rules.team(s.data, Rules.slots(s.packs), Config)
+		for slot = 2, 3 do
+			player:SetAttribute("Beast" .. slot, team[slot])
+			player:SetAttribute("Form" .. slot, team[slot] and (s.data.forms[team[slot]] or 1))
+		end
 		player:SetAttribute("BestForm", s.data.forms[Rules.star(s.data, Config)] or 1)
 		player:SetAttribute("Stage", s.data.stage)
 		player:SetAttribute("Level", s.data.level)
@@ -79,8 +85,43 @@ local function sync(player)
 				Notice:FireClient(player, `New look: {item.title}! Tap Beasts, then Style`, "upgrade")
 			end
 		end
+		player:SetAttribute("Weapon", s.data.weapon)
+		arm(player)
 		State:FireClient(player, s.data, s.packs)
 	end
+end
+
+-- puts the weapon in the player's hand, for everyone to see
+function arm(player)
+	local s, character = sessions[player], player.Character
+	local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
+	local id = s and s.ready and s.data.weapon
+	if not hand or not id or (s.armed == id and s.armedOn == hand) then
+		return
+	end
+	s.armed, s.armedOn = id, hand
+	local old = character:FindFirstChild("Weapon")
+	if old then
+		old:Destroy()
+	end
+	local model = Build.mesh(id, CFrame.new(), 1, nil, { Glow = Combat.Weapons[id].glow })
+	if not model then
+		return
+	end
+	model.Name = "Weapon"
+	local grip = hand:FindFirstChild("RightGripAttachment")
+	local hold = (grip and grip.CFrame or CFrame.new(0, -0.15, 0) * CFrame.Angles(-math.pi / 2, 0, 0)) * CFrame.Angles(0, math.pi / 2, 0)
+	for _, piece in model:GetChildren() do
+		if piece:IsA("BasePart") then
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1 = hand, piece
+			weld.C0 = hold * piece.CFrame
+			weld.Parent = piece
+			piece.Massless = true
+			piece.Anchored = false
+		end
+	end
+	model.Parent = character
 end
 
 local function active(s, power)
@@ -448,8 +489,7 @@ end)
 
 Equip.OnServerEvent:Connect(function(player, name)
 	local s = allowed(player)
-	if s and type(name) == "string" and s.data.creatures[name] and not Duel.busy(player) then
-		s.data.equipped = name
+	if s and not Duel.busy(player) and Rules.assign(s.data, 1, name, Rules.slots(s.packs), Config) then
 		sync(player)
 	end
 end)
@@ -472,6 +512,16 @@ local SKILLS = {
 		(Duel.busy(player) and Duel.special or Wild.special)(player)
 	end,
 	dodge = Wild.dodge,
+	swing = function(player)
+		if not Duel.busy(player) then
+			Wild.swing(player)
+		end
+	end,
+	hold = function(player, s, id)
+		if Combat.hold(s.data, id) then
+			sync(player)
+		end
+	end,
 	travel = travel,
 	duel = function(player, _, id)
 		Duel.ask(player, id)
@@ -502,6 +552,13 @@ local SKILLS = {
 	end,
 	wear = function(player, s, id)
 		if Style.wear(s.data, s.packs, id) then
+			sync(player)
+		end
+	end,
+	-- "2 Shade" puts Shade in the second slot
+	team = function(player, s, id)
+		local slot, name = string.match(type(id) == "string" and id or "", "^(%d) (%w+)$")
+		if not Duel.busy(player) and Rules.assign(s.data, tonumber(slot), name, Rules.slots(s.packs), Config) then
 			sync(player)
 		end
 	end,
@@ -560,7 +617,36 @@ Shop.OnServerEvent:Connect(function(player, action)
 		return
 	end
 	local root = rootOf(player)
-	if not root or (root.Position - World.Npcs.shop.position).Magnitude > 30 then
+	local deal, id = string.match(action, "^(%l+):(%w+)$")
+	if not root or (root.Position - World.Npcs[deal and "smith" or "shop"].position).Magnitude > 30 then
+		return
+	end
+	if deal then -- the weaponsmith
+		local income = Rules.base(s.data, Config)
+		if deal == "buy" then
+			local held, price = Journey.buyWeapon(s.data, id, income, today())
+			if price then
+				Fight:FireClient(player, "weapon", id, held, s.data.weapons[id])
+			else
+				Notice:FireClient(player, "You can't buy that right now.")
+			end
+		elseif deal == "sell" then
+			local coins = Journey.sellWeapon(s.data, id, income)
+			if coins then
+				Notice:FireClient(player, `Sold for {Journey.short(coins)} coins`, "upgrade")
+			end
+		elseif deal == "copies" then -- every second copy of everything
+			local sum = 0
+			for name in table.clone(s.data.weapons) do
+				while (s.data.weapons[name] or 0) > 1 do
+					sum += Journey.sellWeapon(s.data, name, income) or 0
+				end
+			end
+			if sum > 0 then
+				Notice:FireClient(player, `Copies sold for {Journey.short(sum)} coins`, "upgrade")
+			end
+		end
+		sync(player)
 		return
 	end
 	local item = Journey.buy(s.data, action, Rules.base(s.data, Config), today())
@@ -606,6 +692,8 @@ local function onCharacter(player, character)
 		group(item)
 	end
 	refresh(player)
+	character:WaitForChild("RightHand", 5)
+	arm(player)
 	humanoid.Died:Once(function()
 		lose(player)
 	end)
@@ -886,6 +974,7 @@ local function carryStep()
 	end
 end
 
+Townsfolk.start()
 Wild.start({
 	sessions = sessions,
 	rootOf = rootOf,
@@ -916,6 +1005,20 @@ Wild.start({
 			Rules.gain(s.data, coins)
 		end
 		Fight:FireClient(player, "gear", id, tier, kept, coins)
+	end,
+	weapon = function(player) -- what a hidden chest held
+		local s = sessions[player]
+		local tier = Combat.rollTier(math.random(), Combat.ChestOdds)
+		local id = Combat.Designs[tier][math.random(#Combat.Designs[tier])]
+		local held = Combat.addWeapon(s.data, id)
+		Fight:FireClient(player, "weapon", id, held, s.data.weapons[id])
+		if tier >= 4 then
+			for other in sessions do
+				if other ~= player then
+					Notice:FireClient(other, `{player.DisplayName} found {Combat.Weapons[id].title} ({Combat.Tiers[tier]}) in a chest!`, "upgrade")
+				end
+			end
+		end
 	end,
 	bounty = function(player)
 		if Journey.bounty(sessions[player].data, today()) then

@@ -282,15 +282,39 @@ local function flash(foe, hard)
 end
 
 local handle = {
-	hit = function(marker, amount, crit, kind, match, combo)
-		Hud.combo(combo or 0)
+	hit = function(marker, amount, crit, kind, match, combo, beast)
 		local foe = marker and foes[marker]
+		if kind == "help" then -- a second or third beast: smaller and quieter than the leader's
+			if foe and foe.rig then
+				local helper = Beasts.helper(player, beast)
+				local tint = Config.Creatures[beast].glow
+				local off = helper and (foe.at - helper.at) * FLAT or Vector3.zero
+				float(foe.at + Vector3.new(0, foe.rig.scale * 1.5, 0), amount, tint:Lerp(rgb(255, 255, 255), 0.35), false)
+				Moves.slash(foe.at + Vector3.new(0, foe.rig.scale * 1.2, 0), off.Magnitude > 0.1 and off.Unit or Vector3.xAxis, tint, 2.4 + foe.rig.scale, math.random() * 2 - 1)
+			end
+			return
+		end
+		Hud.combo(combo or 0)
 		if not foe or not foe.rig then
 			return
 		end
 		local pet = Beasts.beside(player)
 		local color = pet and Config.Creatures[pet.rig.name].glow or rgb(255, 235, 190)
 		local middle = foe.at + Vector3.new(0, foe.rig.scale * 1.5, 0)
+		if kind == "swing" then -- the player's own blade
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local look = Combat.Weapons[player:GetAttribute("Weapon") or Combat.STARTER]
+			local way = root and (foe.at - root.Position) * FLAT or Vector3.zero
+			way = way.Magnitude > 0.1 and way.Unit or Vector3.zAxis
+			float(foe.at + Vector3.new(0, foe.rig.scale * 2, 0) - way * foe.rig.scale, crit and amount .. "!" or amount, crit and rgb(255, 215, 70) or look.glow:Lerp(rgb(255, 255, 255), 0.5), crit)
+			foe.push = way * (crit and 1.3 or look.kind == "heavy" and 0.9 or 0.5) * (marker:GetAttribute("Boss") and 0.3 or 1)
+			foe.hold = look.kind == "heavy" and 0.06 or 0.03
+			flash(foe, crit)
+			sparks(middle - way * foe.rig.scale, look.glow, 4 + look.tier * 2, 0.45)
+			play(crit and "crit" or look.kind == "heavy" and "heavy" or "hit" .. math.random(3), foe.at, look.kind == "heavy" and 0.5 or 0.75, 1.1)
+			Fights.shake = math.max(Fights.shake, crit and 0.25 or look.kind == "heavy" and 0.14 or 0.06)
+			return
+		end
 		if kind == "tick" then
 			float(foe.at + Vector3.new(0, foe.rig.scale * 2.2, 0), amount, foe.mood and MOODS[foe.mood][1] or color, false)
 			return
@@ -370,6 +394,10 @@ local handle = {
 	end,
 	line = Moves.line,
 	wave = Moves.wave,
+	weapon = function(id, held, count)
+		play("gear")
+		Hud.weapon(id, held, count)
+	end,
 	gear = function(id, tier, kept, coins)
 		local info, name = Combat.Gear[id], Combat.Tiers[tier]
 		if kept then

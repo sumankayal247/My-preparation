@@ -164,6 +164,18 @@ end
 function Hud.canDodge()
 	return os.clock() >= dodgeEnds
 end
+-- the player's own weapon: the biggest button, as it's used the most
+local attack, attackRing, _, attackNote = Kit.orb(gui, 92, rgb(255, 84, 84), "⚔")
+attack.Visible = false
+Hud.attack = attack
+function Hud.showAttack(on, weapon)
+	attack.Visible = on
+	if on then
+		attackRing.BackgroundColor3 = Config.Tiers[Combat.Tiers[Combat.Weapons[weapon].tier]].color:Lerp(rgb(255, 84, 84), 0.45)
+		attackNote.Text = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled and "CLICK" or "ATTACK"
+	end
+end
+
 function Hud.fighting(on, beast)
 	special.Visible, dodge.Visible = on, on
 	if not on then
@@ -252,6 +264,22 @@ local function portrait(parent, name, props, form)
 	return view, beast, rig
 end
 
+-- a weapon turned so that all of it fits
+local function weaponView(parent, id, props)
+	local view = make("ViewportFrame", parent, { BackgroundTransparency = 1, Ambient = rgb(200, 200, 210), LightColor = rgb(255, 250, 235), LightDirection = Vector3.new(0.4, -1, 0.8) })
+	for key, value in props do
+		view[key] = value
+	end
+	local model = Build.mesh(id, CFrame.Angles(0, math.pi, 0) * CFrame.Angles(0, 0, 0.72), 1, view, { Glow = Combat.Weapons[id].glow })
+	if model then
+		local box, size = model:GetBoundingBox()
+		local middle = box.Position
+		-- the box lies along the weapon, so its longest side decides
+		view.CurrentCamera = make("Camera", view, { FieldOfView = 25, CFrame = CFrame.lookAt(middle + Vector3.new(0, 0, -1) * math.max(size.X, size.Y, size.Z) * 1.75, middle) })
+	end
+	return view, model
+end
+
 local book, bookTitle, bookIcon, close = Kit.window(gui, Vector2.new(640, 420))
 Kit.setIcon(bookIcon, "🐾")
 bookTitle.Size = UDim2.new(1, -350, 0, 26)
@@ -272,6 +300,79 @@ end)
 local grid = make("ScrollingFrame", book, { Position = UDim2.new(0, 12, 0, 54), Size = UDim2.new(1, -24, 1, -64), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, ScrollBarImageColor3 = GOLD, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y })
 make("UIGridLayout", grid, { CellSize = UDim2.new(1 / 3, -10, 0, 108), CellPadding = UDim2.fromOffset(9, 9), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
 make("UIPadding", grid, { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) })
+
+-- the team above the cards: tap a slot, then the beast that should fill it
+local slotRow = make("Frame", book, { Position = UDim2.fromOffset(12, 54), Size = UDim2.new(1, -24, 0, 42), BackgroundTransparency = 1 })
+local slotAt, slotButtons = 1, {}
+local SLOT_NAMES = { "LEADER", "HELPER", "THIRD BEAST" }
+local function buyThird()
+	MarketplaceService:PromptGamePassPurchase(player, Config.Passes.Trio)
+end
+for slot = 1, 3 do
+	local b = round(make("TextButton", slotRow, { Text = "", Name = "Slot" .. slot, BackgroundColor3 = Kit.CARD, AutoButtonColor = true }))
+	local item = { b = b, ring = outline(b, INK, 2.5), icon = Kit.icon(b, nil, { Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(32, 32) }) }
+	item.role = text(b, { Position = UDim2.fromOffset(42, 5), Size = UDim2.new(1, -48, 0, 12), TextXAlignment = LEFT, TextColor3 = GOLD, Text = SLOT_NAMES[slot] })
+	item.name = text(b, { Position = UDim2.fromOffset(42, 19), Size = UDim2.new(1, -48, 0, 17), TextXAlignment = LEFT, Text = "" })
+	slotButtons[slot] = item
+	b.Activated:Connect(function()
+		play("swap")
+		if item.locked then
+			buyThird()
+		else
+			slotAt = slot
+			Hud.refresh()
+		end
+	end)
+end
+
+-- the team on screen: tap a helper and it takes the lead, with its own power and special move
+local crew = make("Frame", gui, { Name = "Crew", Position = UDim2.fromOffset(12, 99), Size = UDim2.fromOffset(160, 46), BackgroundTransparency = 1, Visible = false })
+local crewSpots = {}
+for slot = 1, 3 do
+	local size = slot == 1 and 46 or 40
+	local b = round(make("TextButton", crew, { Text = "", Name = "Crew" .. slot, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, slot == 1 and 0 or 6 + (slot - 1) * 46, 0.5, 0), Size = UDim2.fromOffset(size, size), BackgroundColor3 = Kit.NIGHT, AutoButtonColor = true }), Kit.ROUND)
+	local item = { b = b, ring = outline(b, slot == 1 and GOLD or rgb(150, 170, 230), slot == 1 and 3 or 2.5) }
+	item.lock = Kit.icon(b, "🔒", { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62), Visible = false })
+	crewSpots[slot] = item
+	Kit.press(b)
+	b.Activated:Connect(function()
+		if item.lock.Visible then
+			play("swap")
+			buyThird()
+		elseif slot == 1 then
+			Hud.book()
+		elseif item.beast then
+			Hud.onEquip(item.beast, 1)
+			pop(crewSpots[1].b)
+		end
+	end)
+end
+function Hud.showTeam(data, team, locked)
+	crew.Visible = data.step >= 4 and team[2] ~= nil and not player:GetAttribute("Duel")
+	for slot, item in crewSpots do
+		local name = team[slot]
+		local form = name and (data.forms[name] or 1)
+		if item.beast ~= name or item.form ~= form then
+			if item.view then
+				item.view:Destroy()
+			end
+			item.beast, item.form = name, form
+			item.view = name and portrait(item.b, name, { Size = UDim2.fromScale(1, 1) }, form) or nil
+			if name then
+				item.b.BackgroundColor3 = Config.Tiers[Config.Creatures[name].tier].color:Lerp(Kit.NIGHT, 0.55)
+				round(item.view, Kit.ROUND)
+			end
+		end
+		item.lock.Visible = slot == 3 and locked and name == nil
+		item.b.Visible = name ~= nil or item.lock.Visible
+		if item.lock.Visible then
+			item.b.BackgroundColor3 = Kit.NIGHT
+		end
+	end
+end
+player:GetAttributeChangedSignal("Duel"):Connect(function()
+	Hud.refresh()
+end)
 
 local cards = {}
 local latest -- the last data from the server
@@ -300,7 +401,7 @@ local function buildCards()
 					Hud.toast("You haven't hatched this one yet.")
 				end
 			elseif Hud.onEquip then
-				Hud.onEquip(name)
+				Hud.onEquip(name, slotAt)
 			end
 		end)
 	end
@@ -309,10 +410,31 @@ end
 function Hud.update(data, packs)
 	Wardrobe.update(data, packs)
 	Chart.update(data)
+	local slots = Rules.slots(packs)
+	local team = Rules.team(data, slots, Config)
+	local third = slots > 2 or Config.Passes.Trio > 0 -- without the pass on sale there is nothing to show
+	Hud.showTeam(data, team, third and slots < 3)
+	slotAt = slotAt <= slots and slotAt or 1
+	slotRow.Visible = picking == nil
+	grid.Position = UDim2.fromOffset(12, picking and 54 or 104)
+	grid.Size = UDim2.new(1, -24, 1, picking and -64 or -114)
+	for slot, item in slotButtons do
+		local name, count = team[slot], third and 3 or 2
+		item.locked = slot > slots
+		item.b.Visible = slot <= count
+		item.b.Position = UDim2.new((slot - 1) / count, slot > 1 and 4 or 0, 0, 0)
+		item.b.Size = UDim2.new(1 / count, -6, 1, 0)
+		item.b.BackgroundColor3 = name and Config.Tiers[Config.Creatures[name].tier].color:Lerp(Kit.NIGHT, 0.6) or item.locked and GREEN:Lerp(Kit.NIGHT, 0.35) or Kit.CARD
+		item.name.Text = item.locked and "Unlock" or name or "Hatch one more"
+		Kit.setIcon(item.icon, item.locked and "🔒" or name and Combat.Elements[Combat.Moves[name].element].icon or "🥚")
+		item.ring.Color = slot == slotAt and rgb(130, 255, 110) or INK
+		item.ring.Thickness = slot == slotAt and 4 or 2.5
+	end
 	for name, card in cards do
 		local info = Config.Creatures[name]
 		local level = data.creatures[name]
-		local equipped = data.equipped == name
+		local slot = table.find(team, name)
+		local equipped = slot == slotAt
 		if picking then
 			equipped = (picking == "podium" and Rules.star(data, Config) or Rules.showcase(data, Config)[tonumber(picking)]) == name
 		end
@@ -325,9 +447,10 @@ function Hud.update(data, packs)
 		card.view.ImageColor3 = level and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
 		card.view.ImageTransparency = level and 0 or 0.25
 		card.title.Text = level and `{Config.Forms[form].name} {name} Lv.{level}` or "???"
-		card.detail.Text = level and `{equipped and (picking and "ON SHOW" or "IN USE") or info.tier}  ·  {Journey.short(Journey.beastPower(data, name, Config))} power` or info.tier
-		card.ring.Color = equipped and rgb(130, 255, 110) or card.tier.color
-		card.ring.Thickness = equipped and 5 or 3
+		card.detail.Text = level and `{(equipped or slot and not picking) and (picking and "ON SHOW" or slot == 1 and "LEADER" or "HELPER") or info.tier}  ·  {Journey.short(Journey.beastPower(data, name, Config))} power` or info.tier
+		local inTeam = slot and not picking
+		card.ring.Color = equipped and rgb(130, 255, 110) or inTeam and rgb(120, 200, 255) or card.tier.color
+		card.ring.Thickness = (equipped or inTeam) and 5 or 3
 	end
 	local found = 0
 	for name in data.creatures do
@@ -370,7 +493,7 @@ function Hud.pick(place)
 		Hud.refresh()
 	end
 end
-bookButton.Activated:Connect(function()
+function Hud.book()
 	play("swap")
 	local was = book.Visible
 	Hud.open(nil)
@@ -379,7 +502,8 @@ bookButton.Activated:Connect(function()
 		toggleBook(true)
 		Hud.refresh()
 	end
-end)
+end
+bookButton.Activated:Connect(Hud.book)
 close.Activated:Connect(function()
 	toggleBook(false)
 end)
@@ -393,6 +517,36 @@ end)
 
 -- hatching reveal
 local reveal
+-- a found or bought weapon, shown for a moment without stopping the game
+local found
+function Hud.weapon(id, held, count)
+	if found then
+		found:Destroy()
+	end
+	local info = Combat.Weapons[id]
+	local name = Combat.Tiers[info.tier]
+	local color = Config.Tiers[name].color
+	local card = make("TextButton", gui, { Text = "", Name = "WeaponCard", AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(190, 178), BackgroundTransparency = 1, ZIndex = 5 })
+	found = card
+	if info.tier >= 3 then
+		Kit.rays(card, color:Lerp(PAPER, 0.3), 260 + info.tier * 30, { ZIndex = 0 })
+	end
+	local plate = Kit.plate(card, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color:Lerp(Kit.NIGHT, 0.5) }, color, 4, UDim.new(0, 18))
+	Kit.rays(plate, PAPER, 150, { Position = UDim2.new(0.5, 0, 0, 62) })
+	local view = weaponView(card, id, { Size = UDim2.new(1, 0, 0, 112), Position = UDim2.fromOffset(0, 6), ZIndex = 2 })
+	title(card, { Position = UDim2.fromOffset(8, 116), Size = UDim2.new(1, -16, 0, 23), Text = info.title, ZIndex = 3 })
+	title(card, { Position = UDim2.fromOffset(8, 139), Size = UDim2.new(1, -16, 0, 15), Text = name, TextColor3 = color:Lerp(PAPER, 0.35), ZIndex = 3 }, 1.5)
+	text(card, { Position = UDim2.fromOffset(8, 156), Size = UDim2.new(1, -16, 0, 14), Text = held and "Now in your hand!" or count > 1 and `You have {count}. Brynn buys spares` or "In your bag: tap the sword badge", TextColor3 = MUTED, ZIndex = 3 })
+	pop(card)
+	pop(view)
+	card.Activated:Connect(function()
+		card:Destroy()
+	end)
+	task.delay(info.tier >= 4 and 5 or 2.8, function()
+		card:Destroy()
+	end)
+end
+
 function Hud.hatch(name, level, isNew, kind, form)
 	form = form or 1
 	if reveal then
@@ -730,7 +884,76 @@ local function friendRow(other)
 	end)
 end
 
+-- a row with the weapon itself in the round seat
+local function weaponRow(id, note, button, onPress, sure)
+	local info = Combat.Weapons[id]
+	local item = row(`⚔ {info.title}`, note, nil, button, Config.Tiers[Combat.Tiers[info.tier]].color, onPress, sure)
+	for _, seat in item:GetChildren() do
+		if seat:IsA("Frame") and seat.Size == UDim2.fromOffset(40, 40) then
+			for _, icon in seat:GetChildren() do
+				if icon:IsA("GuiObject") then
+					icon:Destroy()
+				end
+			end
+			weaponView(seat, id, { Size = UDim2.fromScale(1, 1) })
+		end
+	end
+	return item
+end
+local function weaponNote(id)
+	local info = Combat.Weapons[id]
+	return `{Combat.Tiers[info.tier]} · +{math.round(Combat.weaponGain(id, Config.BiteEvery) * 100)}% damage · {Combat.Kinds[info.kind].text}`
+end
+local function bag(data)
+	weaponRow(data.weapon, weaponNote(data.weapon), "In hand")
+	for _, id in Combat.WeaponOrder do
+		if data.weapons[id] and id ~= data.weapon then
+			weaponRow(id, weaponNote(id), "Use", function()
+				play("gear")
+				Hud.onSkill("hold", id)
+			end)
+		end
+	end
+end
+
 local PANELS = {
+	smith = function(data)
+		heading("⚔", "Brynn, the Weaponsmith")
+		local income = Rules.base(data, Config)
+		weaponRow(data.weapon, weaponNote(data.weapon), "In hand")
+		local copies, worth = 0, 0
+		for id, count in data.weapons do
+			copies += count - 1
+			worth += (count - 1) * Journey.weaponWorth(data.stage, Combat.Weapons[id].tier, income)
+		end
+		if copies > 0 then
+			row(`💰 Sell all {copies} extra copies`, "Keeps one of each weapon", nil, `+{Journey.short(worth)}`, GREEN, function()
+				play("upgrade")
+				Hud.onShop("copies:all")
+			end, true)
+		end
+		for _, id in Combat.WeaponOrder do
+			local spare = Combat.spare(data, id)
+			if spare > 0 then
+				weaponRow(id, `{Combat.Tiers[Combat.Weapons[id].tier]} · {spare} to sell`, `+{Journey.short(Journey.weaponWorth(data.stage, Combat.Weapons[id].tier, income))}`, function()
+					play("upgrade")
+					Hud.onShop("sell:" .. id)
+				end, true)
+			end
+		end
+		reading("💎 For sale today", "New designs every day. Prices grow with you. God weapons are never sold: they only hide in chests.")
+		for tier, id in Journey.weaponStock(today()) do
+			local price = Journey.weaponPrice(data.stage, tier, income)
+			weaponRow(id, weaponNote(id), `💰 {Journey.short(price)}`, data.coins >= price and function()
+				Hud.onShop("buy:" .. id)
+			end or nil, true)
+		end
+		local odds = {}
+		for tier, percent in Combat.ChestOdds do
+			table.insert(odds, `{Combat.Tiers[tier]} {percent}%`)
+		end
+		reading("🎁 Chances in a hidden chest", table.concat(odds, " · "))
+	end,
 	friends = function(data)
 		heading("👥", "Play together")
 		if invites == nil then
@@ -820,6 +1043,7 @@ local PANELS = {
 				Hud.onSkill("learn", points >= 5 and id .. "5" or id)
 			end or nil)
 		end
+		bag(data)
 		for _, id in Combat.GearOrder do
 			local info, item = Combat.Gear[id], data.gear[id]
 			if item then
@@ -998,20 +1222,33 @@ function Hud.dressJump(jump)
 	local _, _, note = Kit.jewel(jump, rgb(120, 225, 150), "⬆")
 	note.Text = "JUMP"
 	Kit.press(jump)
+	-- small, above the attack button; Roblox puts it back whenever the screen changes
+	local function fit()
+		local small = math.min(camera.ViewportSize.X, camera.ViewportSize.Y) <= 500
+		local size = small and 52 or 74
+		local at = small and UDim2.new(1, -44 - size / 2, 1, -152 - size / 2) or UDim2.new(1, -78 - size / 2, 1, -222 - size / 2)
+		if jump.Position ~= at or jump.Size ~= UDim2.fromOffset(size, size) then
+			jump.Size, jump.Position = UDim2.fromOffset(size, size), at
+		end
+	end
+	fit()
+	jump:GetPropertyChangedSignal("Position"):Connect(fit)
+	jump:GetPropertyChangedSignal("Size"):Connect(fit)
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 end
 
--- keep the power button beside Roblox's own jump button, whatever the screen
+-- attack in the corner under the thumb, the others around it, whatever the screen
 local function layout()
 	local size = camera.ViewportSize
 	if not UserInputService.TouchEnabled then
-		power.Position = UDim2.new(0.5, 0, 1, -60)
-		special.Position, dodge.Position = UDim2.new(0.5, 88, 1, -60), UDim2.new(0.5, -82, 1, -60)
+		power.Position, attack.Position = UDim2.new(0.5, -45, 1, -60), UDim2.new(0.5, 46, 1, -66)
+		special.Position, dodge.Position = UDim2.new(0.5, 138, 1, -60), UDim2.new(0.5, -126, 1, -60)
 	elseif math.min(size.X, size.Y) <= 500 then
-		power.Position = UDim2.new(1, -144, 1, -56)
-		special.Position, dodge.Position = UDim2.new(1, -120, 1, -142), UDim2.new(1, -226, 1, -50)
+		power.Position, attack.Position = UDim2.new(1, -240, 1, -54), UDim2.new(1, -66, 1, -66)
+		special.Position, dodge.Position = UDim2.new(1, -135, 1, -137), UDim2.new(1, -160, 1, -50)
 	else
-		power.Position = UDim2.new(1, -232, 1, -150)
-		special.Position, dodge.Position = UDim2.new(1, -170, 1, -252), UDim2.new(1, -318, 1, -140)
+		power.Position, attack.Position = UDim2.new(1, -306, 1, -108), UDim2.new(1, -110, 1, -116)
+		special.Position, dodge.Position = UDim2.new(1, -184, 1, -208), UDim2.new(1, -218, 1, -98)
 	end
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)

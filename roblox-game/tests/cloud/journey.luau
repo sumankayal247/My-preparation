@@ -98,9 +98,10 @@ boss.health, sa.safe = 0.3, os.clock() + 90 -- most of the fight is skipped, and
 check("boss falls", wait(25, function() return boss.dead end), boss.health)
 check("no new stage without the hunts", sa.data.stage == 1, sa.data.stage)
 warp(a, game_.plots[sa.plot].center + up)
+task.wait(0.7) -- the helpers' last bites
 boss.dead -= 100
 task.wait(0.4)
-check("boss returns", not boss.dead and boss.health == 1)
+check("boss returns", not boss.dead and boss.health == 1, `{boss.dead} {boss.health} {os.clock()} {a.Character.Humanoid.Health} {at(a)} {at(b)}`)
 sa.data.hunts = Journey.hunts(1)
 boss.health = 0.4
 warp(a, boss.at + Vector3.new(0, 18, 0))

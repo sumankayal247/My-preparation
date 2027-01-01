@@ -263,11 +263,11 @@ end
 -- what the trader sells; prices follow the buyer's stage, or what their home earns in `income`
 -- seconds when that is more, so buying eggs can never pay for itself at once
 Journey.Shop = {
-	{ id = "xp30", kind = "xp", minutes = 30, price = 70, income = 300 },
-	{ id = "power30", kind = "power", minutes = 30, price = 70, income = 300 },
-	{ id = "coins30", kind = "coins", minutes = 30, price = 100, income = 600 },
-	{ id = "egg", egg = "Cave", price = 150, income = 180, title = "Cave egg", note = "Hatches at once" },
-	{ id = "bossegg", egg = "Boss", price = 1500, income = 3600, title = "Boss egg", note = "Rare or better, one a day", daily = true },
+	{ id = "xp30", kind = "xp", minutes = 30, price = 300, income = 1500 },
+	{ id = "power30", kind = "power", minutes = 30, price = 300, income = 1500 },
+	{ id = "coins30", kind = "coins", minutes = 30, price = 450, income = 2400 },
+	{ id = "egg", egg = "Cave", price = 900, income = 1500, title = "Cave egg", note = "Hatches at once" },
+	{ id = "bossegg", egg = "Boss", price = 9000, income = 18000, title = "Boss egg", note = "Rare or better, one a day", daily = true },
 }
 
 function Journey.price(stage, item, income)
@@ -296,6 +296,46 @@ function Journey.buy(data, id, income, today)
 		end
 	end
 	return nil
+end
+
+-- the weaponsmith: dear to buy, cheap to sell, and both grow with the player. The best tier is never for sale
+local WEAPON_COINS = { 150, 700, 5000, 32000, 200000, 1.2e6, 8e6 }
+local WEAPON_HOURS = { 0.4, 2, 14, 90, 560, 3400, 22000 } -- of what the home earns
+Journey.SELL = 0.02
+function Journey.weaponPrice(stage, tier, income)
+	local coins, hours = WEAPON_COINS[tier], WEAPON_HOURS[tier]
+	return coins and math.ceil(math.max(Journey.coins(stage) * coins, income * hours * 3600)) or nil
+end
+function Journey.weaponWorth(stage, tier, income)
+	return math.ceil(Journey.weaponPrice(stage, math.min(tier, #WEAPON_COINS), income) * Journey.SELL * (tier > #WEAPON_COINS and 7 or 1))
+end
+-- one design of every tier each day, the other one tomorrow
+function Journey.weaponStock(today)
+	local list = {}
+	for tier = 1, #WEAPON_COINS do
+		list[tier] = Combat.Designs[tier][(today + tier) % 2 + 1]
+	end
+	return list
+end
+function Journey.buyWeapon(data, id, income, today)
+	local info = type(id) == "string" and Combat.Weapons[id]
+	if not info or Journey.weaponStock(today)[info.tier] ~= id then
+		return nil
+	end
+	local price = Journey.weaponPrice(data.stage, info.tier, income)
+	if data.coins < price then
+		return nil
+	end
+	data.coins -= price
+	return Combat.addWeapon(data, id), price
+end
+function Journey.sellWeapon(data, id, income)
+	if type(id) ~= "string" or not Combat.Weapons[id] or not Combat.takeWeapon(data, id) then
+		return nil
+	end
+	local coins = Journey.weaponWorth(data.stage, Combat.Weapons[id].tier, income)
+	data.coins += coins
+	return coins
 end
 
 -- one big hunt a day from the hunt master, for a boss egg. Unfinished work is kept for the next day

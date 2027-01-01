@@ -27,6 +27,7 @@ local function listen()
 			if k == "hurt" then hits += 1 elseif k == "perfect" then dodges += 1
 			elseif k == "level" then say("LEVEL " .. m[4]) task.wait(0.12) remotes.Skill.OnServerEvent:Fire(me, "learn", ({ "might", "vigor", "swift", "fortune" })[math.random(4)])
 			elseif k == "gear" then say(`gear: {Combat.Tiers[m[5]]} {m[4]} {m[6] and "worn" or "sold"}`)
+			elseif k == "weapon" then say("weapon: " .. m[4])
 			elseif k == "stage" then say(`STAGE {m[5]} opened`)
 			elseif k == "broken" then say("boss guard broken")
 			elseif k == "danger" or k == "line" or k == "wave" then table.insert(threats, { at = os.clock(), k = k, m = m }) end
@@ -77,7 +78,7 @@ local function fight(boss)
 		local goal = best.at + Vector3.new(math.cos(side), 0, math.sin(side)) * (4 + best.scale * 2)
 		local ok, left = step(goal, 16, 2)
 		if not ok then return end
-		if left < 14 then t0 = t0 or os.clock() end
+		if left < 14 then t0 = t0 or os.clock() if math.random() < 0.5 then remotes.Skill.OnServerEvent:Fire(me, "swing") end end
 		if t0 and os.clock() > (s.specialReady or 0) and math.random() < PROFILE.special * 0.05 then remotes.Skill.OnServerEvent:Fire(me, "special") specials += 1 end
 		for i = #threats, 1, -1 do
 			local th = threats[i]

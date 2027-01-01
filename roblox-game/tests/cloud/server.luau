@@ -82,7 +82,7 @@ local plot = game_.plots[sb.plot]
 sb.data.coins = 0 -- the borrowed Shade has been earning
 prompts[plot.prompt](b)
 check("cannot upgrade without coins", sb.data.house == 1)
-sb.data.coins = 200
+sb.data.coins = 650
 prompts[plot.prompt](a)
 check("cannot upgrade someone else's house", sb.data.house == 1)
 prompts[plot.prompt](b)

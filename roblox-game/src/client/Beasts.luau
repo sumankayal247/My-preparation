@@ -120,7 +120,11 @@ end
 
 -- beside each player -----------------------------------------------------
 
-local companions = {}
+-- one table a slot: the leader, then the helpers (two for everyone, three with the pass)
+local LOOKS = { { beast = "Beast", form = "Form" }, { beast = "Beast2", form = "Form2" }, { beast = "Beast3", form = "Form3" } }
+local slots = { {}, {}, {} }
+local companions = slots[1]
+local CROWD = 75 -- other players' helpers are drawn only this close
 local ground = RaycastParams.new()
 ground.FilterType = Enum.RaycastFilterType.Include
 ground.FilterDescendantsInstances = { workspace.Terrain, workspace:WaitForChild("Island") }
@@ -130,7 +134,17 @@ local function floorAt(position, fallback)
 	return hit and math.abs(hit.Position.Y - fallback) < 5 and hit.Position.Y or fallback
 end
 
-local function stepCompanion(other, pet, root, dt)
+-- where each slot runs, so they never stand in each other or hide their player
+local function place(slot, rig, lead)
+	if slot == 1 then
+		return Vector3.new(3 + rig.scale * 1.5, 0, 2.6)
+	elseif slot == 2 then
+		return Vector3.new(-3 - rig.scale * 1.5, 0, 2.6)
+	end
+	return Vector3.new(4 + lead * 3 + rig.scale * 1.5, 0, 4.6)
+end
+
+local function stepCompanion(other, pet, root, dt, slot, lead)
 	local rig = pet.rig
 	local humanoid = other.Character:FindFirstChildOfClass("Humanoid")
 	local aloft = humanoid ~= nil and humanoid.FloorMaterial == Enum.Material.Air
@@ -143,12 +157,14 @@ local function stepCompanion(other, pet, root, dt)
 	end
 	pet.aloft = aloft
 
-	local side = 3 + rig.scale * 1.5
-	local goal = root.CFrame * Vector3.new(side, 0, 2.6)
+	local goal = root.CFrame * place(slot, rig, lead)
 	local before = pet.at
-	if pet.prey then -- right up to what it's fighting, on its player's side
-		local away = (pet.at - pet.prey.at) * Vector3.new(1, 0, 1)
+	if pet.prey then -- right up to what it's fighting, with its player behind it
+		local away = (root.Position - pet.prey.at) * Vector3.new(1, 0, 1)
 		away = away.Magnitude > 0.5 and away.Unit or Vector3.zAxis
+		if slot > 1 then -- helpers come in from the sides
+			away = CFrame.Angles(0, slot == 2 and -1.15 or 1.15, 0) * away
+		end
 		goal = pet.prey.at + away * (pet.prey.scale * 1.7 + rig.scale * 1.7)
 	end
 	local flat = Vector3.new(goal.X, 0, goal.Z)
@@ -192,71 +208,104 @@ function Beasts.beside(other)
 	return companions[other]
 end
 
-local function dropCompanion(other)
-	companions[other].rig.model:Destroy()
-	companions[other] = nil
+local function dropCompanion(slot, other)
+	slots[slot][other].rig.model:Destroy()
+	slots[slot][other] = nil
+end
+
+-- one of a player's helpers by name, or nil
+function Beasts.helper(other, name)
+	for slot = 2, 3 do
+		local pet = slots[slot][other]
+		if pet and pet.rig.name == name then
+			return pet
+		end
+	end
+	return nil
+end
+
+local function stepSlot(slot, other, root, dt, eye, guardian, prey)
+	local mine = other == Players.LocalPlayer
+	local name = other:GetAttribute(LOOKS[slot].beast)
+	if slot > 1 and other:GetAttribute("Duel") then
+		name = nil -- duels are one against one
+	end
+	local pet = slots[slot][other]
+	local form, hat = other:GetAttribute(LOOKS[slot].form), other:GetAttribute("Hat")
+	local trail = slot == 1 and other:GetAttribute("Trail") or nil
+	if pet and (pet.rig.name ~= name or pet.form ~= form or pet.hat ~= hat or pet.trail ~= trail or not root) then
+		dropCompanion(slot, other)
+		pet = nil
+	end
+	if not name or not root then
+		return
+	end
+	local visible = other:GetAttribute("Invisible") ~= true and (root.Position - eye).Magnitude < ((slot == 1 or mine) and FAR * 1.2 or CROWD)
+	if not pet then
+		if slot > 1 and not visible then
+			return
+		end
+		local rig = Beasts.new(name, Config.Creatures[name].scale, nil, form, { hat = hat, trail = trail })
+		Build.aura(rig.model, name)
+		if not mine then -- others see what you have, in the color of its tier
+			local info = Config.Creatures[name]
+			Build.label(rig.model.PrimaryPart, `{Config.Forms[form or 1].name} {name}`, 2 + 3 * info.scale, Config.Tiers[info.tier].color)
+			rig.model.PrimaryPart.Label.Size = UDim2.new(5, 30, 0.9, 6)
+		end
+		local at = root.Position
+		pet = { rig = rig, form = form, hat = hat, trail = trail, at = Vector3.new(at.X, 0, at.Z), y = at.Y - 3, floor = at.Y - 3, yaw = 0, speed = 0, act = other:GetAttribute("Act") }
+		slots[slot][other] = pet
+	end
+	if visible ~= (pet.rig.model.Parent ~= nil) then
+		pet.rig.model.Parent = visible and workspace or nil
+	end
+	if not visible then
+		pet.at = Vector3.new(root.Position.X, 0, root.Position.Z)
+		return
+	end
+	-- it snaps at the Guardian, and joins in when its player steals or uses a power
+	local act = other:GetAttribute("Act")
+	if act ~= pet.act then
+		pet.act = act
+		pet.strike = os.clock() + (slot - 1) * 0.22 -- one after another, as their bites land
+	end
+	if pet.strike and os.clock() >= pet.strike then
+		pet.strike = nil
+		Beasts.attack(pet.rig)
+	end
+	pet.prey = prey
+	local close = (guardian - pet.at) * Vector3.new(1, 0, 1)
+	pet.foe = close.Magnitude < 32 and pet.speed < 9 and guardian * Vector3.new(1, 0, 1) or pet.prey and pet.speed < 9 and pet.prey.at or nil
+	if close.Magnitude < 32 and not pet.prey and os.clock() > (pet.rest or 0) then
+		pet.rest = os.clock() + 1.7 + math.random() * 0.6
+		Beasts.attack(pet.rig)
+	end
+	local lead = Config.Creatures[other:GetAttribute("Beast")]
+	stepCompanion(other, pet, root, dt, slot, lead and lead.scale or 1)
 end
 
 local function stepCompanions(dt, eye, guardian)
-	for other in companions do
-		if not other.Parent then
-			dropCompanion(other)
+	for slot, pets in slots do
+		for other in pets do
+			if not other.Parent then
+				dropCompanion(slot, other)
+			end
 		end
 	end
 	for _, other in Players:GetPlayers() do
-		local name = other:GetAttribute("Beast")
 		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
-		local pet = companions[other]
-		local form, hat, trail = other:GetAttribute("Form"), other:GetAttribute("Hat"), other:GetAttribute("Trail")
-		if pet and (pet.rig.name ~= name or pet.form ~= form or pet.hat ~= hat or pet.trail ~= trail or not root) then
-			dropCompanion(other)
-			pet = nil
-		end
-		if not name or not root then
-			continue
-		end
-		if not pet then
-			local rig = Beasts.new(name, Config.Creatures[name].scale, nil, form, { hat = hat, trail = trail })
-			Build.aura(rig.model, name)
-			if other ~= Players.LocalPlayer then -- others see what you have, in the color of its tier
-				local info = Config.Creatures[name]
-				Build.label(rig.model.PrimaryPart, `{Config.Forms[form or 1].name} {name}`, 2 + 3 * info.scale, Config.Tiers[info.tier].color)
-				rig.model.PrimaryPart.Label.Size = UDim2.new(5, 30, 0.9, 6)
-			end
-			local at = root.Position
-			pet = { rig = rig, form = form, hat = hat, trail = trail, at = Vector3.new(at.X, 0, at.Z), y = at.Y - 3, floor = at.Y - 3, yaw = 0, speed = 0, act = other:GetAttribute("Act") }
-			companions[other] = pet
-		end
-		local visible = other:GetAttribute("Invisible") ~= true and (root.Position - eye).Magnitude < FAR * 1.2
-		if visible ~= (pet.rig.model.Parent ~= nil) then
-			pet.rig.model.Parent = visible and workspace or nil
-		end
-		if not visible then
-			pet.at = Vector3.new(root.Position.X, 0, root.Position.Z)
-			continue
-		end
-		-- it snaps at the Guardian, and joins in when its player steals or uses a power
-		local act = other:GetAttribute("Act")
-		if act ~= pet.act then
-			pet.act = act
-			Beasts.attack(pet.rig)
-		end
-		pet.prey = Beasts.prey and Beasts.prey(root.Position) or nil
+		local prey = root and Beasts.prey and Beasts.prey(root.Position) or nil
 		local rival = other:GetAttribute("Duel")
 		if rival then -- in the ring it goes for the other one's beast
 			for against, theirs in companions do
 				if against.UserId == rival then
-					pet.prey = { at = theirs.at, scale = theirs.rig.scale }
+					prey = { at = theirs.at, scale = theirs.rig.scale }
 				end
 			end
 		end
-		local close = (guardian - pet.at) * Vector3.new(1, 0, 1)
-		pet.foe = close.Magnitude < 32 and pet.speed < 9 and guardian * Vector3.new(1, 0, 1) or pet.prey and pet.speed < 9 and pet.prey.at or nil
-		if close.Magnitude < 32 and not pet.prey and os.clock() > (pet.rest or 0) then
-			pet.rest = os.clock() + 1.7 + math.random() * 0.6
-			Beasts.attack(pet.rig)
+		for slot = 1, 3 do
+			stepSlot(slot, other, root, dt, eye, guardian, prey)
 		end
-		stepCompanion(other, pet, root, dt)
 	end
 end
 
@@ -297,7 +346,7 @@ local function stepSpots(dt, eye)
 			local now = os.clock()
 			if now > spot.nextShow then
 				spot.nextShow = now + math.random(7, 20)
-				if math.random() < 0.6 and not part:GetAttribute("Calm") then
+				if math.random() < 0.6 then
 					Beasts.attack(spot.rig)
 				else
 					Beasts.jump(spot.rig, 2)

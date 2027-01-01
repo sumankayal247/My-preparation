@@ -37,7 +37,7 @@ local function play(who, hours, seed)
 	local d = Rules.newData(Config)
 	d.step = 4
 	Journey.fillQuests(d, math.random)
-	local log = { first = {}, eggs = {}, count = 0, stage = {}, early = {}, edge = {}, gaps = { {}, {}, {} } }
+	local log = { first = {}, eggs = {}, count = 0, stage = {}, weapon = {}, rate = {}, early = {}, edge = {}, gaps = { {}, {}, {} } }
 	local t, day, nextTitan, nextChest = 0, 1, 525 + math.random(0, 899), 90
 	local mostOf = {}
 	local function pay(coins, xp)
@@ -76,6 +76,10 @@ local function play(who, hours, seed)
 			nextChest = t + 240 + math.random() * 200
 			pay(Journey.coins(d.stage) * 10, Journey.xp(d.stage) * 6)
 			quest("chest")
+			local tier = Combat.rollTier(math.random(), Combat.ChestOdds)
+			local id = Combat.Designs[tier][math.random(2)]
+			log.weapon[tier] = log.weapon[tier] or t / 3600
+			if not Combat.addWeapon(d, id) then Journey.sellWeapon(d, id, Rules.base(d, Config)) end
 		end
 		if t > nextTitan then
 			nextTitan += 900
@@ -124,6 +128,11 @@ local function play(who, hours, seed)
 	end
 	local function fightSeconds(hits, stage)
 		local dps = (1 / Config.BiteEvery + who.skill * (Combat.specialHits(d.level) + 0.8) / Combat.cooldown(d)) * 1.12 * 1.08
+		local team = Rules.team(d, who.trio and 3 or 2, Config)
+		for i, share in Config.Helpers do -- the second and third beast bite along
+			if team[i + 1] then dps += share / Config.BiteEvery * Journey.beastPower(d, team[i + 1], Config) / Journey.beastPower(d, d.equipped, Config) end
+		end
+		dps += Combat.swing(d.weapon) / Combat.Kinds[Combat.Weapons[d.weapon].kind].every * (0.35 + 0.5 * who.skill) -- their own blade, some of the time
 		return hits / Journey.edge(Journey.power(d, Config), stage) / dps
 	end
 	local function foe()
@@ -152,6 +161,10 @@ local function play(who, hours, seed)
 		if not again and Journey.conquer(d, zone) then
 			pay(Journey.coins(stage) * Journey.Worth.firstWin, Journey.xp(stage) * 10)
 			log.stage[d.stage] = t / 3600
+			local an = (d.earned - (log.lastEarned or 0)) / math.max(t - (log.lastStage or 0), 1) * 3600 -- coins an hour lately
+			log.lastEarned, log.lastStage = d.earned, t
+			local base = Rules.base(d, Config)
+			log.rate[d.stage] = { Journey.weaponPrice(d.stage, 2, base) / an, Journey.weaponPrice(d.stage, 3, base) / an, Journey.weaponPrice(d.stage, 4, base) / an }
 			log.edge[d.stage] = Journey.power(d, Config) / Journey.advised(d.stage)
 			hatch(Journey.bossEgg(stage), "new stage")
 		elseif math.random() < Journey.EggChance.boss then
@@ -212,6 +225,25 @@ for _, name in ORDER do
 		table.sort(list)
 		return table.concat(list, ", ")
 	end
+	local arms = {}
+	for tier = 2, 8 do
+		local times = {}
+		for _, log in logs do table.insert(times, log.weapon[tier] or math.huge) end
+		table.sort(times)
+		local mid = times[math.ceil(players / 2)]
+		table.insert(arms, `{Combat.Tiers[tier]} {show(mid < math.huge and mid or nil)}`)
+	end
+	print("  weapons from chests, half have one by: " .. table.concat(arms, "  "))
+	local rates = {}
+	for _, log in logs do
+		for stage, rate in log.rate do rates[stage] = rates[stage] or {} table.insert(rates[stage], rate) end
+	end
+	local worth = {}
+	for _, stage in { 2, 5, 9, 17, 33, 65, 100 } do
+		if rates[stage] and #rates[stage] * 2 >= players then table.sort(rates[stage], function(a, b) return a[1] < b[1] end) local r = rates[stage][math.ceil(#rates[stage] / 2)]
+			table.insert(worth, string.format("%d: %s/%s/%s", stage, show(r[1]), show(r[2]), show(r[3]))) end
+	end
+	print("  hours of all coins for an Uncommon/Rare/Epic weapon at stage " .. table.concat(worth, "  "))
 	print("  eggs in 15 min: " .. average("early"))
 	print("  eggs in all:    " .. average("eggs"))
 	print("  beasts in all:  " .. average("many"))
