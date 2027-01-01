@@ -54,7 +54,7 @@ export const CAREER_VARIATIONS = [
       ['Find whether a sorted array contains two values summing to target. Best first pattern?','Two pointers from both ends',['Nested loops over every pair','Depth-first search','A queue of all pairs'],'Sorted order lets pointer movement eliminate impossible pairs in one pass.',{diff:2,time:20}],
       ['Find the longest substring with no repeated characters. Which pattern is a strong fit?','Sliding window with a character set or map',['Binary search on each character','Merge sort','A min-heap'],'A moving window tracks the current contiguous substring and removes invalid leading characters.',{diff:2,time:25}],
       ['A stream asks for the next greater value to the right for each item. Which structure is commonly used?','Monotonic stack',['Queue','Hash set only','Disjoint-set union'],'A monotonic stack keeps unresolved candidates in an order that supports next-greater matching.',{diff:3,time:25}],
-      ['You repeatedly need the smallest item among many changing candidates. Best fit?','Min-heap',['Stack','普通 array scan every time','DFS recursion'],'A min-heap exposes the smallest item efficiently while supporting updates.',{diff:2,time:20}],
+      ['You repeatedly need the smallest item among many changing candidates. Best fit?','Min-heap',['Stack','Scanning the whole array every time','DFS recursion'],'A min-heap exposes the smallest item efficiently while supporting updates.',{diff:2,time:20}],
     ], 'Map problem wording to two pointers, windows, stacks and heaps.'),
   ...lesson('career-var-sql-logic', 'c-sql', 'explain', 'career-sql',
     'Read SQL filtering and NULL logic precisely',
