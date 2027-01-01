@@ -8,6 +8,14 @@ function t(id: string, subjectId: Topic['subjectId'], name: string, priorityBand
 }
 
 export const TOPICS: Topic[] = [
+  // ---------------- Career Preparation ----------------
+  t('c-programming', 'career', 'Programming fundamentals (JavaScript)', 'very-high', 'moderate', 'added', 'Foundation for every later technical track.', 'Variables, types, operators, control flow, functions, arrays, objects, scope, errors and asynchronous basics.'),
+  t('c-dsa', 'career', 'Data structures & algorithms', 'very-high', 'slow', 'added', 'Core coding interview skill.', 'Complexity, arrays, strings, hash maps, stacks, queues, linked lists, trees, graphs, searching and sorting.'),
+  t('c-sql', 'career', 'SQL & relational databases', 'very-high', 'moderate', 'added', 'Expected in many full-stack interviews.', 'SELECT, filtering, joins, grouping, subqueries, CTEs, constraints, indexes and transactions.'),
+  t('c-react', 'career', 'React, JavaScript & TypeScript', 'very-high', 'slow', 'added', 'Directly relevant to frontend/full-stack roles.', 'Components, props, state, hooks, forms, routing, API integration, rendering, performance, TypeScript and testing.'),
+  t('c-projects', 'career', 'Portfolio projects & engineering workflow', 'high', 'slow', 'added', 'Demonstrable work converts knowledge into interview evidence.', 'Two deployed projects with tests, README, screenshots, architecture notes, Git history and clear trade-offs.'),
+  t('c-interview', 'career', 'Technical interviews & communication', 'high', 'moderate', 'added', 'Turns skills into job-hunting readiness.', 'Problem explanation, debugging, JavaScript/React/SQL questions, project walkthroughs and mock interviews.'),
+
   // ---------------- Mathematics ----------------
   t('m-percentage', 'maths', 'Percentage', 'very-high', 'quick', 'revision-pack', 'Present in all five sampled papers; underpins profit/loss, interest and DI.', PACK),
   t('m-profit', 'maths', 'Profit, loss & discount', 'very-high', 'moderate', 'revision-pack', 'Present in all five sampled papers.', PACK),
