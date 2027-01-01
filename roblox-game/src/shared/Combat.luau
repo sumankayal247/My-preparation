@@ -40,6 +40,30 @@ Combat.Moves = {
 	Magmaw = { element = "Fire", name = "Magma Slam", text = "The ground splits and lava spikes rise" },
 	Infernyx = { element = "Fire", name = "Inferno Breath", text = "A long breath of dragon fire" },
 	Dreadlich = { element = "Shadow", name = "Soul Harvest", text = "A giant scythe that steals life" },
+	Pebblit = { element = "Nature", name = "Shell Quake", text = "Spins on its shell until the ground shakes" },
+	Hootlet = { element = "Storm", name = "Star Hoot", text = "A ring of stars that stuns all it meets" },
+	Bubblup = { element = "Spirit", name = "Bubble Burst", text = "Big bubbles that pop and slow foes" },
+	Tuskit = { element = "Fire", name = "Hot Hooves", text = "A burning charge straight through" },
+	Clawdle = { element = "Spirit", name = "Coral Crush", text = "Coral snaps shut like a giant claw" },
+	Gloombat = { element = "Shadow", name = "Echo Scream", text = "Waves of dark sound that heal you" },
+	Frosthorn = { element = "Spirit", name = "Winter Crown", text = "A forest of ice grows in a heartbeat" },
+	Emberwing = { element = "Fire", name = "Feather Storm", text = "Burning feathers rain from above" },
+	Stingrax = { element = "Nature", name = "Death Sting", text = "One stab, a lake of poison" },
+	Grimhorn = { element = "Fire", name = "Axe of Ruin", text = "Splits the ground in a burning line" },
+	Thornmaw = { element = "Nature", name = "Hungry Garden", text = "Jaws of thorns bite from below" },
+	Ironhide = { element = "Storm", name = "Iron Thunder", text = "Every stomp calls down lightning" },
+	Cerbervex = { element = "Fire", name = "Three Hells", text = "Three fire blasts, one from each head" },
+	Tempestrix = { element = "Storm", name = "Eye of the Storm", text = "A whirlwind full of lightning" },
+	Krakenox = { element = "Shadow", name = "The Deep Below", text = "Dark arms drag foes down and feed you" },
+	Hydravorn = { element = "Nature", name = "Five Poisons", text = "Five heads spit at once" },
+	Obsidior = { element = "Storm", name = "Shatterpoint", text = "Glass towers burst and shock all near" },
+	Nightmane = { element = "Shadow", name = "Nightmare Ride", text = "A wave of shadow fire that steals life" },
+	Leviathorn = { element = "Spirit", name = "Sky Flood", text = "The sea falls out of the clouds" },
+	Seraphex = { element = "Storm", name = "Judgement", text = "Six spears of light from heaven" },
+	Anubrax = { element = "Fire", name = "Weigh the Heart", text = "A falling sun finds the guilty" },
+	Voidmaw = { element = "Shadow", name = "Event Horizon", text = "A black hole swallows everything" },
+	Solarion = { element = "Fire", name = "Supernova", text = "A second sun is born and bursts" },
+	Ragnaroth = { element = "Storm", name = "End of Days", text = "Two swords and a sky full of thunder" },
 }
 Combat.SPECIAL_COOLDOWN = 8
 Combat.SPECIAL_REACH = 26 -- how far away its target may be
@@ -195,8 +219,24 @@ Combat.Weapons = {
 	StormTrident = { tier = 7, kind = "pole", title = "Storm Trident", glow = rgb(70, 245, 255) },
 	DawnSword = { tier = 8, kind = "sword", title = "Dawnbringer", glow = rgb(255, 235, 150) },
 	WorldHammer = { tier = 8, kind = "heavy", title = "Worldbreaker", glow = rgb(255, 140, 235) },
+	BoneClub = { tier = 1, kind = "heavy", title = "Bone Club", glow = rgb(255, 235, 190) },
+	WoodSpear = { tier = 1, kind = "pole", title = "Hunter's Spear", glow = rgb(255, 200, 130) },
+	Cutlass = { tier = 2, kind = "sword", title = "Pirate Cutlass", glow = rgb(255, 215, 120) },
+	BronzeMace = { tier = 2, kind = "heavy", title = "Bronze Mace", glow = rgb(255, 180, 100) },
+	EmberKatana = { tier = 3, kind = "sword", title = "Ember Katana", glow = rgb(255, 120, 45) },
+	ThornMace = { tier = 3, kind = "heavy", title = "Thorn Mace", glow = rgb(150, 255, 80) },
+	VenomFang = { tier = 4, kind = "sword", title = "Venom Fang", glow = rgb(120, 255, 60) },
+	MagmaMaul = { tier = 4, kind = "heavy", title = "Magma Maul", glow = rgb(255, 90, 20) },
+	PhoenixSpear = { tier = 5, kind = "pole", title = "Phoenix Spear", glow = rgb(255, 190, 60) },
+	GlacierAxe = { tier = 5, kind = "heavy", title = "Glacier Axe", glow = rgb(130, 225, 255) },
+	DemonScythe = { tier = 6, kind = "pole", title = "Demon Scythe", glow = rgb(255, 50, 40) },
+	PrismSaber = { tier = 6, kind = "sword", title = "Prism Saber", glow = rgb(255, 160, 245) },
+	StarMaul = { tier = 7, kind = "heavy", title = "Star Maul", glow = rgb(255, 240, 150) },
+	VoidKatana = { tier = 7, kind = "sword", title = "Void Katana", glow = rgb(190, 60, 255) },
+	GalaxyScythe = { tier = 8, kind = "pole", title = "Galaxy Scythe", glow = rgb(255, 130, 255) },
+	InfinityEdge = { tier = 8, kind = "sword", title = "Infinity Edge", glow = rgb(110, 210, 255) },
 }
--- strongest first, for lists; designs holds the two of each tier
+-- strongest first, for lists; designs holds the four of each tier
 Combat.WeaponOrder, Combat.Designs = {}, {}
 for id, info in Combat.Weapons do
 	table.insert(Combat.WeaponOrder, id)
@@ -207,8 +247,8 @@ table.sort(Combat.WeaponOrder, function(a, b)
 	local x, y = Combat.Weapons[a].tier, Combat.Weapons[b].tier
 	return x > y or (x == y and a < b)
 end)
-for _, pair in Combat.Designs do
-	table.sort(pair)
+for _, four in Combat.Designs do
+	table.sort(four)
 end
 -- what a hidden chest holds, in percent, shown to players as it is
 Combat.ChestOdds = { 74, 21.7, 4, 0.25, 0.04, 0.008, 0.0017, 0.0003 }

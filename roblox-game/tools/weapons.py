@@ -313,6 +313,282 @@ def weapons(M):
         cone(s, (0, 3.5, 0), (0, 4.6, 0), 0.24, 0.01, gold, 8)
         return {"Main": s, "Glow": g}
 
-    return {"WoodSword": wood_sword, "StoneHammer": stone_hammer, "IronSword": iron_sword, "HunterAxe": hunter_axe, "FrostSaber": frost_saber, "TideSpear": tide_spear,
+    # the second sixteen -----------------------------------------------------------------------
+
+    def halo(g, c, r, thick, n=12, full=1.0, flat=False):
+        for k in range(int(n * full)):
+            a, b = k / n * math.tau, (k + 0.8) / n * math.tau
+            at = (lambda t: (c[0] + math.cos(t) * r, c[1] + math.sin(t) * r, c[2])) if flat else (lambda t: (c[0] + math.cos(t) * r, c[1], c[2] + math.sin(t) * r))
+            cone(g, at(a), at(b), thick, thick, WHITE, 5)
+
+    def star(g, c, r, n=5, thick=0.3):
+        for k in range(n):
+            a = k / n * math.tau + math.pi / 2
+            cone(g, c, (c[0] + math.cos(a) * r, c[1] + math.sin(a) * r, c[2]), r * thick, 0.01, WHITE, 4)
+
+    def katana(s, g, base, top, bend, flat, edge, wide=0.42):
+        pts = [(-bend * (i / 9) ** 2, base + (top - base) * i / 9) for i in range(10)]
+        blade(s, line(pts, lambda t: wide if t < 0.88 else wide * (1 - t) / 0.12 + 0.02), 0.15, flat, edge)
+        if g:
+            tube(g, [(x + wide * 0.42, y, 0) for x, y in pts[:-1]], [0.05] * 9, WHITE, 5)
+        return pts
+
+    def bone_club():
+        s = Sculpt()
+        bone = (0.9, 0.85, 0.72)
+        tube(s, [(0, -0.9, 0), (0.05, 0.4, 0), (-0.04, 1.6, 0), (0, 2.6, 0)], [0.16, 0.14, 0.2, 0.3], bone, 9)
+        for x in (-1, 1):
+            orb(s, (x * 0.16, -0.98, 0), 0.2, bone)
+            s.add(lump((x * 0.3, 2.85, 0), (0.78, 0.85, 0.72), 2, 0.08, 3 + x), bone, True)
+        grip(s, -0.5, 0.45, 0.17, LEATHER)
+        for k in range(7):  # somebody's teeth
+            a = k * 2.4
+            cone(s, (math.cos(a) * 0.25, 2.0 + k * 0.13, math.sin(a) * 0.25), (math.cos(a) * 0.72, 2.12 + k * 0.14, math.sin(a) * 0.66), 0.1, 0.01, (1, 0.97, 0.9), 5)
+        ring(s, 1.7, 0.22, 0.05, (0.75, 0.3, 0.25))
+        return {"Main": s}
+
+    def wood_spear():
+        s = Sculpt()
+        tube(s, [(0, -2.1, 0), (0.05, -0.6, 0), (-0.05, 1, 0), (0, 2.8, 0)], [0.1, 0.12, 0.11, 0.1], WOOD, 8)
+        grip(s, -0.5, 0.45, 0.13, LEATHER)
+        flint = (0.45, 0.47, 0.55)
+        blade(s, [((-0.12, 2.6), (0.12, 2.6)), ((-0.36, 3.05), (0.34, 3.0)), ((-0.26, 3.5), (0.28, 3.55)), ((-0.01, 4.15), (0.01, 4.15))], 0.24, flint, mixc(flint, WHITE, 0.45), 0.34)
+        for y in (2.45, 2.57, 2.69):
+            ring(s, y, 0.13, 0.05, (0.85, 0.78, 0.62))
+        for k, c in enumerate(((0.9, 0.35, 0.25), (0.98, 0.85, 0.35))):
+            tube(s, [(0.1, 2.4, 0), (0.35, 2.0 - 0.1 * k, 0.1 * k), (0.42, 1.5 - 0.15 * k, 0.15 * k)], [0.02, 0.1, 0.01], c, 4)
+        return {"Main": s}
+
+    def cutlass():
+        s = Sculpt()
+        brass = (0.95, 0.7, 0.3)
+        grip(s, -0.5, 0.45, 0.12, (0.5, 0.12, 0.14), brass)
+        orb(s, (0, -0.6, 0), 0.18, brass)
+        for z in (-0.12, 0, 0.12):  # basket
+            tube(s, [(0.12, 0.55, z), (0.52, 0.4, z * 1.8), (0.6, -0.05, z * 2), (0.35, -0.5, z), (0, -0.6, 0)], [0.07] * 5, brass, 6)
+        cone(s, (0, 0.44, 0), (0, 0.6, 0), 0.4, 0.3, brass, 12)
+        pts = [(0.1 - 0.75 * (i / 8) ** 2, 0.55 + 3.0 * i / 8) for i in range(9)]
+        blade(s, line(pts, lambda t: 0.4 + 0.3 * t if t < 0.75 else 0.63 * (1 - t) / 0.25 + 0.02), 0.15, STEEL, (0.95, 0.97, 1), 0.28)
+        return {"Main": s}
+
+    def bronze_mace():
+        s = Sculpt()
+        bronze = (0.72, 0.46, 0.24)
+        cone(s, (0, -1, 0), (0, 2.5, 0), 0.13, 0.13, (0.3, 0.2, 0.17), 9)
+        grip(s, -0.55, 0.45, 0.145, (0.2, 0.34, 0.3))
+        orb(s, (0, -1.05, 0), 0.2, bronze)
+        s.add(lump((0, 2.75, 0), (0.85, 1.05, 0.85), 2, 0, 0), bronze, True)
+        for k in range(8):  # flanges
+            a = k / 8 * math.tau
+            d = Vector((math.cos(a), 0, math.sin(a)))
+            for p, q, w in (((0.3, 2.2), (0.85, 2.7), 0.2), ((0.3, 3.3), (0.85, 2.7), 0.2)):
+                cone(s, d * p[0] + Vector((0, p[1], 0)), d * q[0] + Vector((0, q[1], 0)), w, 0.07, mixc(bronze, WHITE, 0.25 * (k % 2)), 4)
+        cone(s, (0, 3.2, 0), (0, 3.8, 0), 0.22, 0.01, bronze, 7)
+        for y in (1.9, 2.1):
+            ring(s, y, 0.18, 0.06, GOLD)
+        return {"Main": s}
+
+    def ember_katana():
+        s, g = Sculpt(), Sculpt()
+        grip(s, -0.85, 0.45, 0.12, (0.14, 0.1, 0.12), (0.9, 0.3, 0.15))
+        cone(s, (0, 0.44, 0), (0, 0.56, 0), 0.42, 0.42, (0.3, 0.26, 0.28), 10)
+        ring(s, 0.5, 0.42, 0.05, GOLD, 16)
+        katana(s, g, 0.55, 4.2, 0.55, (0.3, 0.24, 0.27), (1, 0.55, 0.25), 0.36)
+        for k in range(3):
+            cone(g, (-0.24 - 0.05 * k, 1.3 + 0.8 * k, 0), (-0.5 - 0.12 * k, 1.75 + 0.85 * k, 0), 0.09, 0.01, WHITE, 5)
+        return {"Main": s, "Glow": g}
+
+    def thorn_mace():
+        s, g = Sculpt(), Sculpt()
+        vine, bark = (0.3, 0.55, 0.22), (0.36, 0.25, 0.16)
+        tube(s, [(0, -1.1, 0), (0.1, 0.1, 0.03), (-0.06, 1.3, -0.03), (0, 2.5, 0)], [0.14, 0.13, 0.15, 0.2], bark, 8)
+        grip(s, -0.5, 0.45, 0.16, (0.42, 0.55, 0.25))
+        tube(s, [(math.cos(a) * 0.2, -0.9 + a * 0.26, math.sin(a) * 0.2) for a in [k / 24 * 12.5 for k in range(25)]], [0.05] * 25, vine, 5)
+        s.add(lump((0, 2.9, 0), (1.15, 1.25, 1.15), 2, 0.12, 2), mixc(vine, BLACK, 0.25), False)
+        for k in range(16):
+            y = 1 - 2 * (k + 0.5) / 16
+            r, a = math.sqrt(1 - y * y), k * 2.4
+            d = Vector((math.cos(a) * r, y, math.sin(a) * r))
+            cone(s if k % 4 else g, Vector((0, 2.9, 0)) + d * 0.48, Vector((0, 2.9, 0)) + d * 1.08, 0.13, 0.01, (0.9, 0.86, 0.62) if k % 4 else WHITE, 5)
+        return {"Main": s, "Glow": g}
+
+    def venom_fang():
+        s, g = Sculpt(), Sculpt()
+        bone, green = (0.88, 0.9, 0.72), (0.14, 0.3, 0.2)
+        grip(s, -0.55, 0.45, 0.13, green, (0.5, 0.8, 0.4))
+        for z in (-1, 1):  # a snake's head bites the blade
+            cone(s, (0, 0.5, 0), (0.1, 0.85, z * 0.16), 0.3, 0.16, green, 7)
+            orb(g, (0.2, 0.78, z * 0.24), 0.085, WHITE)
+        tube(s, [(0, -0.55, 0), (-0.3, -0.85, 0), (-0.6, -0.65, 0), (-0.5, -0.35, 0)], [0.14, 0.12, 0.08, 0.01], green, 7)
+        pts = [(1.0 * math.sin(i / 10 * 2.2) * 0.75, 0.75 + 3.2 * i / 10) for i in range(11)]
+        blade(s, line(pts, lambda t: 0.62 * (1 - t) ** 0.6 + 0.02), 0.22, bone, WHITE, 0.3)
+        tube(g, [(x - 0.02, y, 0) for x, y in pts[:-2]], [0.13 * (1 - i / 10) + 0.02 for i in range(9)], WHITE, 5)
+        for k in range(3):
+            orb(g, (0.45 - 0.05 * k, 1.2 + 0.55 * k, 0.1), 0.1 - 0.02 * k, WHITE)
+        return {"Main": s, "Glow": g}
+
+    def magma_maul():
+        s, g = Sculpt(), Sculpt()
+        rock = (0.24, 0.17, 0.17)
+        cone(s, (0, -1.3, 0), (0, 2.6, 0), 0.14, 0.15, (0.34, 0.2, 0.15), 9)
+        grip(s, -0.6, 0.5, 0.16, (0.45, 0.18, 0.12))
+        orb(g, (0, 2.75, 0), 0.62, WHITE)
+        for k in range(11):  # cooled rock with fire between
+            y = 1 - 2 * (k + 0.5) / 11
+            r, a = math.sqrt(1 - y * y), k * 2.4
+            s.add(lump((math.cos(a) * r * 0.72, 2.75 + y * 0.55, math.sin(a) * r * 0.55), (0.72, 0.62, 0.62), 1, 0.2, k), mixc(rock, WHITE, 0.08 * (k % 3)), False)
+        for side in (-1, 1):
+            s.add(lump((side * 1.0, 2.75, 0), (0.55, 1.1, 1.0), 2, 0.16, 5 + side), rock, False)
+            cone(s, (side * 1.1, 3.1, 0), (side * 1.45, 3.6, 0), 0.2, 0.01, rock, 5)
+            cone(g, (side * 1.22, 2.75, 0), (side * 1.34, 2.75, 0), 0.3, 0.2, WHITE, 6)
+        for y in (1.9, 2.1):
+            ring(s, y, 0.19, 0.06, (0.6, 0.35, 0.2))
+        return {"Main": s, "Glow": g}
+
+    def phoenix_spear():
+        s, g = Sculpt(), Sculpt()
+        red, gold = (0.8, 0.2, 0.1), (1, 0.75, 0.3)
+        cone(s, (0, -2.3, 0), (0, 2.8, 0), 0.11, 0.11, (0.42, 0.1, 0.1), 9)
+        grip(s, -0.5, 0.5, 0.13, (0.2, 0.08, 0.08), gold)
+        cone(s, (0, -2.3, 0), (0, -2.8, 0), 0.16, 0.01, gold, 7)
+        for side in (-1, 1):  # wings open around the blade
+            for k in range(5):
+                tube(s, [(0, 2.55 + 0.05 * k, 0), (side * (0.75 - 0.08 * k), 2.55 + 0.25 * k, 0), (side * (1.2 - 0.14 * k), 3.05 + 0.34 * k, 0)], [0.11, 0.11, 0.01], red if k % 2 else gold, 5)
+        blade(s, [((-0.14, 2.8), (0.14, 2.8)), ((-0.36, 3.4), (0.36, 3.4)), ((-0.22, 4.2), (0.22, 4.2)), ((-0.01, 5.1), (0.01, 5.1))], 0.18, gold, (1, 0.96, 0.8), 0.26)
+        blade(g, [((-0.06, 2.9), (0.06, 2.9)), ((-0.14, 3.5), (0.14, 3.5)), ((-0.01, 4.6), (0.01, 4.6))], 0.24, WHITE, WHITE)
+        for k in range(3):  # tail feathers stream from the neck
+            tube(g, [(0, 2.5, 0), (-0.3 - 0.12 * k, 2.0, 0.12 * (k - 1)), (-0.35 - 0.2 * k, 1.35 - 0.12 * k, 0.2 * (k - 1))], [0.03, 0.09, 0.01], WHITE, 4)
+        return {"Main": s, "Glow": g}
+
+    def glacier_axe():
+        s, g = Sculpt(), Sculpt()
+        ice, deep, pale = (0.5, 0.78, 0.98), (0.18, 0.34, 0.62), (0.92, 0.98, 1)
+        cone(s, (0, -1.4, 0), (0, 3.3, 0), 0.13, 0.14, deep, 8)
+        grip(s, -0.55, 0.5, 0.155, (0.85, 0.9, 0.98), deep)
+        for side in (-1, 1):
+            f = lambda x, y: (side * x, 2.7 + y)
+            blade(s, [(f(0.05, -0.35), f(0.05, 0.4)), (f(0.5, -0.6), f(0.45, 0.75)), (f(0.95, -1.35), f(0.85, 1.35))], 0.32, ice, mixc(ice, deep, 0.4), 0.16)
+            blade(s, [(f(0.85, -1.3), f(0.78, 1.35)), (f(1.3, -0.85), f(1.25, 1.0)), (f(1.45, -0.1), f(1.45, 0.3))], 0.15, pale, WHITE, 0.25)
+            for k in range(3):
+                cone(g, (*f(0.35 + 0.1 * k, -0.25 + 0.28 * k), 0), (*f(1.0, -0.75 + 0.75 * k), 0), 0.22, 0.05, WHITE, 4)
+            for k in range(3):
+                cone(s, (*f(0.5 + 0.2 * k, -0.75 - 0.2 * k), 0), (*f(0.48 + 0.2 * k, -1.35 - 0.25 * k), 0), 0.1, 0.01, pale, 5)
+        for x, h in ((0, 1.1), (0.2, 0.7), (-0.2, 0.75)):
+            cone(s, (x, 3.1, 0), (x * 2, 3.3 + h, 0), 0.16, 0.01, ice, 5)
+        return {"Main": s, "Glow": g}
+
+    def demon_scythe():
+        s, g = Sculpt(), Sculpt()
+        iron, red = (0.18, 0.12, 0.15), (0.7, 0.1, 0.14)
+        tube(s, [(0.12, -2.2, 0), (-0.08, -0.6, 0), (0, 0.7, 0), (0.12, 2.1, 0), (0, 3.6, 0)], [0.1, 0.13, 0.13, 0.13, 0.15], iron, 8)
+        grip(s, -0.5, 0.5, 0.15, red, iron)
+        for size, up, tone in ((1, 0, red), (0.62, -0.75, iron)):  # two blades, one under the other
+            pts = [(0.05 + size * 2.4 * math.sin(a), 3.5 + up + size * 1.5 * (math.cos(a) - 1) + 0.1, 0) for a in [i / 10 * 1.8 for i in range(11)]]
+            pts = [(p[0], p[1]) for p in pts]
+            blade(s, line(pts, lambda t, size=size: size * (0.85 * (1 - t) ** 0.7) + 0.03), 0.18, tone, mixc(tone, WHITE, 0.55), 0.25)
+            tube(g, [(x, y + 0.03, 0) for x, y in pts[:-1]], [size * 0.13 * (1 - i / 10) + 0.07 for i in range(10)], WHITE, 5)
+        for side in (-1, 1):  # horned skull
+            tube(s, [(-0.1, 3.75, side * 0.2), (-0.35, 4.1, side * 0.45), (-0.2, 4.55, side * 0.55)], [0.13, 0.1, 0.01], (0.85, 0.78, 0.7), 6)
+            orb(g, (0.22, 3.62, side * 0.17), 0.09, WHITE)
+        s.add(lump((0, 3.6, 0), (0.7, 0.72, 0.66), 2, 0.08, 1), (0.85, 0.78, 0.7), True)
+        for k in range(4):
+            cone(s, (-0.1, 2.0 + 0.35 * k, 0), (-0.6, 2.3 + 0.38 * k, 0), 0.11, 0.01, red, 5)
+        return {"Main": s, "Glow": g}
+
+    def prism_saber():
+        s, g = Sculpt(), Sculpt()
+        white = (0.9, 0.92, 1)
+        grip(s, -0.75, 0.45, 0.13, (0.25, 0.22, 0.4), white)
+        cone(s, (0, -0.72, 0), (0, -1.15, 0), 0.19, 0.01, (0.6, 0.9, 1), 6)
+        tones = ((1, 0.5, 0.6), (1, 0.82, 0.45), (0.6, 0.95, 0.6), (0.5, 0.8, 1), (0.8, 0.6, 1))
+        for side in (-1, 1):
+            tube(s, [(0, 0.5, 0), (side * 0.5, 0.6, 0), (side * 0.85, 0.45, 0), (side * 1.0, 0.85, 0)], [0.14, 0.12, 0.09, 0.01], white, 7)
+        for k, tone in enumerate(tones):  # five shards, floating in a line
+            y = 0.75 + k * 0.78
+            w = 0.46 - 0.04 * k
+            blade(s, [((-w * 0.5, y), (w * 0.5, y)), ((-w, y + 0.3), (w, y + 0.42)), ((-w * 0.6, y + 0.72), (w * 0.2, y + 0.9 + (0.55 if k == 4 else 0)))], 0.22, tone, WHITE, 0.32)
+        blade(g, [((-0.07, 0.6), (0.07, 0.6)), ((-0.09, 2.5), (0.09, 2.5)), ((-0.01, 4.9), (0.01, 4.9))], 0.3, WHITE, WHITE)
+        gem(g, (0, 0.5, 0), 0.17, 1.4)
+        return {"Main": s, "Glow": g}
+
+    def star_maul():
+        s, g = Sculpt(), Sculpt()
+        night, silver = (0.14, 0.14, 0.34), (0.82, 0.86, 1)
+        cone(s, (0, -1.5, 0), (0, 2.6, 0), 0.14, 0.14, night, 10)
+        grip(s, -0.6, 0.55, 0.16, (0.36, 0.3, 0.62), silver)
+        orb(s, (0, -1.55, 0), 0.22, silver)
+        s.add(lump((0, 3.1, 0), (1.2, 1.2, 1.2), 2, 0, 0), night, True)
+        for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, -1)):  # a great star
+            d = Vector(d)
+            c = Vector((0, 3.1, 0))
+            cone(s, c + d * 0.4, c + d * (1.75 if d.x else 1.3), 0.46, 0.02, silver, 4)
+            cone(g, c + d * 0.55, c + d * 0.72, 0.5, 0.42, WHITE, 8)
+        for x in (-1, 1):
+            for y in (-1, 1):
+                for z in (-1, 1):
+                    d = Vector((x, y, z)).normalized()
+                    cone(s, Vector((0, 3.1, 0)) + d * 0.5, Vector((0, 3.1, 0)) + d * 1.02, 0.2, 0.01, GOLD, 4)
+        halo(g, (0, 3.1, 0), 1.5, 0.045, 18)
+        for y in (1.9, 2.15):
+            ring(s, y, 0.19, 0.06, GOLD)
+        return {"Main": s, "Glow": g}
+
+    def void_katana():
+        s, g = Sculpt(), Sculpt()
+        black, violet = (0.08, 0.06, 0.14), (0.5, 0.3, 0.8)
+        grip(s, -1.0, 0.45, 0.12, black, violet)
+        for k in range(6):  # a guard of claws
+            a = k / 6 * math.tau
+            tube(s, [(0, 0.5, 0), (math.cos(a) * 0.45, 0.52, math.sin(a) * 0.45), (math.cos(a + 0.4) * 0.66, 0.8, math.sin(a + 0.4) * 0.66)], [0.1, 0.09, 0.01], violet, 5)
+        pts = katana(s, g, 0.55, 4.9, 0.75, black, violet, 0.44)
+        for k in range(5):  # pieces of the blade are falling into somewhere else
+            x, y = pts[3 + k]
+            cone(s, (x - 0.35 - 0.05 * k, y, 0.05), (x - 0.5 - 0.1 * k, y + 0.3, 0.1), 0.1, 0.01, black, 4)
+            cone(g, (x - 0.55 - 0.08 * k, y + 0.25, -0.05), (x - 0.66 - 0.1 * k, y + 0.5, -0.1), 0.06, 0.01, WHITE, 4)
+        halo(g, (-0.1, 2.0, 0), 0.62, 0.04, 14, 0.75)
+        halo(g, (-0.3, 3.2, 0), 0.5, 0.035, 14, 0.75)
+        return {"Main": s, "Glow": g}
+
+    def galaxy_scythe():
+        s, g = Sculpt(), Sculpt()
+        deep, rose, gold = (0.16, 0.1, 0.36), (0.72, 0.36, 0.8), (1, 0.84, 0.45)
+        tube(s, [(0.1, -2.4, 0), (-0.08, -0.7, 0), (0, 0.7, 0), (0.1, 2.1, 0), (0, 3.7, 0)], [0.1, 0.13, 0.13, 0.13, 0.14], deep, 9)
+        grip(s, -0.55, 0.55, 0.155, (0.9, 0.86, 1), gold)
+        cone(s, (0.1, -2.4, 0), (0.16, -3.0, 0), 0.17, 0.01, gold, 7)
+        pts = [(2.9 * math.sin(a), 3.75 + 1.75 * (math.cos(a) - 1)) for a in [i / 13 * 2.0 for i in range(14)]]
+        blade(s, line(pts, lambda t: 0.95 * (1 - t) ** 0.65 + 0.03), 0.2, deep, rose, 0.24)
+        tube(g, [(x, y + 0.03, 0) for x, y in pts[:-1]], [0.15 * (1 - i / 13) + 0.07 for i in range(13)], WHITE, 5)
+        pts2 = [(-1.3 * math.sin(a), 3.75 + 1.0 * (math.cos(a) - 1)) for a in [i / 8 * 1.8 for i in range(9)]]
+        blade(s, line(pts2, lambda t: 0.5 * (1 - t) ** 0.65 + 0.02), 0.18, deep, rose, 0.24)
+        for z in (-1, 1):  # a spiral galaxy turns where the blades meet
+            for arm in range(3):
+                tube(g, [(math.cos(arm * 2.094 + a) * (0.12 + a * 0.17), 3.75 + math.sin(arm * 2.094 + a) * (0.12 + a * 0.17), z * 0.22) for a in [k / 8 * 3.2 for k in range(9)]], [0.07 - 0.006 * k for k in range(9)], WHITE, 5)
+        orb(g, (0, 3.75, 0), 0.3, WHITE)
+        ring(s, 3.2, 0.2, 0.07, gold)
+        for k, (x, y, r) in enumerate(((1.5, 4.25, 0.2), (2.4, 3.3, 0.16), (0.7, 4.6, 0.15), (-1.0, 4.3, 0.15))):
+            star(g, (x, y, 0), r, 4, 0.35)
+        return {"Main": s, "Glow": g}
+
+    def infinity_edge():
+        s, g = Sculpt(), Sculpt()
+        pearl, gold, sky = (0.95, 0.97, 1), (1, 0.8, 0.36), (0.45, 0.66, 1)
+        grip(s, -0.95, 0.5, 0.14, (0.16, 0.2, 0.42), gold)
+        cone(s, (0, -0.95, 0), (0, -1.4, 0), 0.22, 0.01, gold, 6)
+        n = 26  # the guard is the endless sign
+        at = lambda k: (1.15 * math.cos(k / n * math.tau) / (1 + math.sin(k / n * math.tau) ** 2), 0.85 + 1.25 * math.sin(k / n * math.tau) * math.cos(k / n * math.tau) / (1 + math.sin(k / n * math.tau) ** 2), 0.1 * math.sin(k / n * math.tau))
+        tube(s, [at(k) for k in range(n + 1)], [0.13] * (n + 1), gold, 7)
+        gem(g, (0, 0.85, 0), 0.24, 1.6)
+        for side in (-1, 1):  # two blades that never touch
+            blade(s, [((side * 0.1, 1.2), (side * 0.42, 1.2)), ((side * 0.12, 2.0), (side * 0.56, 2.1)), ((side * 0.1, 4.2), (side * 0.44, 4.0)), ((side * 0.09, 5.7), (side * 0.12, 5.7))][::1], 0.2, pearl if side > 0 else sky, WHITE, 0.28)
+            tube(s, [(side * 0.45, 1.25, 0), (side * 0.8, 1.7, 0), (side * 0.72, 2.3, 0)], [0.12, 0.09, 0.01], gold, 6)
+        blade(g, [((-0.07, 1.15), (0.07, 1.15)), ((-0.08, 4.0), (0.08, 4.0)), ((-0.01, 5.9), (0.01, 5.9))], 0.24, WHITE, WHITE)
+        for k, r in enumerate((0.85, 0.7, 0.55)):
+            halo(g, (0, 2.5 + k * 1.0, 0), r, 0.045, 14, 0.86)
+        return {"Main": s, "Glow": g}
+
+    more = {"BoneClub": bone_club, "WoodSpear": wood_spear, "Cutlass": cutlass, "BronzeMace": bronze_mace, "EmberKatana": ember_katana, "ThornMace": thorn_mace,
+            "VenomFang": venom_fang, "MagmaMaul": magma_maul, "PhoenixSpear": phoenix_spear, "GlacierAxe": glacier_axe, "DemonScythe": demon_scythe, "PrismSaber": prism_saber,
+            "StarMaul": star_maul, "VoidKatana": void_katana, "GalaxyScythe": galaxy_scythe, "InfinityEdge": infinity_edge}
+    return more | {"WoodSword": wood_sword, "StoneHammer": stone_hammer, "IronSword": iron_sword, "HunterAxe": hunter_axe, "FrostSaber": frost_saber, "TideSpear": tide_spear,
             "CrystalBlade": crystal_blade, "ShadowScythe": shadow_scythe, "SunSword": sun_sword, "ThunderHammer": thunder_hammer, "DragonAxe": dragon_axe, "BloodReaver": blood_reaver,
             "StormTrident": storm_trident, "MoonGlaive": moon_glaive, "DawnSword": dawn_sword, "WorldHammer": world_hammer}

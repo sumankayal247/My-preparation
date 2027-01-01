@@ -376,8 +376,8 @@ end
 do
 	local sum = 0
 	for _, percent in Combat.ChestOdds do sum += percent end
-	assert(math.abs(sum - 100) < 1e-9 and #Combat.ChestOdds == 8 and #Combat.WeaponOrder == 16, sum)
-	for tier = 1, 8 do assert(#Combat.Designs[tier] == 2) end
+	assert(math.abs(sum - 100) < 1e-9 and #Combat.ChestOdds == 8 and #Combat.WeaponOrder == 32, sum)
+	for tier = 1, 8 do assert(#Combat.Designs[tier] == 4) end
 	local d = Rules.newData(Config)
 	assert(d.weapon == Combat.STARTER and not Combat.takeWeapon(d, Combat.STARTER), "the one in the hand stays")
 	assert(Combat.addWeapon(d, "FrostSaber") and d.weapon == "FrostSaber" and not Combat.addWeapon(d, "FrostSaber") and not Combat.addWeapon(d, "TideSpear"))

@@ -466,6 +466,8 @@ function Style.Infernyx(p)
 	p.tuck("Leg", 0.55, 0.35, 0.5)
 end
 
+require("./Herd")(Style, GAITS, { mix = mix, ease = ease, bump = bump, step = step, bounce = bounce, fourLegs = fourLegs, tail = tail, curious = curious, haunt = haunt })
+
 -- height above the ground during a jump, for a jump of this height
 function Motion.jumpHeight(t, height)
 	local k = clamp((t - 0.14) / 0.7, 0, 1)

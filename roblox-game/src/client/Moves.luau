@@ -1,4 +1,4 @@
--- How every special move looks: twelve signatures put together from a few cheap shapes. Shapes are
+-- How every special move looks: signatures put together from a few cheap shapes. Shapes are
 -- moved by one stepper and removed by themselves; nothing here changes the rules.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -250,7 +250,7 @@ local function later(seconds, f, ...)
 	task.delay(seconds, f, ...)
 end
 
--- the twelve signatures: from is the beast's mouth, to the ground under its target ----------
+-- the first twelve signatures (the others are in Signatures.luau): from is the beast's mouth, to the ground under its target ----------
 
 local R = Combat.SPECIAL_RADIUS
 local Cast = {}
@@ -438,6 +438,8 @@ function Cast.Dreadlich(from, to, c, k)
 		Moves.shake = math.max(Moves.shake, 0.7)
 	end)
 end
+
+require(script.Parent.Signatures)(Cast, Moves, { shape = shape, animate = animate, ground = ground, later = later })
 
 -- from: where the beast's head is; near is how close the watcher stands, 0 to 1
 function Moves.cast(beast, from, to, rank, near)

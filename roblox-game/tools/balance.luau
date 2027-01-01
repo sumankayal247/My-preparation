@@ -77,7 +77,7 @@ local function play(who, hours, seed)
 			pay(Journey.coins(d.stage) * 10, Journey.xp(d.stage) * 6)
 			quest("chest")
 			local tier = Combat.rollTier(math.random(), Combat.ChestOdds)
-			local id = Combat.Designs[tier][math.random(2)]
+			local id = Combat.Designs[tier][math.random(#Combat.Designs[tier])]
 			log.weapon[tier] = log.weapon[tier] or t / 3600
 			if not Combat.addWeapon(d, id) then Journey.sellWeapon(d, id, Rules.base(d, Config)) end
 		end

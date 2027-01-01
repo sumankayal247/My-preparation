@@ -679,7 +679,7 @@ function Wild.begin(index)
 			dropCoin()
 		end
 	elseif info.name == "Invasion" then
-		local beast = ({ "Magmaw", "Infernyx", "Dreadlich" })[math.random(3)]
+		local beast = ({ "Magmaw", "Infernyx", "Dreadlich", "Obsidior", "Ragnaroth", "Solarion" })[math.random(6)]
 		addFoe({ beast = beast, scale = 4.2, title = "Titan " .. beast, boss = true, invader = true, zone = "Meadow", home = World.Titan })
 	end
 end

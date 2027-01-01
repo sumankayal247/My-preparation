@@ -1,6 +1,6 @@
 local rgb = Color3.fromRGB
 
-return {
+local config = {
 	PowerDuration = 10,
 	Cooldown = 40,
 	PassCooldown = 25,
@@ -65,6 +65,31 @@ return {
 		Magmaw = { power = "Climb", tier = "Mythical", income = 120, color = rgb(190, 85, 60), glow = rgb(255, 85, 20), scale = 1.08 },
 		Infernyx = { power = "Speed", tier = "Demigod", income = 320, color = rgb(215, 45, 45), glow = rgb(255, 120, 20), scale = 1.1 },
 		Dreadlich = { power = "Invisible", tier = "God", income = 900, color = rgb(90, 70, 150), glow = rgb(140, 255, 90), scale = 1.1 },
+		-- three more for every tier, sculpted by tools/herd.py and moved by Herd.luau
+		Pebblit = { power = "Climb", tier = "Common", income = 1, color = rgb(130, 200, 140), glow = rgb(120, 255, 190), scale = 0.62 },
+		Hootlet = { power = "Speed", tier = "Common", income = 1, color = rgb(140, 165, 230), glow = rgb(255, 240, 140), scale = 0.62 },
+		Bubblup = { power = "Invisible", tier = "Common", income = 1, color = rgb(90, 210, 190), glow = rgb(150, 240, 255), scale = 0.62 },
+		Tuskit = { power = "Speed", tier = "Uncommon", income = 3, color = rgb(175, 105, 70), glow = rgb(255, 130, 40), scale = 0.72 },
+		Clawdle = { power = "Climb", tier = "Uncommon", income = 3, color = rgb(245, 115, 85), glow = rgb(110, 255, 235), scale = 0.72 },
+		Gloombat = { power = "Invisible", tier = "Uncommon", income = 3, color = rgb(115, 80, 155), glow = rgb(230, 90, 255), scale = 0.72 },
+		Frosthorn = { power = "Invisible", tier = "Rare", income = 7, color = rgb(190, 215, 245), glow = rgb(130, 225, 255), scale = 0.78 },
+		Emberwing = { power = "Speed", tier = "Rare", income = 7, color = rgb(240, 95, 35), glow = rgb(255, 190, 50), scale = 0.78 },
+		Stingrax = { power = "Climb", tier = "Rare", income = 7, color = rgb(190, 140, 55), glow = rgb(140, 255, 70), scale = 0.78 },
+		Grimhorn = { power = "Speed", tier = "Epic", income = 16, color = rgb(150, 70, 50), glow = rgb(255, 90, 40), scale = 1 },
+		Thornmaw = { power = "Invisible", tier = "Epic", income = 16, color = rgb(185, 35, 95), glow = rgb(190, 255, 70), scale = 1 },
+		Ironhide = { power = "Climb", tier = "Epic", income = 17, color = rgb(135, 140, 170), glow = rgb(90, 200, 255), scale = 1 },
+		Cerbervex = { power = "Speed", tier = "Legendary", income = 45, color = rgb(95, 58, 68), glow = rgb(255, 70, 30), scale = 1.05 },
+		Tempestrix = { power = "Climb", tier = "Legendary", income = 45, color = rgb(195, 155, 105), glow = rgb(110, 190, 255), scale = 1.05 },
+		Krakenox = { power = "Invisible", tier = "Legendary", income = 45, color = rgb(135, 70, 170), glow = rgb(255, 110, 220), scale = 1.05 },
+		Hydravorn = { power = "Invisible", tier = "Mythical", income = 120, color = rgb(65, 145, 90), glow = rgb(190, 255, 50), scale = 1.08 },
+		Obsidior = { power = "Climb", tier = "Mythical", income = 120, color = rgb(70, 120, 130), glow = rgb(70, 235, 255), scale = 1.08 },
+		Nightmane = { power = "Speed", tier = "Mythical", income = 120, color = rgb(68, 58, 92), glow = rgb(175, 80, 255), scale = 1.08 },
+		Leviathorn = { power = "Climb", tier = "Demigod", income = 320, color = rgb(40, 150, 180), glow = rgb(120, 255, 245), scale = 1.1 },
+		Seraphex = { power = "Invisible", tier = "Demigod", income = 320, color = rgb(240, 240, 255), glow = rgb(255, 225, 130), scale = 1.1 },
+		Anubrax = { power = "Speed", tier = "Demigod", income = 320, color = rgb(50, 75, 120), glow = rgb(70, 220, 255), scale = 1.1 },
+		Voidmaw = { power = "Invisible", tier = "God", income = 900, color = rgb(78, 38, 120), glow = rgb(255, 70, 200), scale = 1.1 },
+		Solarion = { power = "Speed", tier = "God", income = 900, color = rgb(255, 205, 110), glow = rgb(255, 225, 110), scale = 1.1 },
+		Ragnaroth = { power = "Climb", tier = "God", income = 900, color = rgb(165, 50, 45), glow = rgb(110, 170, 255), scale = 1.1 },
 	},
 	-- any beast can hatch in a special form, worth more and stronger; bodies are recoloured
 	Forms = {
@@ -82,13 +107,13 @@ return {
 	-- hatch odds in percent. Beasts of a tier that is still asleep for a player are left out and the rest
 	-- share their part, so what a player sees is Journey.chances. A nest opens at stage `from`
 	Eggs = {
-		Meadow = { name = "Meadow egg", from = 1, tier = "Common", glow = rgb(150, 255, 90), odds = { Sparkit = 23, Mothkin = 23, Nibbin = 23, Spineback = 26.8, Voltfang = 2, Shade = 2, Razorclaw = 0.1, Venomire = 0.1 } },
-		Cave = { name = "Cave egg", from = 4, tier = "Epic", glow = rgb(90, 170, 255), odds = { Mothkin = 12, Nibbin = 12, Spineback = 53.4, Voltfang = 10.5, Shade = 10.5, Razorclaw = 0.75, Venomire = 0.74, Wraithcoil = 0.1, Magmaw = 0.009, Infernyx = 0.001 } },
-		Tower = { name = "Tower egg", from = 7, tier = "Mythical", glow = rgb(255, 140, 40), odds = { Spineback = 58, Voltfang = 19.36, Shade = 19.35, Razorclaw = 1.5, Venomire = 1.5, Wraithcoil = 0.26, Magmaw = 0.025, Infernyx = 0.004, Dreadlich = 0.001 } },
+		Meadow = { name = "Meadow egg", from = 1, tier = "Common", glow = rgb(150, 255, 90), share = { Common = 69, Uncommon = 26.8, Rare = 4, Epic = 0.2 } },
+		Cave = { name = "Cave egg", from = 4, tier = "Epic", glow = rgb(90, 170, 255), share = { Common = 24, Uncommon = 53.4, Rare = 21, Epic = 1.49, Legendary = 0.1, Mythical = 0.009, Demigod = 0.001 } },
+		Tower = { name = "Tower egg", from = 7, tier = "Mythical", glow = rgb(255, 140, 40), share = { Uncommon = 58, Rare = 38.71, Epic = 3, Legendary = 0.26, Mythical = 0.025, Demigod = 0.004, God = 0.001 } },
 		-- the very first boss leaves a sure Rare, so nobody's first visit ends without one
-		First = { name = "First win egg", from = 1, tier = "Rare", model = "Cave", glow = rgb(90, 170, 255), odds = { Voltfang = 50, Shade = 50 } },
+		First = { name = "First win egg", from = 1, tier = "Rare", model = "Cave", glow = rgb(90, 170, 255), share = { Rare = 100 } },
 		-- won from bosses; hatches on the spot
-		Boss = { name = "Boss egg", from = 1, tier = "Legendary", model = "Tower", glow = rgb(255, 60, 90), odds = { Voltfang = 36, Shade = 35.9, Razorclaw = 12.8, Venomire = 12.7, Wraithcoil = 2.35, Magmaw = 0.21, Infernyx = 0.032, Dreadlich = 0.008 } },
+		Boss = { name = "Boss egg", from = 1, tier = "Legendary", model = "Tower", glow = rgb(255, 60, 90), share = { Rare = 71.9, Epic = 25.5, Legendary = 2.35, Mythical = 0.21, Demigod = 0.032, God = 0.008 } },
 	},
 
 	-- cost to reach the level, and the coin multiplier it gives
@@ -106,3 +131,21 @@ return {
 	-- painted by tools/make_textures.py
 	Textures = { WorldMap = "rbxassetid://130188486702410", Cover = "rbxassetid://121471201643958", Cracks = "rbxassetid://123644285024621", Flake = "rbxassetid://119594051301435", Grime = "rbxassetid://105057092321795", Lava = "rbxassetid://73355783192490", Leaves = "rbxassetid://126763892005489", Moss = "rbxassetid://77673146015745", Petal = "rbxassetid://109732373929316", Puff = "rbxassetid://131377429684256", Ripple = "rbxassetid://85057778647842", Rune = "rbxassetid://137138453944204", Shaft = "rbxassetid://101288944891038", Streak = "rbxassetid://124715434828228" },
 }
+
+-- each egg gives every tier a share in percent, split evenly between that tier's species
+for _, egg in config.Eggs do
+	egg.odds = {}
+	for tier, share in egg.share do
+		local names = {}
+		for name, info in config.Creatures do
+			if info.tier == tier then
+				table.insert(names, name)
+			end
+		end
+		for _, name in names do
+			egg.odds[name] = share / #names
+		end
+	end
+end
+
+return config

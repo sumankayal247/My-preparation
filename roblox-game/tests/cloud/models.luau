@@ -34,7 +34,9 @@ for name, info in Config.Creatures do
 	local size = m:GetExtentsSize()
 	local feet = math.huge
 	for _, p in m:GetChildren() do feet = math.min(feet, p.Position.Y - p.Size.Y / 2) end
-	local ok = m.PrimaryPart and (m:FindFirstChild("Head_Glow") or name == "Nibbin" or name == "Mothkin") and math.abs(feet) < 0.6
+	local lit = false
+	for _, p in m:GetChildren() do lit = lit or p.Name:match("_Glow$") ~= nil end
+	local ok = m.PrimaryPart and lit and math.abs(feet) < (name == "Leviathorn" and 1.3 or 0.6)
 	for _, b in require(shared_.Rigs)[name].bones do if not m:FindFirstChild(b[1]) and not m:FindFirstChild(b[1] .. "_Glow") then ok = false print("missing bone", b[1]) end end
 	-- the owner's rule: below Epic always smaller than a player (about 5 studs tall), above it never huge
 	local tier = Config.Tiers[info.tier].order

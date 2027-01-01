@@ -378,19 +378,42 @@ local cards = {}
 local latest -- the last data from the server
 local POWER_ORDER = { Speed = 1, Invisible = 2, Climb = 3 }
 local picking -- the place a beast is being chosen for: "1" to "4" or "podium"
+local function paintCard(card, level)
+	if card.view then
+		card.view.ImageColor3 = level and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
+		card.view.ImageTransparency = level and 0 or 0.25
+	end
+end
+local function drawCard(name)
+	local card = cards[name]
+	if card.view then
+		card.view:Destroy()
+	end
+	card.view = portrait(card.card, name, { Size = UDim2.new(1, 0, 1, -34), Position = UDim2.fromOffset(0, 2) }, card.form)
+	paintCard(card, latest and latest.creatures[name])
+end
 local function buildCards()
-	for name, info in Config.Creatures do
+	local names = {}
+	for name in Config.Creatures do
+		table.insert(names, name)
+	end
+	table.sort(names, function(a, b)
+		local x, y = Config.Creatures[a], Config.Creatures[b]
+		local i, j = Config.Tiers[x.tier].order * 10 + POWER_ORDER[x.power], Config.Tiers[y.tier].order * 10 + POWER_ORDER[y.power]
+		return i < j or i == j and a < b
+	end)
+	for index, name in names do
+		local info = Config.Creatures[name]
 		local tier = Config.Tiers[info.tier]
-		local card = round(make("TextButton", grid, { Text = "", BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = true, LayoutOrder = tier.order * 10 + POWER_ORDER[info.power] }))
+		local card = round(make("TextButton", grid, { Text = "", BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = true, LayoutOrder = index }))
 		Kit.shade(card, tier.color:Lerp(PAPER, 0.15), tier.color:Lerp(Kit.INK, 0.72))
 		local ring = outline(card, tier.color, 3)
-		local view = portrait(card, name, { Size = UDim2.new(1, 0, 1, -34), Position = UDim2.fromOffset(0, 2) })
 		round(make("Frame", card, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 3, 1, -3), Size = UDim2.new(1, -6, 0, 34), BackgroundColor3 = INK, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 2 }), UDim.new(0, 9))
 		Kit.icon(card, Config.Powers[info.power].icon, { Position = UDim2.fromOffset(4, 3), Size = UDim2.fromOffset(28, 28), ZIndex = 3 })
 		Kit.icon(card, Combat.Elements[Combat.Moves[name].element].icon, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 3), Size = UDim2.fromOffset(28, 28), ZIndex = 3 })
 		local title = text(card, { Position = UDim2.new(0, 7, 1, -35), Size = UDim2.new(1, -14, 0, 17), Text = "", ZIndex = 3 })
 		local detail = text(card, { Position = UDim2.new(0, 7, 1, -18), Size = UDim2.new(1, -14, 0, 13), Text = "", TextColor3 = tier.color:Lerp(PAPER, 0.55), ZIndex = 3 })
-		cards[name] = { card = card, form = 1, ring = ring, view = view, title = title, detail = detail, tier = tier }
+		cards[name] = { card = card, form = 1, ring = ring, title = title, detail = detail, tier = tier }
 		card.Activated:Connect(function()
 			if picking then
 				if latest and latest.creatures[name] then
@@ -405,6 +428,14 @@ local function buildCards()
 			end
 		end)
 	end
+	task.spawn(function() -- the models come a few each frame, top of the page first, so opening never stutters
+		for index, name in names do
+			drawCard(name)
+			if index % 2 == 0 then
+				task.wait()
+			end
+		end
+	end)
 end
 
 function Hud.update(data, packs)
@@ -441,11 +472,11 @@ function Hud.update(data, packs)
 		local form = data.forms[name] or 1
 		if form ~= card.form then
 			card.form = form
-			card.view:Destroy()
-			card.view = portrait(card.card, name, { Size = UDim2.new(1, 0, 1, -34), Position = UDim2.fromOffset(0, 2) }, form)
+			if card.view then
+				drawCard(name)
+			end
 		end
-		card.view.ImageColor3 = level and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
-		card.view.ImageTransparency = level and 0 or 0.25
+		paintCard(card, level)
 		card.title.Text = level and `{Config.Forms[form].name} {name} Lv.{level}` or "???"
 		card.detail.Text = level and `{(equipped or slot and not picking) and (picking and "ON SHOW" or slot == 1 and "LEADER" or "HELPER") or info.tier}  ·  {Journey.short(Journey.beastPower(data, name, Config))} power` or info.tier
 		local inTeam = slot and not picking

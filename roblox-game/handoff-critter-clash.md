@@ -84,18 +84,19 @@ Session rules:
 
 ## 8. Data & facts (exact)
 - Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
-- Game's current Roblox name: "Critter Clash: Beast RPG". Visibility: PRIVATE. Latest version: 52, sent as Published (players still can't join: the game is private).
+- Game's current Roblox name: "Critter Clash: Beast RPG". Visibility: PRIVATE. Latest version: 54, sent as Published (players still can't join: the game is private).
 - API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
 
 - Looks (version 28): `shared/Style.luau` lists 7 hats, 6 trails, 4 home themes; 6 are earned by playing, 11 come in 3 packs. Window: Beasts > Style, or Mira's shop (`client/Wardrobe.luau`). Packs and Quick Powers stay hidden until their pass numbers are set in `Config.Passes`; the API key can't create passes (403), so the user makes them (text, prices and images in `store/`) and sends the numbers. Real purchases are untested until then.
-- Beasts, tiers, egg odds, special forms: `Config.luau` is the truth (12 beasts; commons are small and cute, each tier up is fiercer; good ones are very rare on purpose). User rule: below Epic always smaller than the player; Epic and up may differ, never huge. Real heights 1.8 to 4.0 studs below Epic, 4.1 to 8.1 above; checked by `tests/cloud/models.luau`.
+- Beasts, tiers, egg odds, special forms: `Config.luau` is the truth (36 beasts, 4 or 5 in each tier; commons are small and cute, each tier up is fiercer; good ones are very rare on purpose). User rule: below Epic always smaller than the player; Epic and up may differ, never huge. Real heights 1.8 to 4.0 studs below Epic, 4.1 to 8.1 above; checked by `tests/cloud/models.luau`.
 - Endless journey (`Journey.luau`): 8 areas = 1 realm, one boss each; then the next realm, forever. Advised power: `Journey.advised`. Balance is measured with `lune run tools/balance [person|all] [hours] [players]`: realm 1 about 25 minutes, stage 100 about 30 to 40 hours. Tiers sleep until a stage (`Tiers.from`: Epic 5, Legendary 9, Mythical 17, Demigod 25, God 33), nests open by stage (`Eggs.from`), one shop boss egg a day, an Epic for sure within 60 eggs once awake, and a sure Rare from the first boss. Training is in 5% steps (half a step of `data.train`, `Journey.STEP`). Being too strong helps at most ×2 (`MOST_EDGE`).
 - Combat (`Combat.luau` is the truth): 5 elements in a ring, 12 special moves, dodge, combos, boss guard breaks, talents (1 point a level), gear Fang/Shell/Charm in 8 tiers with a forge.
 - Economy: shop prices rise with home income so eggs cannot pay for themselves; copies past 10 count less; wins pay at least 3 s of home income; half income while away, up to 4 h; boss egg every 4th stage, cave egg otherwise.
 - Like request: shown once on the first visit after the first boss; a one-time comeback gift (cave egg + double coins) waits on the second visit for everyone. Never tie rewards to likes: Roblox does not report who liked, and inflating likes appears to be against its rules (official text not read).
 - Newcomers: no knock-outs below level 3 in stage 1; no egg stealing before stage 3.
 - Beast slots (version 50): everyone has 2 beasts at their side, 3 with the pass "Third Beast Slot" (user's wish, an exception to looks-only). `Config.Passes.Trio` is 0 until the user creates the pass and sends its number; until then the third slot is hidden. Leader sets power and special move; helpers bite at 25% and 15% of their own strength (`Config.Helpers`); duels are leader only. `Rules.team`, `Rules.assign`, `data.team`.
-- Player's attack (version 50): big attack button (hold), left click or R2; small jump button above it. 16 weapons, two in each of 8 tiers (`Combat.Weapons`, meshes from `tools/weapons.py`), held in the hand (`arm` in `Main.server.luau`), swings in `client/Arms.luau` and `Wild.swing`. Every hidden chest holds one: Common 74%, Uncommon 21.7, Rare 4, Epic 0.25, Legendary 0.04, Mythical 0.008, Demigod 0.0017, God 0.0003. Brynn the weaponsmith buys at 2% and sells very dear (`Journey.weaponPrice`); God weapons are never for sale.
+- Second herd (version 54, user's wish "3 more in each tier, 2 more weapons in each tier"): 24 beasts sculpted in `tools/herd.py`, moved by `src/shared/Herd.luau`, special moves in `src/client/Signatures.luau`. `Config.Eggs.*.share` gives each tier its chance, split evenly between that tier's species, so adding a beast never changes how rare a tier is. The client test now runs in four parts: `bash tests/cloud/client.sh VERSION`.
+- Player's attack (version 50): big attack button (hold), left click or R2; small jump button above it. 32 weapons, four in each of 8 tiers (`Combat.Weapons`, meshes from `tools/weapons.py`), held in the hand (`arm` in `Main.server.luau`), swings in `client/Arms.luau` and `Wild.swing`. Every hidden chest holds one: Common 74%, Uncommon 21.7, Rare 4, Epic 0.25, Legendary 0.04, Mythical 0.008, Demigod 0.0017, God 0.0003. Brynn the weaponsmith buys at 2% and sells very dear (`Journey.weaponPrice`); God weapons are never for sale.
 - User rule: money grows fast, so everything must be very expensive. Version 50 made houses, boosts, shop eggs and forging about 3 to 8 times dearer; pacing stayed the same in the balance tool.
 - Money plan (not built): sell looks, not strength. Quick Powers pass 149, Welcome Pack 79, 3 plot themes 149 each, beast outfits 129, private servers 100 a month. Never sell coins, eggs, luck or damage for Robux.
 - Special forms: Golden 1% ×2, Void 0.1% ×4, Prismatic 0.01% ×10. Epic or better is certain after 40 eggs without one.
@@ -119,12 +120,12 @@ Session rules:
 | Item | Status | Version / location | Notes |
 |---|---|---|---|
 | Game code | Working, private | `roblox-game/src/` | Not played by a real person |
-| Beasts, Guardian, eggs, dead trees, spires | Done | `roblox-game/tools/beasts.py`, packed in `src/shared/Meshes.rbxm` (54 models) | Jointed pieces moved by `Motion.luau`: walk, run, jump, attack, idle |
+| Beasts, Guardian, eggs, dead trees, spires | Done | `roblox-game/tools/beasts.py`, packed in `src/shared/Meshes.rbxm` (127 models) | Jointed pieces moved by `Motion.luau`: walk, run, jump, attack, idle |
 | Tiers | Done for beasts and eggs | `Config.Tiers`, order 1–8 | Mythical and up is announced to the server |
 | Equipped beast follows its player; auras from Rare up; darker air deeper in the wild | Done | `src/client/Effects.luau`, `Build.aura` | Never seen in the real game |
 | Sounds and music | Uploaded | IDs in `src/shared/Config.luau` | Checked by numbers, never listened to |
 | Zones, sky, weather, podium, live ranking, fights, bosses, quests, shop, daily gifts, events | Done | `src/` | Never seen in the real game |
-| Live tests | Pass on version 51 (same code as 52) | `tests/cloud/` | Server, journey, camps, duel pass; client 0 errors; models placed correctly |
+| Live tests | Pass on version 54 | `tests/cloud/` | Server, journey, camps, duel pass; client 0 errors; models placed correctly |
 | Phone performance | Not measured | | |
 | Weapons | Done: 16 in 8 tiers, plus gear (Fang, Shell, Charm) | `Combat.luau` | Never played by a real person |
 | Painted textures, 12 special-move effects, battle sounds and music | Done | `tools/paint.py`, `src/client/Moves.luau`, `tools/make_battle_sounds.py` | Seen in offline previews only; sounds never listened to |
@@ -139,7 +140,7 @@ How to work:
 - Known traps: Roblox turns imported models half a turn, and `pack_meshes.py` undoes it. Pieces named Glow, Roof and Trim are coloured by the game. The houses look white in previews only.
 
 ## 11. Next steps
-1. **Next action:** get the friend test's results on version 52 and fix what they find. New in 32, tested only with simulated players: friend duels, the Friends window (invite, add friend, duel) and the restyled interface. Check them on a real phone.
+1. **Next action:** get the friend test's results on version 54 and fix what they find. New in 32, tested only with simulated players: friend duels, the Friends window (invite, add friend, duel) and the restyled interface. Check them on a real phone.
    - Duels: `src/server/Duel.luau`, numbers in `Combat.Duel`, ring at `World.Ring`, test `tests/cloud/duel.luau`. Everyone has equal health and strength; nobody loses anything; 5 wins earn the Champion Laurel hat. A friend on the same server gives +10% XP.
    - On show: homes have 4 stands (`Rules.STANDS`), and the owner chooses each beast at the stand; top-three players choose their podium beast at the podium, where a copy of their avatar stands beside it (`Ranking.luau`, `Stands.luau`, `data.show`).
    - Interface: `src/client/Kit.luau` holds all colours, buttons, windows and icons (one picture each: `tools/make_icons.mjs`, `upload_meshes.py` into `icon_ids.json`, `pack_icons.py`; a plain symbol shows until the picture loads; Microsoft Fluent Emoji, MIT licence); `Prompts.luau` draws the Talk/Grab/Open prompts.

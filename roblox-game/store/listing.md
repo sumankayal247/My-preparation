@@ -4,9 +4,9 @@ Description:
 Hatch fierce beasts. Fight giant bosses. Become a legend.
 
 🥚 Raid wild nests and race your egg home before someone steals it
-🐺 Hatch and grow 12 beasts, from cute Commons to the God-tier Dreadlich
+🐺 Hatch and grow 36 beasts, from cute Commons to the God-tier Dreadlich
 ⚔ Fight beside your beasts: swing your own weapon, use special moves, dodge and break boss guards
-🗡 Find 16 weapons in 8 tiers, hidden in chests all over the world
+🗡 Find 32 weapons in 8 tiers, hidden in chests all over the world
 🗺 Explore 8 wild areas, then new realms that never end
 🏠 Build up your own plot and earn coins, even while you're away
 🎁 Daily gifts, quests and timed events

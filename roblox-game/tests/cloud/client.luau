@@ -1,3 +1,5 @@
+local PART = "all" -- "a" areas and hats, "b" and "c" special moves, "d" weapons: side by side they finish in time
+local OTHERS = PART ~= "all" and PART ~= "a"
 -- Runs the real phone/PC screen code on Roblox against a stand-in player, to catch errors.
 local rs = game.ReplicatedStorage
 local World = require(rs.Shared.World)
@@ -78,6 +80,7 @@ root.Anchored = true
 workspace.CurrentCamera = workspace.CurrentCamera or Instance.new("Camera", workspace)
 local n = 0
 for name in Config_.Creatures do
+	if OTHERS and n > 3 then break end
 	n += 1
 	me:SetAttribute("Beast", name)
 	for i = 1, 25 do
@@ -92,6 +95,7 @@ do -- running from area to area: the wild grows ahead, never stutters, and is cl
 	local Scenery = require(client.Scenery)
 	local slow, most, slowest = 0, 0, 0
 	for lap, line in Zones.Paths do
+		if OTHERS and lap > 1 then break end
 		for i = 1, #line, 2 do
 			root.CFrame = CFrame.new(line[i][1], 3, line[i][2])
 			workspace.CurrentCamera.CFrame = root.CFrame * CFrame.new(0, 6, 14)
@@ -104,7 +108,7 @@ do -- running from area to area: the wild grows ahead, never stutters, and is cl
 		task.wait()
 	end
 	print("scenery: most things at once", most, "slowest step ms", slowest, "over 9 ms", slow)
-	if most < 300 or most > 3500 then errors += 1 end
+	if not OTHERS and most < 300 or most > 3500 then errors += 1 end
 	local t0 = os.clock() Scenery.fill(Vector3.new(-330, 10, -1010), 5) print("everything around a camp ms", (os.clock() - t0) * 1000, Scenery.ready())
 	if not Scenery.ready() then errors += 1 end
 end
@@ -132,6 +136,7 @@ do -- the winner stands on the podium beside every beast, and may choose it
 		print("podium avatar: feet above the step", feet - top, "from the middle", (avatar.HumanoidRootPart.Position - places[1].cf.Position).Magnitude)
 		if math.abs(feet - top) > 0.5 then errors += 1 end
 		for name in Config.Creatures do
+			if OTHERS then break end
 			me:SetAttribute("Best", name) require(client.Ranking).update() frames(8)
 			local inside, widest = 0, 0
 			for _, m in workspace:GetChildren() do
@@ -170,7 +175,10 @@ Build.disc(workspace, 0.4, 2.6, CFrame.new(10, 2, 50), Color3.new(), { name = "C
 frames(30)
 for i, f in foes do f:SetAttribute("Act", 1) f:SetAttribute("Health", 0.6) f.CFrame *= CFrame.new(0, 0, -4) events.Fight:Fire("hit", f, "1.2K", i == 2) end
 local worstMove, mostShapes = 0, 0
+local turn = 0
 for name in Config.Creatures do
+	turn += 1
+	if PART == "a" or PART == "d" or PART == "b" and turn % 2 == 0 or PART == "c" and turn % 2 == 1 then continue end
 	me:SetAttribute("Beast", name) frames(3)
 	events.Fight:Fire("special", 1, name, Vector3.new(18, 0, 40), 6)
 	for _ = 1, 50 do local t0 = os.clock() frame:Fire(1 / 60) worstMove = math.max(worstMove, os.clock() - t0) mostShapes = math.max(mostShapes, require(client.Moves).count()) task.wait(1 / 60) end
@@ -253,6 +261,7 @@ do -- weapons: the button, the card, the smith's panel
 	data.step = 4 events.State:Fire(data, {}) frames(3)
 	if not Hud.attack.Visible then errors += 1 print("no attack button") end
 	for _, id in Combat.WeaponOrder do
+		if PART ~= "all" and PART ~= "d" then break end
 		me:SetAttribute("Weapon", id) data.weapon, data.weapons[id] = id, 2
 		events.Fight:Fire("weapon", id, true, 1) frames(2)
 		local before, sentOnce = me:GetAttribute("Weapon"), false
@@ -288,6 +297,7 @@ do
 	for id, item in Style.Items do
 		if item.kind == "hat" then
 			for name in Config.Creatures do me:SetAttribute("Beast", name) me:SetAttribute("Hat", id) frames(1)
+				if OTHERS then break end
 				local hats = 0
 				for _, m in workspace:GetChildren() do if m.Name == name and m:FindFirstChild("Hat") then hats += 1 end end
 				if hats == 0 then errors += 1 print("no hat", id, name) end

@@ -12,7 +12,7 @@ def load(f,mat):
                 m=bpy.data.materials.new('g'); m.use_nodes=True; p=m.node_tree.nodes['Principled BSDF']; p.inputs['Emission Color'].default_value=(1,.85,.4,1); p.inputs['Emission Strength'].default_value=1.6; o.data.materials.clear(); o.data.materials.append(m)
 R=M(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1))) # roblox -> blender
 for i,(b,h) in enumerate(pairs):
-    y,z,s,t=fit[b]; big={'Dreadlich':.55,'Infernyx':.6,'Wraithcoil':.65,'Magmaw':.62,'Shade':.8,'Razorclaw':.68,'Voltfang':.85}.get(b,1)
+    y,z,s,t=fit[b]; big={'Dreadlich':.55,'Infernyx':.6,'Wraithcoil':.65,'Magmaw':.62,'Shade':.8,'Razorclaw':.68,'Voltfang':.85,'Hydravorn':.5,'Krakenox':.5,'Voidmaw':.4,'Solarion':.5,'Ragnaroth':.6,'Obsidior':.6,'Seraphex':.8,'Cerbervex':.6,'Ironhide':.7,'Thornmaw':.6,'Leviathorn':.6}.get(b,1)
     at=V((i%cols*4.2,0,-(i//cols)*4.2)); focus=V((0,y-.35/big,z))
     base=M.Translation(at)@M.Rotation(math.radians(28),4,'Z')@M.Scale(big,4)@R@M.Translation(-focus)
     load(f'/tmp/glb2/{b}.glb',base@R.inverted())

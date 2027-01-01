@@ -3,16 +3,18 @@
 Each model becomes one mesh with one painted texture (see paint.py), so the game draws one
 object instead of dozens of parts.
 """
-import json, math, os, re, sys
+import fcntl, json, math, os, re, sys
 import bpy  # must come first: it provides bmesh and mathutils
 import bmesh
 import numpy as np
 from mathutils import Matrix, Vector, noise
 from skimage.measure import marching_cubes
 from beasts import BEASTS, Beast
+from herd import HERD
 from paint import paint, LEAFY
 from weapons import weapons
 
+BEASTS |= HERD
 SWAP = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Roblox Y-up to Blender Z-up
 
 def matrix(p):
@@ -948,6 +950,8 @@ def export(name, pieces, path):
 
 def save_rigs(path, made):
     """skeletons for src/shared/Motion.luau; beasts not rebuilt this time keep theirs"""
+    lock = open("/tmp/rigs.lock", "w")  # several builds may run side by side
+    fcntl.flock(lock, fcntl.LOCK_EX)
     old = dict(re.findall(r"^\t(\w+) = (\{.*\}),$", open(path).read(), re.M)) if os.path.exists(path) else {}
     v = lambda p: "v(%s)" % ", ".join(f"{c:g}" for c in p)
     for name, b in made.items():

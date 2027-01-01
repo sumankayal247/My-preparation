@@ -7,9 +7,10 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
+from herd import HERD, CUTE, SCALY
 
-FUR = {"Sparkit", "Nibbin", "Mothkin", "Voltfang", "Magmaw", "Guardian"}
-SCALE = {"Spineback", "Razorclaw", "Wraithcoil", "Infernyx", "Venomire", "MeadowEgg", "CaveEgg", "TowerEgg"}
+FUR = {"Sparkit", "Nibbin", "Mothkin", "Voltfang", "Magmaw", "Guardian"} | (set(HERD) - SCALY)
+SCALE = {"Spineback", "Razorclaw", "Wraithcoil", "Infernyx", "Venomire", "MeadowEgg", "CaveEgg", "TowerEgg"} | SCALY
 SMALL = {"Tuft", "TuftFlower", "TuftDead", "Reeds", "Lily", "Flagpole", "Lantern", "IceShard", "CloudA", "CloudB"}
 LEAFY = {"GreatOak", "GreatBlossom", "GreatWillow", "TreeA", "TreeB", "TreeC", "Willow", "Pine", "SnowPine"}
 
@@ -199,7 +200,7 @@ def paint(model, pieces):
     dist, idx = cKDTree(key(pick)).query(key(np.arange(len(p))), k=5)
     weight = 1 / (dist + 0.02)
     ao = (open_[idx] * weight).sum(1) / weight.sum(1)
-    cute = model in ("Sparkit", "Nibbin", "Mothkin")  # soft and clean
+    cute = model in {"Sparkit", "Nibbin", "Mothkin"} | CUTE  # soft and clean
     creature = model in FUR | SCALE | {"Shade", "Dreadlich"}
     ao = np.clip(ao * 1.12, 0, 1) ** (0.9 if creature else 1.4)
     ao = np.maximum(ao, 0.5 if creature else 0.28)

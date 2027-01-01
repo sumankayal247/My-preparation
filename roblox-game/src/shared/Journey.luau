@@ -15,14 +15,14 @@ end
 
 -- who lives there, who rules it, and where the ruler waits
 Journey.Zones = {
-	Meadow = { wild = { "Nibbin", "Spineback" }, boss = "Old Thornback", beast = "Spineback", arena = Vector3.new(70, 0, -165) },
-	Blossom = { wild = { "Mothkin", "Venomire" }, boss = "The Bloom Widow", beast = "Venomire", arena = Vector3.new(-470, 0, -330) },
-	Marsh = { wild = { "Spineback", "Wraithcoil" }, boss = "Mire King", beast = "Wraithcoil", arena = Vector3.new(520, 0, -320) },
-	Frost = { wild = { "Sparkit", "Voltfang" }, boss = "Frostmaw", beast = "Voltfang", arena = Vector3.new(-520, 0, -760) },
-	Hollow = { wild = { "Shade", "Venomire" }, boss = "Gravetalon", beast = "Razorclaw", arena = Vector3.new(-130, 0, -800) },
-	Canyon = { wild = { "Razorclaw", "Mothkin" }, boss = "Prism Brute", beast = "Magmaw", arena = Vector3.new(530, 0, -770) },
-	Ember = { wild = { "Magmaw", "Razorclaw" }, boss = "Cinderwing", beast = "Infernyx", arena = Vector3.new(-490, 0, -1190) },
-	Moor = { wild = { "Shade", "Wraithcoil" }, boss = "The Hollow King", beast = "Dreadlich", arena = Vector3.new(480, 0, -1200) },
+	Meadow = { wild = { "Nibbin", "Spineback", "Pebblit", "Tuskit" }, boss = "Old Thornback", beast = "Spineback", arena = Vector3.new(70, 0, -165) },
+	Blossom = { wild = { "Mothkin", "Venomire", "Hootlet", "Thornmaw" }, boss = "The Bloom Widow", beast = "Venomire", arena = Vector3.new(-470, 0, -330) },
+	Marsh = { wild = { "Spineback", "Wraithcoil", "Bubblup", "Clawdle" }, boss = "Mire King", beast = "Wraithcoil", arena = Vector3.new(520, 0, -320) },
+	Frost = { wild = { "Sparkit", "Voltfang", "Frosthorn", "Ironhide" }, boss = "Frostmaw", beast = "Voltfang", arena = Vector3.new(-520, 0, -760) },
+	Hollow = { wild = { "Shade", "Venomire", "Gloombat", "Grimhorn" }, boss = "Gravetalon", beast = "Razorclaw", arena = Vector3.new(-130, 0, -800) },
+	Canyon = { wild = { "Razorclaw", "Mothkin", "Stingrax", "Tempestrix" }, boss = "Prism Brute", beast = "Magmaw", arena = Vector3.new(530, 0, -770) },
+	Ember = { wild = { "Magmaw", "Razorclaw", "Emberwing", "Cerbervex" }, boss = "Cinderwing", beast = "Infernyx", arena = Vector3.new(-490, 0, -1190) },
+	Moor = { wild = { "Shade", "Wraithcoil", "Krakenox", "Nightmane" }, boss = "The Hollow King", beast = "Dreadlich", arena = Vector3.new(480, 0, -1200) },
 }
 
 -- every realm looks different; after the last the list starts again, one number higher
@@ -309,11 +309,11 @@ end
 function Journey.weaponWorth(stage, tier, income)
 	return math.ceil(Journey.weaponPrice(stage, math.min(tier, #WEAPON_COINS), income) * Journey.SELL * (tier > #WEAPON_COINS and 7 or 1))
 end
--- one design of every tier each day, the other one tomorrow
+-- one design of every tier each day, the next one tomorrow
 function Journey.weaponStock(today)
 	local list = {}
 	for tier = 1, #WEAPON_COINS do
-		list[tier] = Combat.Designs[tier][(today + tier) % 2 + 1]
+		list[tier] = Combat.Designs[tier][(today + tier) % #Combat.Designs[tier] + 1]
 	end
 	return list
 end
