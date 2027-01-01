@@ -1,4 +1,4 @@
--- The map: where you are, every camp, boss and sight, and travel between the camps you know.
+-- The map window: where you are, every camp, boss and sight, and travel between the camps you know.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
