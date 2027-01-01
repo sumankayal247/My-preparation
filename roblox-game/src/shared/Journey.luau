@@ -42,8 +42,8 @@ local GROWTH = 1.155 -- how much tougher each stage is, on top of a slow curve
 local LATE, FROM = 1.012, 400 -- and a little more on top after this stage, where beasts and levels would outgrow it
 local COINS = 1.21 -- how much more it pays
 local XP = 1.16
-Journey.HITS = 5 -- to beat a wild beast with exactly the advised power
-Journey.BOSS_HITS = 70
+Journey.HITS = 8 -- bites to beat a wild beast with exactly the advised power
+Journey.BOSS_HITS = 95
 Journey.MOST_EDGE = 2 -- being far too strong only helps this much, so every fight stays a fight
 
 function Journey.place(stage)

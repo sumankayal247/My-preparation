@@ -84,7 +84,7 @@ Session rules:
 
 ## 8. Data & facts (exact)
 - Universe ID `10797853981` · Place ID `114699859029861` · Creator user ID `12361191241`
-- Game's current Roblox name: "Critter Clash: Beast RPG". Visibility: PRIVATE. Latest version: 50, sent as Published (players still can't join: the game is private).
+- Game's current Roblox name: "Critter Clash: Beast RPG". Visibility: PRIVATE. Latest version: 52, sent as Published (players still can't join: the game is private).
 - API key: [secret removed: re-enter it only if it stops working]. It is stored in the user's Default cloud environment and added automatically for `apis.roblox.com`. Never add a key header. Working permissions: place write, assets write, luau-execution-session.
 
 - Looks (version 28): `shared/Style.luau` lists 7 hats, 6 trails, 4 home themes; 6 are earned by playing, 11 come in 3 packs. Window: Beasts > Style, or Mira's shop (`client/Wardrobe.luau`). Packs and Quick Powers stay hidden until their pass numbers are set in `Config.Passes`; the API key can't create passes (403), so the user makes them (text, prices and images in `store/`) and sends the numbers. Real purchases are untested until then.
@@ -124,7 +124,7 @@ Session rules:
 | Equipped beast follows its player; auras from Rare up; darker air deeper in the wild | Done | `src/client/Effects.luau`, `Build.aura` | Never seen in the real game |
 | Sounds and music | Uploaded | IDs in `src/shared/Config.luau` | Checked by numbers, never listened to |
 | Zones, sky, weather, podium, live ranking, fights, bosses, quests, shop, daily gifts, events | Done | `src/` | Never seen in the real game |
-| Live tests | Pass on version 50 | `tests/cloud/` | Server, journey, camps, duel pass; client 0 errors; models placed correctly |
+| Live tests | Pass on version 51 (same code as 52) | `tests/cloud/` | Server, journey, camps, duel pass; client 0 errors; models placed correctly |
 | Phone performance | Not measured | | |
 | Weapons | Done: 16 in 8 tiers, plus gear (Fang, Shell, Charm) | `Combat.luau` | Never played by a real person |
 | Painted textures, 12 special-move effects, battle sounds and music | Done | `tools/paint.py`, `src/client/Moves.luau`, `tools/make_battle_sounds.py` | Seen in offline previews only; sounds never listened to |
@@ -139,7 +139,7 @@ How to work:
 - Known traps: Roblox turns imported models half a turn, and `pack_meshes.py` undoes it. Pieces named Glow, Roof and Trim are coloured by the game. The houses look white in previews only.
 
 ## 11. Next steps
-1. **Next action:** get the friend test's results on version 50 and fix what they find. New in 32, tested only with simulated players: friend duels, the Friends window (invite, add friend, duel) and the restyled interface. Check them on a real phone.
+1. **Next action:** get the friend test's results on version 52 and fix what they find. New in 32, tested only with simulated players: friend duels, the Friends window (invite, add friend, duel) and the restyled interface. Check them on a real phone.
    - Duels: `src/server/Duel.luau`, numbers in `Combat.Duel`, ring at `World.Ring`, test `tests/cloud/duel.luau`. Everyone has equal health and strength; nobody loses anything; 5 wins earn the Champion Laurel hat. A friend on the same server gives +10% XP.
    - On show: homes have 4 stands (`Rules.STANDS`), and the owner chooses each beast at the stand; top-three players choose their podium beast at the podium, where a copy of their avatar stands beside it (`Ranking.luau`, `Stands.luau`, `data.show`).
    - Interface: `src/client/Kit.luau` holds all colours, buttons, windows and icons (one picture each: `tools/make_icons.mjs`, `upload_meshes.py` into `icon_ids.json`, `pack_icons.py`; a plain symbol shows until the picture loads; Microsoft Fluent Emoji, MIT licence); `Prompts.luau` draws the Talk/Grab/Open prompts.
