@@ -1,6 +1,7 @@
 -- Draws what bosses do: red warnings on the ground that grow clearer until the blow lands, then the
 -- blow itself in the boss's own way: thorns, webs, water, ice, claws, crystal, fire or souls.
 -- Warnings are always drawn, however much else is going on; only the decoration may be left out.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
@@ -67,9 +68,17 @@ local function triangle(item, a, b, c)
 		piece(item, Vector3.new(0.15, height, math.abs(ac:Dot(back))), CFrame.fromMatrix((a + c) / 2, -right, up, -back), RED, 0.8, { shape = "Wedge" })
 end
 
+-- the server sees this player a moment late, so warnings run that much ahead
+local function lag()
+	local ok, ping = pcall(function()
+		return Players.LocalPlayer:GetNetworkPing()
+	end)
+	return ok and math.clamp(ping, 0, 0.25) or 0
+end
+
 local function begin(a, head)
 	local look = LOOKS[a.look]
-	local item = { a = a, look = look, t = 0, parts = {}, body = {} }
+	local item = { a = a, look = look, t = lag(), parts = {}, body = {} }
 	if a.shape == "circle" then
 		local cf = CFrame.new(floor(a.x, a.z, 0.5)) * CFrame.Angles(0, 0, pi / 2)
 		item.edge = piece(item, Vector3.new(0.15, a.radius * 2, a.radius * 2), cf, RED, 0.74, { shape = "Cylinder" })
@@ -265,7 +274,7 @@ function Strikes.step(dt, eye)
 					local up = a.high and 2.2 or 1.2
 					local from, to = floor(a.x + sin(turn) * r0, a.z + cos(turn) * r0, up), floor(a.x + sin(turn) * r1, a.z + cos(turn) * r1, up)
 					local thick = a.half * (1.1 + sin(item.t * 38 + k) * 0.15)
-					p.Size = Vector3.new(thick, thick, (to - from).Magnitude + 0.3)
+					p.Size = Vector3.new(a.half * 2, thick, (to - from).Magnitude + 0.3)
 					p.CFrame = CFrame.lookAt((from + to) / 2, to)
 					p.Color = look.color:Lerp(WHITE, 0.25)
 					p.Transparency = 0.1 + 0.9 * over

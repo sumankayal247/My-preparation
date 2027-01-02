@@ -41,7 +41,8 @@ function Data.load(player)
 	return nil
 end
 
-function Data.save(player, data, release)
+-- `seen` is when they last played, if not now
+function Data.save(player, data, release, seen)
 	for _ = 1, 3 do
 		local ok, err = pcall(store.UpdateAsync, store, tostring(player.UserId), function(old)
 			local lock = old and old.lock
@@ -49,7 +50,7 @@ function Data.save(player, data, release)
 				return nil -- another server owns this player now
 			end
 			local copy = table.clone(data)
-			copy.seen = os.time()
+			copy.seen = seen or os.time()
 			copy.lock = if release then nil else { server = SERVER, time = os.time() }
 			return copy
 		end)

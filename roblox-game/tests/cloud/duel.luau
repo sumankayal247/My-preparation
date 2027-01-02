@@ -27,7 +27,7 @@ send(a, "duel", 2) send(b, "accept", 1)
 check("no means no for a while", a:GetAttribute("Duel") == nil)
 S[a].asked = nil
 for _, bad in { "x", 99, 1, 0 / 0 } do send(a, "duel", bad) end
-S[b].carrying = "Meadow" send(a, "duel", 2) check("no duel while carrying an egg", (S[a].asked or {})[S[b]] == nil) S[b].carrying = nil
+warp(b, World.Ring) S[b].carrying = "Meadow" send(a, "duel", 2) check("no duel while carrying an egg", (S[a].asked or {})[S[b]] == nil) S[b].carrying = nil
 send(a, "duel", 2) send(b, "accept", 1)
 task.wait(0.2)
 check("both are brought to the ring", a:GetAttribute("Duel") == 2 and b:GetAttribute("Duel") == 1 and (at(a) - World.Ring).Magnitude < 16 and (at(b) - World.Ring).Magnitude < 16)

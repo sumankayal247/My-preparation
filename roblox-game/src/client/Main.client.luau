@@ -28,6 +28,16 @@ local GUIDE = {
 	"2/3  Carry the egg back to your home",
 	"3/3  Tap the round button to use your power",
 }
+-- words for a keyboard, unless the screen can be touched
+local KEYS = game:GetService("UserInputService").KeyboardEnabled and not game:GetService("UserInputService").TouchEnabled
+if KEYS then
+	GUIDE[3] = "3/3  Press Q to use your power"
+	-- Roblox's chat would cover the goal at the top left
+	local chat = game:GetService("TextChatService"):FindFirstChildOfClass("ChatWindowConfiguration")
+	if chat then
+		chat.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	end
+end
 local arrow = Instance.new("Part")
 arrow.Name = "GuideArrow"
 arrow.Anchored = true
@@ -47,7 +57,7 @@ beam.Enabled = false
 beam.Parent = arrow
 arrow.Parent = workspace
 
-local step
+local step, lesson
 local function showGuide(new)
 	if new == step then
 		return
@@ -57,7 +67,7 @@ local function showGuide(new)
 	Hud.guide(GUIDE[new] or (finished and "Now hunt wild beasts! Your goal is at the top left") or nil)
 	if finished then
 		task.delay(7, function()
-			if step == 4 then
+			if step == 4 and not lesson then
 				Hud.guide(nil)
 			end
 		end)
@@ -65,8 +75,7 @@ local function showGuide(new)
 end
 
 -- two more lessons, each given at the moment it's needed and gone once done
-local lessons = { attack = "Hold ⚔ to ATTACK with your weapon!", special = "Tap 💥 for your beast's SPECIAL move!", dodge = "Red circle! Tap 💨 to DODGE away" }
-local lesson
+local lessons = { attack = KEYS and "Hold the left mouse button to attack!" or "Hold ATTACK to swing your weapon!", special = KEYS and "Press R for your beast's special move!" or "Tap SPECIAL for your beast's big move!", dodge = KEYS and "Red ground hurts! Move, or press F to dodge" or "Red ground hurts! Move, or tap DODGE" }
 local function teach(name)
 	if data and data.stage <= 2 and data.level < 12 and step == 4 and lessons[name] and not lesson then
 		lesson = name
@@ -393,7 +402,7 @@ task.spawn(function()
 	end
 	Scene.opening()
 	if data and data.step >= 4 and (Hud.dailyReady() or player:GetAttribute("AwayCoins") or Journey.comebackReady(data)) then
-		Hud.open("daily")
+		Hud.offer(player:GetAttribute("AwayCoins") and "🎁 Welcome back! Tap to see your gifts" or "🎁 Your daily gift is ready. Tap here!", "daily")
 	end
 end)
 -- once, on the first visit, in a quiet moment after the first boss: ask for a like, promise the next gift
@@ -407,8 +416,7 @@ task.spawn(function()
 		local quiet = data and data.stage >= 2 and not Fights.near and not Hud.isOpen() and not Scene.filming
 		calm = quiet and calm + 1 or 0
 		if calm >= 5 then
-			play("swap")
-			Hud.open("thanks")
+			Hud.offer("👍 Having fun? Tap here!", "thanks")
 			return
 		end
 	end

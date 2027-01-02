@@ -284,7 +284,7 @@ end
 local function nearestFoe(position, reach, height)
 	local best, nearest
 	for _, foe in Wild.foes do
-		if not foe.dead and height < foe.at.Y + TALL + foe.scale * 2 then
+		if not foe.dead and height < foe.at.Y + (foe.boss and Attacks.TALL or TALL + foe.scale * 2) then -- no hitting a boss from where it can't hit back
 			local distance = (foe.at * FLAT - position).Magnitude - foe.scale * 1.6
 			if distance < reach and (not nearest or distance < nearest) then
 				best, nearest = foe, distance
@@ -598,7 +598,7 @@ local function stepFoe(foe, now, dt)
 			end
 		end
 	end
-	if foe.health < 1 and now - foe.lastHurt > 9 then
+	if foe.health < 1 and now - foe.lastHurt > (foe.boss and 30 or 9) then -- time to come back after a knock-out
 		foe.health, foe.hurt, foe.guard, foe.angry = 1, {}, 1, false
 		foe.marker:SetAttribute("Health", 1)
 		foe.marker:SetAttribute("Guard", 1)

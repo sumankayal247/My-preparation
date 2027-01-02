@@ -40,6 +40,8 @@ function shop.UserOwnsGamePassAsync(_, user, id)
 end
 shared.Mock.shop = shop
 source = swap(source, 'game:GetService("MarketplaceService")', "shared.Mock.shop")
+shared.Mock.onClose = function(f) shared.Mock.close = f end
+source = swap(source, "game:BindToClose(", "shared.Mock.onClose(")
 source = swap(source, "local function remote(name)", "local remote = shared.Mock.remote\nlocal function unused(name)")
 source = source:gsub("prompt%.Triggered:Connect%(", "shared.Mock.hook(prompt, ")
 server.Wild.Source = server.Wild.Source:gsub("prompt%.Triggered:Connect%(", "shared.Mock.hook(prompt, ")

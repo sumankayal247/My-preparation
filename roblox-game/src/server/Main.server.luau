@@ -371,7 +371,12 @@ local function hatch(player, kind)
 	if lucky then
 		Wild.joined(player, 1)
 	end
+	local learning = s.data.step
 	Rules.tutorial(s.data, "hatch")
+	if s.data.step == 3 and learning ~= 3 and s.power then -- the next lesson is the power, so it must be ready
+		s.power, s.data.powerReady = nil, 0
+		PowerUsed:FireClient(player, nil, 0, 0)
+	end
 	drawPlot(player)
 	sync(player)
 	Hatched:FireClient(player, name, s.data.creatures[name], isNew or better, kind, form)
@@ -464,7 +469,7 @@ end
 
 UsePower.OnServerEvent:Connect(function(player)
 	local s = allowed(player)
-	if not s or not rootOf(player) then
+	if not s or not rootOf(player) or Duel.busy(player) then
 		return
 	end
 	local state = Rules.activate(s.power, os.clock(), s.packs.Quick, Config)
@@ -668,11 +673,29 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 			s.packs[pack] = true
 			sync(player)
 			Notice:FireClient(player, `{Style.Packs[pack].title} is yours. Thank you!`, "upgrade")
+			-- a cheater can fake this message, so Roblox is asked as well; its answer may be late
+			task.spawn(function()
+				local asked = 0
+				for _, pause in { 15, 30, 60 } do
+					task.wait(pause)
+					local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, id)
+					if sessions[player] ~= s or ok and owns then
+						return
+					end
+					asked += ok and 1 or 0
+				end
+				if asked == 3 then
+					s.packs[pack] = nil
+					sync(player)
+				end
+			end)
 		end
 	end
 end)
 
 -- joining and leaving ---------------------------------------------------
+
+local saving = {} -- saves still being written for people who left, by user id
 
 local function onCharacter(player, character)
 	local s = sessions[player]
@@ -745,10 +768,14 @@ local function join(player)
 	local s = { plot = index, robbedBy = {}, packs = {} }
 	sessions[player] = s
 
+	local waited = os.clock()
+	while saving[player.UserId] and os.clock() - waited < 20 do -- back before the last save was written
+		task.wait(0.2)
+	end
 	local data = Data.load(player)
 	if not player.Parent then
 		if data then
-			Data.save(player, data, true)
+			Data.save(player, data, true, data.seen)
 		end
 		sessions[player] = nil
 		return
@@ -857,7 +884,10 @@ Players.PlayerRemoving:Connect(function(player)
 		other.robbedBy[s] = nil
 	end
 	if s.loaded then
+		local id = player.UserId
+		saving[id] = (saving[id] or 0) + 1
 		Data.save(player, s.data, true)
+		saving[id] = saving[id] > 1 and saving[id] - 1 or nil
 	end
 end)
 
@@ -873,7 +903,8 @@ game:BindToClose(function()
 		end
 	end
 	local started = os.clock()
-	while waiting > 0 and os.clock() - started < 25 do
+	-- also the last person out, whose save may still be on its way
+	while (waiting > 0 or next(saving)) and os.clock() - started < 25 do
 		task.wait(0.1)
 	end
 end)
@@ -927,6 +958,9 @@ local function carryStep()
 		end
 		if not s.carrying then
 			continue
+		end
+		if not s.lastCheck then
+			s.lastSpot, s.lastCheck = root.Position, now
 		end
 		local elapsed = now - s.lastCheck
 		if elapsed >= 0.5 then

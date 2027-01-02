@@ -36,7 +36,11 @@ return function(gui, onTravel, onGuide)
 
 	-- right of the map: what you tapped
 	local side = make("Frame", frame, { BackgroundTransparency = 1 })
+	local names = {}
 	local function layout()
+		for _, label in names do -- too small to read on a phone; tapping a camp names it
+			label.Visible = sheet.AbsoluteSize.Y > 330
+		end
 		local width = sheet.AbsoluteSize.X
 		side.Position, side.Size = UDim2.fromOffset(width + 26, 54), UDim2.new(1, -width - 40, 1, -66)
 	end
@@ -47,8 +51,8 @@ return function(gui, onTravel, onGuide)
 		local row = make("Frame", side, { Position = UDim2.fromOffset(0, 6 + i * 31), Size = UDim2.new(1, 0, 0, 27), BackgroundTransparency = 1 })
 		lines[i] = { icon = Kit.icon(row, nil, { Size = UDim2.fromOffset(27, 27) }), label = text(row, { Position = UDim2.fromOffset(33, 5), Size = UDim2.new(1, -33, 0, 17), TextXAlignment = LEFT, Text = "" }) }
 	end
-	local go = Kit.button(side, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 44) }, "Travel", Kit.GREEN)
-	local show = Kit.button(side, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -50), Size = UDim2.new(1, 0, 0, 36) }, "Show the way", Kit.BLUE)
+	local go = Kit.button(side, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(0.5, -4, 0, 42) }, "Travel", Kit.GREEN)
+	local show = Kit.button(side, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 4, 1, 0), Size = UDim2.new(0.5, -4, 0, 42) }, "Show the way", Kit.BLUE)
 
 	local data, chosen
 	local pins = {}
@@ -76,7 +80,7 @@ return function(gui, onTravel, onGuide)
 	pin("Town", 0, 0, "🏠", 27, true)
 	-- names straight on the map, in the quiet part of each area
 	for zone, spot in { Meadow = { -110, -350 }, Blossom = { -440, -395 }, Marsh = { 480, -70 }, Frost = { -400, -850 }, Hollow = { 20, -905 }, Canyon = { 440, -470 }, Ember = { -380, -1290 }, Moor = { 300, -1290 } } do
-		title(sheet, { AnchorPoint = CENTER, Position = place(spot[1], spot[2]), Size = UDim2.fromScale(0.34, 0.032), Text = Zones.List[zone].title, ZIndex = 2 }, 1.5)
+		names[zone] = title(sheet, { AnchorPoint = CENTER, Position = place(spot[1], spot[2]), Size = UDim2.fromScale(0.34, 0.032), Text = Zones.List[zone].title, ZIndex = 2 }, 1.5)
 	end
 	local me = make("Frame", sheet, { AnchorPoint = CENTER, Size = UDim2.fromOffset(18, 18), BackgroundColor3 = rgb(90, 255, 130), BorderSizePixel = 0, ZIndex = 6 })
 	round(me, Kit.ROUND)

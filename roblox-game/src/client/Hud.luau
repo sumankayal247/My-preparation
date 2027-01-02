@@ -31,9 +31,9 @@ local make, round, outline, text, title, pop, bar = Kit.make, Kit.round, Kit.out
 
 local gui = make("ScreenGui", nil, { Name = "Hud", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
 
--- coins, and three doors: friends, hero, beasts
-local top = make("Frame", gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(180, 104), BackgroundTransparency = 1 })
-local purse = Kit.plate(top, { Position = UDim2.fromOffset(20, 0), Size = UDim2.new(1, -20, 0, 38) }, GOLD, 2.5, Kit.ROUND)
+-- coins, and four doors: map, friends, hero, beasts
+local top = make("Frame", gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(242, 104), BackgroundTransparency = 1 })
+local purse = Kit.plate(top, { Position = UDim2.new(1, -160, 0, 0), Size = UDim2.fromOffset(160, 38) }, GOLD, 2.5, Kit.ROUND)
 local purseIcon = Kit.icon(purse, "💰", { AnchorPoint = CENTER, Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(50, 50), ZIndex = 2 })
 local coinText = title(purse, { Position = UDim2.fromOffset(40, 4), Size = UDim2.new(1, -54, 0, 19), TextXAlignment = LEFT, TextColor3 = rgb(255, 232, 150), Text = "0" }, 1.5)
 local incomeText = text(purse, { Position = UDim2.fromOffset(40, 23), Size = UDim2.new(1, -54, 0, 12), TextXAlignment = LEFT, Text = "", TextColor3 = rgb(150, 240, 130) })
@@ -43,8 +43,8 @@ end
 local bookButton = door(0, "🐾", "Beasts", rgb(120, 84, 210))
 local heroButton = door(1, "⚔", "Hero", rgb(64, 132, 226))
 local friendsButton = door(2, "👥", "Friends", rgb(226, 92, 142))
-heroButton.Visible, friendsButton.Visible = false, false
-local mapButton = Kit.tile(top, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 110), Size = UDim2.fromOffset(54, 54), Visible = false }, "🗺", "Map", rgb(70, 170, 120))
+local mapButton = door(3, "🗺", "Map", rgb(70, 170, 120))
+heroButton.Visible, friendsButton.Visible, mapButton.Visible = false, false, false
 local dotFrame = round(make("Frame", heroButton, { AnchorPoint = CENTER, Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Kit.RED, Visible = false, ZIndex = 5 }), Kit.ROUND)
 outline(dotFrame, PAPER, 2)
 local heroDot = title(dotFrame, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.86, 0.7), Text = "" }, 1)
@@ -122,6 +122,29 @@ function Hud.guide(message)
 		slide(guide)
 	end
 	guide.Visible = message ~= nil and not player:GetAttribute("Duel")
+end
+
+-- something waiting in a window: the player opens it, it never opens itself
+local offered
+function Hud.offer(message, name)
+	if offered then
+		offered:Destroy()
+	end
+	local line, label, picture = strip(GREEN, 1)
+	offered = line
+	line.BackgroundTransparency = 0.25
+	local symbol, rest = Kit.split(message)
+	Kit.setIcon(picture, symbol)
+	picture.Position = UDim2.fromOffset(7, 11)
+	label.Text, label.Size = rest, UDim2.new(1, -35, 0, 40)
+	make("TextButton", line, { Name = "Tap", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3 }).Activated:Connect(function()
+		line:Destroy()
+		play("swap")
+		Hud.open(name)
+	end)
+	slide(line)
+	play("swap")
+	task.delay(20, line.Destroy, line)
 end
 
 -- bigger news, such as a new area, a level or a beaten boss: a heading and one line under it
@@ -386,6 +409,7 @@ for slot = 1, 3 do
 end
 function Hud.showTeam(data, team, locked)
 	crew.Visible = data.step >= 4 and team[2] ~= nil and not player:GetAttribute("Duel")
+	feed.Position = UDim2.fromOffset(12, crew.Visible and 150 or 98)
 	for slot, item in crewSpots do
 		local name = team[slot]
 		local form = name and (data.forms[name] or 1)
@@ -715,7 +739,7 @@ local duelId = 0
 function Hud.duel(name, countdown, seconds)
 	duelId += 1
 	local mine = duelId
-	duelFrame.Visible = name ~= nil
+	duelFrame.Visible, goal.Visible = name ~= nil, name == nil
 	if not name then
 		return
 	end
@@ -734,7 +758,7 @@ function Hud.duelHealth(mine, theirs)
 	duelMine.Size, duelTheirs.Size = UDim2.fromScale(math.max(mine, 0.01), 1), UDim2.fromScale(math.max(theirs, 0.01), 1)
 end
 
-local bossFrame = make("Frame", gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.new(0.34, 0, 0, 34), BackgroundTransparency = 1, Visible = false })
+local bossFrame = make("Frame", gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.new(0.3, 0, 0, 34), BackgroundTransparency = 1, Visible = false })
 make("UISizeConstraint", bossFrame, { MaxSize = Vector2.new(360, 34) })
 Kit.icon(bossFrame, "💀", { AnchorPoint = CENTER, Position = UDim2.fromOffset(16, 25), Size = UDim2.fromOffset(44, 44), ZIndex = 3 })
 local bossName = title(bossFrame, { Size = UDim2.new(1, 0, 0, 16) }, 1.5)
@@ -910,8 +934,8 @@ local function comebackRow(data)
 		Hud.open(nil)
 		Hud.onShop("comeback")
 		task.delay(6, function() -- today's gift comes after it
-			if not shown and Hud.dailyReady() then
-				Hud.open("daily")
+			if Hud.dailyReady() then
+				Hud.offer("🎁 Today's gift is ready. Tap here!", "daily")
 			end
 		end)
 	end or nil)
@@ -1159,12 +1183,12 @@ local PANELS = {
 			row(`💰 Your beasts earned {Journey.short(away)}`, `while you were away ({gone >= 60 and `{gone // 60} h {gone % 60} min` or `{gone} min`}, up to 4 h)`, nil, nil, GREEN)
 		end
 		local taken = data.dailyDay >= today()
-		week(data, taken)
 		row(taken and "🎁 Next gift tomorrow" or "🎁 Today's gift is ready", "Come back every day: day 7 is a boss egg!", nil, taken and "Tomorrow" or "Claim!", GOLD, not taken and function()
 			play("hatch")
 			Hud.open(nil)
 			Hud.onShop("daily")
 		end or nil)
+		week(data, taken)
 		comebackRow(data)
 	end,
 }
@@ -1233,7 +1257,7 @@ end
 
 function Hud.showJourney(data)
 	latest, stamp = data, os.clock()
-	goal.Visible = data.step >= 4
+	goal.Visible = data.step >= 4 and not player:GetAttribute("Duel")
 	heroButton.Visible, friendsButton.Visible, mapButton.Visible = data.step >= 4, data.step >= 4, data.step >= 4
 	local points = Combat.points(data)
 	heroDot.Parent.Visible = points > 0
@@ -1298,6 +1322,11 @@ end
 -- attack in the corner under the thumb, the others around it, whatever the screen
 local function layout()
 	local size = camera.ViewportSize
+	-- on a phone the words sit under the doors, left of the jump button, the combo left of the special
+	local small = math.min(size.X, size.Y) <= 500
+	callout.Position, callout.Size = small and UDim2.new(1, -106, 0, 124) or UDim2.new(1, -78, 0.4, -31), UDim2.fromOffset(210, small and 17 or 20)
+	comboText.Position = small and UDim2.new(1, -188, 0, 158) or UDim2.new(1, -78, 0.4, 0)
+	comboNote.Position = small and UDim2.new(1, -188, 0, 184) or UDim2.new(1, -78, 0.4, 30)
 	if not UserInputService.TouchEnabled then
 		power.Position, attack.Position = UDim2.new(0.5, -45, 1, -60), UDim2.new(0.5, 46, 1, -66)
 		special.Position, dodge.Position = UDim2.new(0.5, 138, 1, -60), UDim2.new(0.5, -126, 1, -60)

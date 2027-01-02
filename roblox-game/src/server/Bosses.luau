@@ -24,10 +24,10 @@ Bosses.Meadow = {
 			local a = b.aim() + side * 0.55
 			for i = 1, 6 do
 				local x, z = toward(b.foe.at, a, 2 + i * 5)
-				b.hit({ shape = "circle", x = x, z = z, radius = 4.2, delay = 0.9 + i * 0.15, damage = 24, look = "thorn" })
+				b.hit({ shape = "circle", x = x, z = z, radius = 4.2, delay = 1.1 + i * 0.15, damage = 24, look = "thorn" })
 			end
 		end
-		return 2
+		return 2.2
 	end },
 	{ "Quill Fan", function(b)
 		local a, n = b.aim(), b.angry and 2 or 1
@@ -65,15 +65,15 @@ Bosses.Blossom = {
 	{ "Pounce", function(b)
 		local function jump()
 			local p = b.target.at
-			b.hit({ shape = "circle", x = p.X, z = p.Z, radius = 8, delay = 1, damage = 30, look = "rock" })
-			b.dash(p.X, p.Z, 0.6, 1, 9)
+			b.hit({ shape = "circle", x = p.X, z = p.Z, radius = 8, delay = 1.35, damage = 30, look = "rock" })
+			b.dash(p.X, p.Z, 0.95, 1.35, 9)
 		end
 		jump()
-		b.later(1.35, jump)
+		b.later(1.7, jump)
 		if b.angry then
-			b.later(2.7, jump)
+			b.later(3.4, jump)
 		end
-		return b.angry and 4 or 2.7
+		return b.angry and 4.8 or 3.1
 	end },
 	{ "Hatching Ring", function(b)
 		local turn = b.aim()
@@ -173,7 +173,7 @@ Bosses.Hollow = {
 				b.hit({ shape = "circle", x = x, z = z, radius = 3.6, delay = 1, stay = 1.6, damage = 18, look = "bone" })
 			end
 		end
-		b.hit({ shape = "circle", x = p.X, z = p.Z, radius = 7, delay = 2.1, damage = 34, look = "bone" })
+		b.hit({ shape = "circle", x = p.X, z = p.Z, radius = 5.5, delay = 2.1, damage = 34, look = "bone" })
 		return 2.6
 	end },
 	{ "Shadow Step", function(b)
@@ -196,7 +196,7 @@ Bosses.Canyon = {
 		local n, a = b.angry and 4 or 3, b.aim() + 0.5
 		local way = random() < 0.5 and -1 or 1
 		for i = 1, n do
-			b.hit({ shape = "beam", angle = a + i / n * 2 * pi, length = 32, half = 1.5, spin = way * (b.angry and 1 or 0.85), sweep = 3.4, delay = 1.3, damage = 24, look = "crystal" })
+			b.hit({ shape = "beam", angle = a + i / n * 2 * pi, length = 32, half = 0.9, spin = way * (b.angry and 1 or 0.85), sweep = 3.4, delay = 1.3, damage = 24, look = "crystal" })
 		end
 		return 4.9
 	end },
@@ -271,9 +271,9 @@ Bosses.Moor = {
 	{ "Reaping", function(b)
 		local a = b.aim()
 		for i = 0, b.angry and 3 or 1 do
-			b.hit({ shape = "cone", angle = a + i * pi, spread = 1.5, length = 19, delay = 1.1 + i * 0.85, damage = 34, look = "claw" })
+			b.hit({ shape = "cone", angle = a + i * pi, spread = 1.5, length = 19, delay = 1.4 + i * 0.85, damage = 34, look = "claw" })
 		end
-		return b.angry and 4 or 2.4
+		return b.angry and 4.3 or 2.7
 	end },
 	{ "Soul Spiral", function(b)
 		local a = b.aim()
@@ -310,7 +310,7 @@ Bosses.Titan = {
 	{ "Titan's Gaze", function(b)
 		local a = b.aim() + 0.7
 		for i = 0, b.angry and 3 or 1 do
-			b.hit({ shape = "beam", angle = a + i * 2 * pi / (b.angry and 4 or 2), length = 42, half = 2, spin = 0.8, sweep = 3.2, delay = 1.4, damage = 26, look = "fire" })
+			b.hit({ shape = "beam", angle = a + i * 2 * pi / (b.angry and 4 or 2), length = 42, half = 1.2, spin = 0.8, sweep = 3.2, delay = 1.4, damage = 26, look = "fire" })
 		end
 		return 4.8
 	end },
