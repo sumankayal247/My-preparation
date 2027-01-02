@@ -13,6 +13,7 @@ local Rules = require(Shared.Rules)
 local Style = require(Shared.Style)
 local World = require(Shared.World)
 local Zones = require(Shared.Zones)
+local Swings = require(Shared.Swings)
 local Journey = require(Shared.Journey)
 local Data = require(script.Parent.Data)
 local Duel = require(script.Parent.Duel)
@@ -110,15 +111,27 @@ function arm(player)
 	end
 	model.Name = "Weapon"
 	local grip = hand:FindFirstChild("RightGripAttachment")
-	local hold = (grip and grip.CFrame or CFrame.new(0, -0.15, 0) * CFrame.Angles(-math.pi / 2, 0, 0)) * CFrame.Angles(0, math.pi / 2, 0)
+	local hold = (grip and grip.CFrame or CFrame.new(0, -0.15, 0) * CFrame.Angles(-math.pi / 2, 0, 0)) * CFrame.Angles(0, math.pi / 2, 0) * Swings.LEAN
+	local top, main = 1, nil
 	for _, piece in model:GetChildren() do
 		if piece:IsA("BasePart") then
 			local weld = Instance.new("Weld")
 			weld.Part0, weld.Part1 = hand, piece
 			weld.C0 = hold * piece.CFrame
+			local up = piece.CFrame:VectorToObjectSpace(Vector3.yAxis)
+			top = math.max(top, piece.Position.Y + (math.abs(up.X) * piece.Size.X + math.abs(up.Y) * piece.Size.Y + math.abs(up.Z) * piece.Size.Z) / 2)
+			main = main or piece
 			weld.Parent = piece
 			piece.Massless = true
 			piece.Anchored = false
+		end
+	end
+	if main then -- the blade's trail runs between these
+		for name, y in { Low = top * 0.45, Tip = top } do
+			local spot = Instance.new("Attachment")
+			spot.Name = name
+			spot.CFrame = main.CFrame:ToObjectSpace(CFrame.new(0, y, 0))
+			spot.Parent = main
 		end
 	end
 	model.Parent = character

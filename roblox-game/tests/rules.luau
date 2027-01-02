@@ -439,4 +439,25 @@ do -- what bosses strike with: who is hit, and when
 	assert(hit(beam, 1, 1.1, math.sin(3) * 20, math.cos(3) * 20, 6), "breath can't")
 end
 
+do -- swings: smooth, back to rest, and every weapon has its own sort
+	local Swings = load("Swings")
+	for id, info in Combat.Weapons do
+		local style = Swings.style(id, info.kind)
+		assert(Swings.Hold[style] and Swings.Second[style], id)
+	end
+	for style, cuts in Swings.Cuts do
+		for n, cut in cuts do
+			local last
+			for i = 0, 200 do
+				local p = Swings.at(cut, i / 200, Swings.Hold[style])
+				for field, value in p do
+					assert(value == value and (not last or math.abs(value - last[field]) < 9), `{style} {n} jumps in {field} at {i / 200}`)
+				end
+				last = p
+			end
+			assert(math.abs(last.up - cut[#cut].pose.up) < 1e-6)
+			assert(Swings.cut(style, n) == cut and Swings.cut(style, n + #cuts) == cut)
+		end
+	end
+end
 print("rules ok")

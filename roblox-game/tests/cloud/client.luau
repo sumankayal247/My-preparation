@@ -33,7 +33,7 @@ end })
 local frame = Instance.new("BindableEvent")
 shared.Mock = {
 	Players = { LocalPlayer = face, GetPlayers = function() return { face, shared.Mock.rival } end, GetPlayerByUserId = function() return face end, PlayerRemoving = Instance.new("BindableEvent").Event },
-	Run = { Heartbeat = frame.Event, RenderStepped = frame.Event, BindToRenderStep = function(_, _, _, f) frame.Event:Connect(f) end },
+	Run = { Heartbeat = frame.Event, RenderStepped = frame.Event, PreSimulation = frame.Event, BindToRenderStep = function(_, _, _, f) frame.Event:Connect(f) end },
 }
 local client = game.StarterPlayer.StarterPlayerScripts.Client
 for _, item in client:GetChildren() do
